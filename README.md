@@ -16,11 +16,11 @@ Free practice stems: https://cambridge-mt.com/ms/mtk/
 
 What works now:
 - Load stems (files, folder, or drag-and-drop) or use test signals (pink noise, 1 kHz sine, sweep). Stems arrive at about -30 dBFS so you have to set gain.
-- 16 channels in two banks, faders with console-style taper, pan, mute, PAFL (solo), input and post-fader meters, Main LR.
+- 48 input channels on 6 layers (A-F, 24 strips each; A = 1-24, B = 25-48). Strips scroll sideways when they don't fit, with a minimap above them. Faders with console-style taper, pan, mute, PAFL (solo), input and post-fader meters, Pk/signal LEDs, Main LR.
 - Transport: play/pause, stop, loop, scrubber.
 - Selected-channel screen: Preamp (gain, pad, polarity, HPF with graph), Gate, 4-band PEQ with draggable curve, Compressor with transfer curve, gain-reduction meter and history.
 - Touch-and-turn rotary edits whichever value box is focused.
-- Keyboard: 1-8 select, Q/W/E/R/T tabs, M mute, S PAFL, Space play, [ ] bank.
+- Keyboard: 1-8 select the first eight strips of the layer, , and . step Sel along the layer, [ ] previous/next layer, Q/W/E/R/T tabs, M mute, S PAFL, Space play, V view mode.
 
 Not yet: channel libraries, scenes, persistence (M3), practice scenarios and Learn panel (M4), tutorials and polish (M5). Tested in Chrome; Edge and Safari next.
 

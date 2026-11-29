@@ -51,19 +51,20 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 - Meters use console units: 0 on the meter = -18 dBFS, Pk lights at -3 dBFS. Gain staging advice is "peaks around 0 to +12".
 - Processing order and names follow the console: Preamp (Gain 0 to +60, Trim, Pad, Pol), HPF (own block, 12/18/24 dB/oct), Gate, PEQ (LF/LM/HM/HF, width in octaves), Comp.
 - Strip keys top to bottom: Mute, Sel, PAFL. Pan lives on the selected-channel knobs, not the strips. PAFL is one channel at a time by default, additive as an option.
-- Deliberate differences: own look and name (legal), 8 strips per layer to fit a laptop, bar meters, typed values, mouse wheel, keyboard shortcuts, on-screen hints.
+- Surface mirrors the console: 48 input channels, 24 fader strips per layer, 6 layer keys A-F (factory layout: A = 1-24, B = 25-48, C-F unassigned). When 24 strips don't fit the window the strip area scrolls sideways (scrollbar, trackpad, wheel over a strip, minimap over the strips); the layer keys and Main LR stay put.
+- Deliberate differences: own look and name (legal), bar meters beside the Pk/signal LEDs, typed values, mouse wheel, keyboard shortcuts, on-screen hints, a minimap over the strips.
 
 ## Success criteria
 
 - A new volunteer can load stems and hear a mix within 2 minutes, with no instructions.
 - Every control on the Preamp, HPF, Gate, PEQ and Compressor tabs audibly does what the same control does on an SQ.
-- Runs smoothly with 16 stereo/mono stems on a mid-range laptop in Chrome, Edge, Firefox and Safari.
+- Runs smoothly with 24 stereo/mono stems on a mid-range laptop in Chrome, Edge, Firefox and Safari. Unassigned channels cost nothing (no audio nodes until a source is assigned).
 
 ## Milestones
 
 | # | Scope |
 |---|-------|
-| M1 | Audio engine, stem loading, 16 channels, faders, mute, pan, meters, Main LR, transport |
+| M1 | Audio engine, stem loading, 48 channels (24 strips per layer, layers A-F), faders, mute, pan, meters, Main LR, transport |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor tabs with graphs and GR meter |
 | M3 | Gate, PAFL, bypass/A-B, channel libraries (Library key opening a pop-up; whole-channel plus per-block Gate/PEQ/Comp libraries; Recall, Store New, Overwrite, Delete), scenes, persistence, Copy/Paste/Reset keys, 8-channel processing overview, assignable layers, gate/comp side-chain filters, comp parallel path |
 | M4 | Practice scenarios, room simulation, hints, Learn panel (per-block explanations) |
