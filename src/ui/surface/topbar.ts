@@ -381,6 +381,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       }
     })();
   });
+  mixGroup.classList.add('tb-group-mix');
   mixGroup.append(exportBtn.el, importBtn.el, importInput);
   if (!io) mixGroup.hidden = true;
 
@@ -399,10 +400,10 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   menu.className = 'tb-menu';
   menu.setAttribute('role', 'menu');
   menu.hidden = true;
-  const menuItem = (label: string, hint: string, onClick: () => void, disabled = false): HTMLButtonElement => {
+  const menuItem = (label: string, hint: string, onClick: () => void, disabled = false, className = ''): HTMLButtonElement => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'tb-menu-item';
+    b.className = 'tb-menu-item' + (className ? ' ' + className : '');
     b.setAttribute('role', 'menuitem');
     b.disabled = disabled;
     const l = document.createElement('span');
@@ -422,6 +423,11 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     void ensureStarted();
     dirInput.click();
   });
+  // Export / Import live here too; on narrow windows the bar buttons are hidden (topbar.css).
+  if (io) {
+    menuItem('Export mix…', 'Save all channel settings as JSON', () => exportBtn.el.click(), false, 'tb-menu-item-narrow');
+    menuItem('Import mix…', 'Load a mix saved with Export', () => importInput.click(), false, 'tb-menu-item-narrow');
+  }
   const undoItem = menuItem('Undo', 'Ctrl+Z', () => {
     if (!store.undo()) toast('Nothing to undo', { duration: 1500, id: 'history' });
   });

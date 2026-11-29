@@ -1,6 +1,6 @@
 // "Add test signal": put a generated signal on the first empty channel and
 // select it, so the user can see which strip lit up.
-import type { AppState } from '../state/model';
+import { firstEmptyChannel } from '../state/assign';
 import type { UiContext } from './context';
 import { toast } from './toast';
 
@@ -11,12 +11,6 @@ export const TEST_SIGNAL_LABEL: Record<TestKind, string> = {
   sine: 'Sine 1 kHz',
   sweep: 'Sweep',
 };
-
-// TODO(layers): src/state/assign.ts is to export firstEmptyChannel(state); switch to it when it lands.
-/** Index of the first channel with no source, or -1 when every channel is in use. */
-export function firstEmptyChannel(state: Readonly<AppState>): number {
-  return state.mix.channels.findIndex((c) => c.source === 'none');
-}
 
 /**
  * Add a test signal on the first empty channel and select it. Returns the

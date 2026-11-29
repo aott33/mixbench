@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultAppState } from '../../src/state/model';
-import { firstEmptyChannel } from '../../src/ui/testsignal';
+import { firstEmptyChannel } from '../../src/state/assign';
 import { shouldShowQuietHint } from '../../src/ui/hints';
 import { historyAction } from '../../src/ui/history-keys';
 import { paflChipText } from '../../src/ui/surface/topbar';

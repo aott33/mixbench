@@ -1,11 +1,10 @@
 import './ui/styles.css';
 import { store } from './state/store';
-import { assignStems, guessName, sortStems } from './state/assign';
+import { assignStems, firstEmptyChannel, guessName, sortStems } from './state/assign';
 import type { StemInfo } from './audio/types';
 import type { AppState } from './state/model';
 import { exportMix, importMixText } from './state/serialize';
 import { toast } from './ui/toast';
-import { firstEmptyChannel } from './ui/testsignal';
 import { mountHints } from './ui/hints';
 import { installHistoryKeys } from './ui/history-keys';
 import { Engine } from './audio/engine';

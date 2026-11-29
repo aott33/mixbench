@@ -25,7 +25,10 @@ export function guessName(fileName: string): string {
   for (const [re, name] of NAME_RULES) {
     if (re.test(base)) {
       const num = base.match(/(\d+)\s*$/);
-      return num ? `${name} ${num[1]}` : name;
+      if (num) return `${name} ${num[1]}`;
+      const side = base.match(/(?:^|[\s_.-])(l|r|left|right)$/i);
+      if (side?.[1]) return `${name} ${side[1][0]!.toUpperCase()}`;
+      return name;
     }
   }
   return base.replace(/[_-]+/g, ' ').trim().slice(0, 12) || 'Input';

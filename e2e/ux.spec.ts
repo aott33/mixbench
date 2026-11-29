@@ -66,7 +66,7 @@ test('a broken file reports an error, the others load, and the duration is kept'
   await files.setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
   await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.' })).toBeVisible();
   // Error toasts stay until closed.
-  await page.getByTestId('toast').filter({ hasText: 'notes' }).locator('.toast-close').click();
+  await page.getByTestId('toast').filter({ hasText: 'No audio files' }).locator('.toast-close').click();
   await expect(page.getByTestId('toast').filter({ hasText: 'No audio files' })).toHaveCount(0);
 });
 
@@ -298,15 +298,28 @@ test('quiet first play hint shows once, library placeholder text, topbar fits at
   await page.setViewportSize({ width: 1100, height: 768 });
   await page.locator('.strip[data-strip="0"] .strip-pafl').click();
   await page.waitForTimeout(50);
-  const tb = await page.locator('.topbar').evaluate((el) => ({ scroll: el.scrollWidth, client: el.clientWidth }));
-  expect(tb.scroll).toBeLessThanOrEqual(tb.client);
+  const fit = () =>
+    page.evaluate(() => ({
+      docScroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+      bar: Math.round(document.querySelector('.topbar')!.getBoundingClientRect().right),
+      region: Math.round(document.querySelector('.region-topbar')!.getBoundingClientRect().right),
+    }));
+  let m = await fit();
+  expect(m.docScroll, 'page width at 1100').toBeLessThanOrEqual(m.inner);
+  expect(m.bar).toBeLessThanOrEqual(m.region);
   await expect(page.getByTestId('pafl-chip')).toBeVisible();
-  await expect(page.getByTestId('export-mix')).toBeVisible();
-  await expect(page.getByTestId('import-mix')).toBeVisible();
-  // More menu opens and offers Load folder.
+  // At 1100 Export / Import sit in the More menu; at 1366 they are bar buttons.
+  await expect(page.getByTestId('export-mix')).toBeHidden();
   await page.getByTestId('more-menu').click();
   await expect(page.locator('.tb-menu')).toBeVisible();
   await expect(page.locator('.tb-menu')).toContainText('Load folder');
+  await expect(page.locator('.tb-menu')).toContainText('Export mix');
   await page.keyboard.press('Escape');
   await expect(page.locator('.tb-menu')).toBeHidden();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.getByTestId('export-mix')).toBeVisible();
+  await expect(page.getByTestId('import-mix')).toBeVisible();
+  m = await fit();
+  expect(m.docScroll, 'page width at 1366').toBeLessThanOrEqual(m.inner);
 });

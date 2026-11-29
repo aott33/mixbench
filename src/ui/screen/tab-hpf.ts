@@ -109,7 +109,8 @@ export function createHpfTab(tc: TabContext): TabView {
     const p = plotArea(graph.width, graph.height, PAD);
     const dx = (e.clientX - dragX) * (e.shiftKey ? 0.1 : 1);
     const x = freqToX(dragFreq, p.x0, p.x1) + dx;
-    const f = clamp(Math.round(xToFreq(x, p.x0, p.x1, 20, 2000) * 10) / 10, 20, 2000);
+    // Same 20 Hz..20 kHz axis the graph is drawn on; the cutoff itself stops at 2 kHz.
+    const f = clamp(Math.round(xToFreq(x, p.x0, p.x1) * 10) / 10, 20, 2000);
     dragX = e.clientX;
     dragFreq = f;
     if (f === hpfFreq) return;

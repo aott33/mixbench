@@ -56,9 +56,18 @@
 .tb-menu-item:disabled { color: var(--text-dim); cursor: default; }
 .tb-menu-hint { font-size: 11px; color: var(--text-dim); }
 
-/* 1100 px minimum width: trim labels so everything stays on one line. */
+/* 1100 px minimum width: Export / Import move into the More menu and the rest
+   tightens so the bar stays on one line (e2e/ux.spec.ts checks the page width). */
+.tb-menu-item-narrow { display: none; }
 @media (max-width: 1280px) {
-  .tb-time { min-width: 100px; }
-  .scrub { min-width: 90px; }
-  .tb-pafl-text { max-width: 110px; }
+  .topbar { gap: 8px; padding: 6px 10px; }
+  .tb-time { min-width: 96px; font-size: 11px; }
+  .scrub { min-width: 60px; }
+  .tb-pafl { padding-left: 8px; }
+  .tb-pafl-text { max-width: 84px; }
+  .tb-group-mix { display: none; }
+  .tb-menu-item-narrow { display: flex; }
+  .tb-select { padding: 0 4px; font-size: 11px; }
+  .tb-seg > button { padding: 0 7px; letter-spacing: 0; }
+  .tb-btn.tb-more-btn { padding: 0 7px; }
 }

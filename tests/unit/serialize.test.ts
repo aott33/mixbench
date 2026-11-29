@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { defaultAppState, defaultChannel } from '../../src/state/model';
+import { defaultAppState, defaultChannel, NUM_CHANNELS } from '../../src/state/model';
+import { defaultLayers } from '../../src/state/layers';
 import { exportMix, importMix, importMixText, MIX_FILE_VERSION, mixFileName, type MixFile } from '../../src/state/serialize';
 
 function richState() {
@@ -171,11 +172,28 @@ describe('importMix round trip', () => {
     expect(res.state.mix.channels[0]).toEqual(defaultChannel(0));
   });
 
-  it('keeps layers the current model has, and warns when a file carries layers the model lacks', () => {
+  it('round-trips fader layers, and falls back to the factory layout for bad or missing ones', () => {
     const st = defaultAppState();
-    const file: MixFile = { ...exportMix(st), mix: { ...exportMix(st).mix, layers: [[0, 1, 2]] } };
-    const res = importMix(file, st);
-    if ('layers' in st.mix) expect(res.warnings).toEqual([]);
-    else expect(res.warnings.some((w) => /Layer/.test(w))).toBe(true);
+    st.mix.layers[2]![0] = 7; // layer C, slot 1 shows channel 8
+    st.mix.layers[0]![3] = null;
+    const file = exportMix(st);
+    expect(file.mix.layers).toEqual(st.mix.layers);
+    const ok = importMix(JSON.parse(JSON.stringify(file)), defaultAppState());
+    expect(ok.state.mix.layers).toEqual(st.mix.layers);
+    expect(ok.warnings).toEqual([]);
+
+    const bad: MixFile = { ...file, mix: { ...file.mix, layers: [[0, 1, 2]] as never } };
+    const res = importMix(bad, defaultAppState());
+    expect(res.state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
+    expect(res.warnings.some((w) => /Layer assignments/.test(w))).toBe(true);
+
+    const outOfRange = structuredClone(file);
+    outOfRange.mix.layers![0]![0] = NUM_CHANNELS + 5;
+    expect(importMix(outOfRange, defaultAppState()).state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
+
+    const old = { app: 'mixbench', kind: 'mix', version: 1, mix: { channels: [], main: { fader: 0.75, mute: false } }, stems: {} };
+    const res2 = importMix(old, defaultAppState());
+    expect(res2.state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
+    expect(res2.warnings).toEqual([]);
   });
 });

@@ -24,6 +24,7 @@ import {
   type PreampState,
   type SourceKind,
 } from './model';
+import { defaultLayers, isValidLayers, type Layers } from './layers';
 
 export const MIX_FILE_APP = 'mixbench';
 export const MIX_FILE_KIND = 'mix';
@@ -40,8 +41,8 @@ export interface MixFile {
   mix: {
     channels: ChannelSettings[];
     main: MainState;
-    /** Layer assignments when the model has them (opaque here). */
-    layers?: unknown;
+    /** Fader layers: which channel each strip slot shows (see state/layers.ts). */
+    layers?: Layers;
   };
   /** Channel index (as a string key) -> stem file name, for channels playing a stem. */
   stems: Record<string, string>;
@@ -78,9 +79,7 @@ export function exportMix(state: Readonly<AppState>, opts: ExportOptions = {}): 
     }
     return structuredClone(rest);
   });
-  const mix: MixFile['mix'] = { channels, main: structuredClone(state.mix.main) };
-  const layers = (state.mix as MixState & { layers?: unknown }).layers;
-  if (layers !== undefined) mix.layers = structuredClone(layers);
+  const mix: MixFile['mix'] = { channels, main: structuredClone(state.mix.main), layers: structuredClone(state.mix.layers) };
   return {
     app: MIX_FILE_APP,
     kind: MIX_FILE_KIND,
@@ -314,10 +313,15 @@ export function importMix(json: unknown, current: Readonly<AppState>, loadedStem
     fader: num(mainIn['fader'], current.mix.main.fader, 0, 1),
     mute: bool(mainIn['mute'], false),
   };
-  const mix: MixState = { ...state.mix, channels, main };
-  // Layers (when the model has them) are kept as they are: their shape is owned
-  // by the model and validated there, not here.
-  if (mixIn['layers'] !== undefined && !('layers' in current.mix)) warnings.push('Layer assignments in the file were ignored.');
+  // Fader layers: a well-formed table is taken as is; anything else falls back
+  // to the factory layout (older files have none).
+  let layers: Layers;
+  if (isValidLayers(mixIn['layers'], n)) layers = structuredClone(mixIn['layers']);
+  else {
+    layers = defaultLayers(n);
+    if (mixIn['layers'] !== undefined) warnings.push('Layer assignments in the file were not valid; the factory layout was used.');
+  }
+  const mix: MixState = { channels, main, layers };
   state.mix = mix;
   if (state.ui.selected >= n) state.ui.selected = 0;
   return { state, warnings, missingStems: missing };

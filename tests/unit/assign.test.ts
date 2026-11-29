@@ -16,6 +16,8 @@ describe('guessName', () => {
     ['BV2.wav', 'BV 2'],
     ['ElecGtr1.wav', 'Gtr 1'],
     ['Piano.wav', 'Keys'],
+    ['04_OH L.wav', 'OH L'],
+    ['Overhead Right.wav', 'OH R'],
     ['weird_thing.wav', 'weird thing'],
   ])('%s -> %s', (f, n) => expect(guessName(f)).toBe(n));
 });
