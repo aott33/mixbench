@@ -145,7 +145,7 @@ export function gridStyle(): GridStyle {
     grid: cssVar('--scr-grid', '#1f242b'),
     gridStrong: cssVar('--scr-grid-strong', '#2e3542'),
     text: cssVar('--text-dim', '#9aa1ab'),
-    font: `10px ${cssVar('--mono', 'monospace')}`,
+    font: `11px ${cssVar('--mono', 'monospace')}`,
   };
 }
 
@@ -262,7 +262,7 @@ export function meterColours(): MeterColours {
     red: cssVar('--meter-red', '#e5484d'),
     bg: cssVar('--panel-3', '#2c313a'),
     text: cssVar('--text-dim', '#9aa1ab'),
-    font: `9px ${cssVar('--mono', 'monospace')}`,
+    font: `11px ${cssVar('--mono', 'monospace')}`,
   };
 }
 
@@ -353,7 +353,7 @@ export function drawConsoleMeter(
   if (lampH) {
     const lit = holdDbfs >= PK_DBFS;
     g.save();
-    g.font = `bold 9px ${cssVar('--font', 'sans-serif')}`;
+    g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = lit ? c.red : c.bg;

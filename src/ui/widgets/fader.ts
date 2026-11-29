@@ -51,7 +51,8 @@ export function createFader(opts: FaderOptions): Fader {
     for (const db of SCALE_DB) {
       const m = document.createElement('span');
       m.className = 'fader-mark' + (db === 0 ? ' is-unity' : '');
-      m.textContent = Number.isFinite(db) ? (db > 0 ? '+' + db : String(db)) : '∞';
+      // Printed like the desk's fader scale: 10 5 0 5 10 20 30 40 ∞, no signs.
+      m.textContent = Number.isFinite(db) ? String(Math.abs(db)) : '∞';
       m.style.top = `${(1 - dbToFaderPos(db)) * 100}%`;
       inner.appendChild(m);
     }
@@ -161,10 +162,13 @@ export function createFader(opts: FaderOptions): Fader {
 
   // Hover-to-adjust anywhere on the fader (track, scale or readout).
   // 0.025 of travel is 1 dB between -10 and +10; Shift is 0.1 dB.
+  // A horizontal-dominant wheel (trackpad swipe) is not ours: it bubbles so the
+  // strip area can scroll sideways.
   const wheelAcc: WheelAcc = { v: 0 };
   el.addEventListener(
     'wheel',
     (ev: WheelEvent) => {
+      if (Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) return;
       ev.preventDefault();
       const dir = wheelDir(ev, wheelAcc);
       if (dir) commit(pos + dir * (ev.shiftKey ? 0.0025 : 0.025));

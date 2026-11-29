@@ -5,7 +5,7 @@ import type { AppState, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { BAND_Q_MAX, BAND_Q_MIN, clamp } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq, yToVal } from './graph';
-import { addExpandButton, block, channelOf, el, Widgets, type TabContext, type TabView } from './common';
+import { addExpandButton, addResetButton, block, channelOf, el, outNotice, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
 import type { ValueBox } from '../widgets/valuebox';
 
@@ -72,11 +72,13 @@ export function createPeqTab(tc: TabContext): TabView {
 
   // ---- Graph ----------------------------------------------------------------
   const gb = block(root, 'Equaliser', { grow: true });
+  const gw = el('div', 'graph-wrap peq-graph', gb.el);
   const legend = el('div', 'blk-hint', gb.head);
   legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click a point: reset gain. Dashed line: HPF. Double-click empty space or F: expand.';
-  const gw = el('div', 'graph-wrap is-draggable', gb.el);
+  gw.title = 'Drag a band point: frequency and gain. Wheel over a point: width.';
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
+  const notice = outNotice(gw, 'PEQ');
   // Compact per-band readout shown in the block head while the graph is expanded
   // (the value boxes are hidden then).
   const bandLegend = el('div', 'peq-legend', gb.head);
@@ -170,14 +172,14 @@ export function createPeqTab(tc: TabContext): TabView {
       g.stroke();
       g.globalAlpha = 1;
       g.beginPath();
-      g.arc(x, y, active ? 9 : 7, 0, Math.PI * 2);
+      g.arc(x, y, active ? 10 : 8, 0, Math.PI * 2);
       g.fillStyle = col;
       g.fill();
       g.lineWidth = active ? 2.5 : 1.5;
       g.strokeStyle = active ? '#fff' : 'rgba(0,0,0,0.6)';
       g.stroke();
       g.fillStyle = '#0b0d10';
-      g.font = `bold 9px ${cssVar('--font', 'sans-serif')}`;
+      g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.fillText(String(i + 1), x, y + 0.5);
@@ -185,7 +187,7 @@ export function createPeqTab(tc: TabContext): TabView {
     g.restore();
     if (!peqOn) {
       g.save();
-      g.font = `bold 10px ${cssVar('--font', 'sans-serif')}`;
+      g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
       g.fillStyle = st.text;
       g.textAlign = 'right';
       g.textBaseline = 'top';
@@ -216,11 +218,14 @@ export function createPeqTab(tc: TabContext): TabView {
     const r = graph.el.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   }
-  function setBand(b: BandIndex, fn: (band: PeqBand) => void): void {
-    ctx.store.update((d) => {
-      const c = d.mix.channels[channel];
-      if (c) fn(c.peq.bands[b]);
-    });
+  function setBand(b: BandIndex, fn: (band: PeqBand) => void, coalesce = true): void {
+    ctx.store.update(
+      (d) => {
+        const c = d.mix.channels[channel];
+        if (c) fn(c.peq.bands[b]);
+      },
+      { coalesce },
+    );
   }
 
   let pid = -1;
@@ -239,6 +244,7 @@ export function createPeqTab(tc: TabContext): TabView {
     graph.el.setPointerCapture(e.pointerId);
     gw.classList.add('is-dragging');
     gainBoxes[b]?.focus();
+    ctx.store.beginGesture();
     graph.invalidate();
   });
   graph.el.addEventListener('pointermove', (e) => {
@@ -247,6 +253,7 @@ export function createPeqTab(tc: TabContext): TabView {
       const h = hitTest(x, y);
       if (h !== hover) {
         hover = h;
+        gw.classList.toggle('is-draggable', h >= 0);
         graph.invalidate();
       }
       return;
@@ -279,6 +286,7 @@ export function createPeqTab(tc: TabContext): TabView {
     dragging = -1;
     if (graph.el.hasPointerCapture(e.pointerId)) graph.el.releasePointerCapture(e.pointerId);
     gw.classList.remove('is-dragging');
+    ctx.store.endGesture();
     graph.invalidate();
   };
   graph.el.addEventListener('pointerup', endDrag);
@@ -303,7 +311,7 @@ export function createPeqTab(tc: TabContext): TabView {
     if (P.isFilterBand(bands[b]?.type ?? 'bell')) return;
     setBand(b, (bb) => {
       bb.gainDb = 0;
-    });
+    }, false);
   });
   graph.el.addEventListener(
     'wheel',
@@ -326,6 +334,7 @@ export function createPeqTab(tc: TabContext): TabView {
 
   // ---- Parameter boxes ------------------------------------------------------
   const pb = block(root, 'PEQ', { width: 418 });
+  addResetButton(pb, ctx, channel, 'peq');
   w.toggle(P.peqOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-4', pb.el);
   const gainBoxes: ValueBox[] = [];
@@ -351,6 +360,7 @@ export function createPeqTab(tc: TabContext): TabView {
         gainBoxes[b]?.setDisabled(P.isFilterBand(t));
       }
       expandBtn.refresh(state);
+      notice.update(c.peq);
       updateLegend(c, state.ui.graphExpanded);
       recompute(state);
     },
@@ -359,6 +369,7 @@ export function createPeqTab(tc: TabContext): TabView {
     },
     destroy() {
       w.destroy();
+      notice.destroy();
       expandBtn.destroy();
       graph.destroy();
       root.remove();

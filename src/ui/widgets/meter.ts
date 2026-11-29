@@ -57,6 +57,20 @@ function getColors(): MeterColors {
   return colors ?? refreshMeterColors();
 }
 
+/**
+ * Tick marks printed beside the Main LR meter, as on the console's main meter:
+ * Pk, +12, +6, +3, 0, -3, -6, -9, -12, -16, -20, -40 (console units).
+ */
+export const MAIN_METER_TICKS: readonly number[] = [12, 6, 3, 0, -3, -6, -9, -12, -16, -20, -40];
+
+/** Signal LED threshold (dBFS): lit when the input shows any real level. */
+export const SIGNAL_DBFS = -48;
+
+/** Pure: does a dBFS level light the signal LED? */
+export function signalLit(dbfs: number): boolean {
+  return dbfs >= SIGNAL_DBFS;
+}
+
 /** Pure: does a dBFS level light the Pk lamp? */
 export function pkLit(dbfs: number): boolean {
   return dbfs >= PK_DBFS;
@@ -158,7 +172,7 @@ export function drawMeterTicks(
     for (const m of ticks) {
       if (m < min || m > max) continue;
       const ty = yOf(m);
-      if (m !== 0 && (Math.abs(ty - lastY) < 10 || Math.abs(ty - y0) < 10)) continue;
+      if (m !== 0 && (Math.abs(ty - lastY) < 9 || Math.abs(ty - y0) < 9)) continue;
       lastY = ty;
       g.fillStyle = m === 0 ? c.hold : c.text;
       g.fillText(tickLabel(m), x + 5, ty);
@@ -172,6 +186,8 @@ export interface MeterOptions {
   ticks?: boolean;
   /** Draw scale labels next to the ticks (needs ~24 px extra width). */
   labels?: boolean;
+  /** Tick positions in console meter units (default METER_TICKS). */
+  tickValues?: readonly number[];
   /** How long the Pk lamp stays lit after a peak at or above PK_DBFS. */
   pkHoldMs?: number;
   /** Hide the Pk lamp at the top (post-fader strip meters). */
@@ -309,7 +325,7 @@ export class Meter {
     }
     if (tickW) {
       const tx = x0 + allBarsW + 1;
-      drawMeterTicks(g, tx, barY, barH, !!this.opts.labels);
+      drawMeterTicks(g, tx, barY, barH, !!this.opts.labels, METER_MIN, METER_MAX, this.opts.tickValues ?? METER_TICKS);
       if (pkH && this.opts.labels) {
         g.font = '9px ui-monospace, Menlo, Consolas, monospace';
         g.textBaseline = 'middle';

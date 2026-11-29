@@ -101,7 +101,7 @@ export function createKnob(opts: KnobOptions): Knob {
 
   const el = document.createElement('div');
   el.className = 'knob' + (opts.className ? ' ' + opts.className : '');
-  el.title = WHEEL_HINT;
+  el.title = `${WHEEL_HINT} Drag up or down (Shift = fine). Alt-click resets.`;
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
 

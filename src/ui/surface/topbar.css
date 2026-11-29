@@ -1,0 +1,64 @@
+/* Topbar additions: PAFL chip, "More" menu, legibility. Base rules live in surface.css. */
+.brand-sub { font-size: 11px; }
+
+.tb-pafl {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border-radius: 4px;
+  background: var(--pafl);
+  color: #1a1606;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 0 10px rgba(242, 201, 76, 0.45);
+}
+.tb-pafl[hidden] { display: none; }
+.tb-pafl-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.tb-pafl-clear.cbtn { height: 22px; padding: 0 8px; font-size: 11px; background: rgba(0, 0, 0, 0.35); color: #fff; border-color: transparent; }
+.tb-pafl-clear.cbtn:hover { background: rgba(0, 0, 0, 0.55); }
+
+.tb-more { position: relative; flex: none; }
+.tb-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 150;
+  min-width: 240px;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+}
+.tb-menu[hidden] { display: none; }
+.tb-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.tb-menu-item:hover:not(:disabled) { background: var(--panel-3); }
+.tb-menu-item:disabled { color: var(--text-dim); cursor: default; }
+.tb-menu-hint { font-size: 11px; color: var(--text-dim); }
+
+/* 1100 px minimum width: trim labels so everything stays on one line. */
+@media (max-width: 1280px) {
+  .tb-time { min-width: 100px; }
+  .scrub { min-width: 90px; }
+  .tb-pafl-text { max-width: 110px; }
+}

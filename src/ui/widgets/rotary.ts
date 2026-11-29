@@ -2,11 +2,10 @@
 // focused (see valuebox.ts). Drag or wheel to turn; arrow keys nudge the
 // focused value (Shift = fine). Shows "Touch a value" when nothing is focused.
 import type { UiContext } from '../context';
-import { getFocusedValueBox, onValueBoxFocus, wheelSteps, type ValueBox, type WheelAcc } from './valuebox';
+import { dragPixelsForRange, getFocusedValueBox, onValueBoxFocus, RESET_HINT, wheelSteps, type ValueBox, type WheelAcc } from './valuebox';
 import '../screen/screen.css';
 
 const KNOB_PX = 108;
-const DRAG_PIXELS_FULL_RANGE = 300;
 const FINE_FACTOR = 0.1;
 const START_ANGLE = (135 * Math.PI) / 180; // 7:30 o'clock
 const SWEEP = (270 * Math.PI) / 180;
@@ -39,7 +38,8 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   value.className = 'rotary-value';
   const hint = document.createElement('div');
   hint.className = 'rotary-hint';
-  hint.textContent = 'Drag or scroll to turn. Arrows nudge, Shift = fine.';
+  hint.textContent = `Drag or scroll to turn. Arrows nudge, Shift = fine. ${RESET_HINT}.`;
+  canvas.title = `Drag up or down or scroll to turn the focused value. ${RESET_HINT}.`;
 
   root.appendChild(label);
   root.appendChild(canvas);
@@ -176,17 +176,22 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     e.preventDefault();
     canvas.focus({ preventScroll: true });
     if (!box) return;
+    if (e.altKey) {
+      box.reset();
+      return;
+    }
     dragging = true;
     startY = e.clientY;
     startT = box.normalized();
     pid = e.pointerId;
     canvas.setPointerCapture(e.pointerId);
+    ctx.store.beginGesture();
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!dragging || e.pointerId !== pid || !box) return;
     const dy = startY - e.clientY;
     const scale = e.shiftKey ? FINE_FACTOR : 1;
-    box.setNormalized(startT + (dy / DRAG_PIXELS_FULL_RANGE) * scale, e.shiftKey);
+    box.setNormalized(startT + (dy / dragPixelsForRange(box.desc)) * scale, e.shiftKey);
     startY = e.clientY;
     startT = box.normalized();
   });
@@ -194,10 +199,12 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     if (!dragging || e.pointerId !== pid) return;
     dragging = false;
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    ctx.store.endGesture();
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  canvas.addEventListener('dblclick', () => box?.beginEdit());
+  // Double-click the knob resets the focused value, like a console knob press-and-hold; Alt-click too.
+  canvas.addEventListener('dblclick', () => box?.reset());
 
   const wheelAcc: WheelAcc = { v: 0 };
   root.addEventListener(

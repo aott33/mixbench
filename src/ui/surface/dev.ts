@@ -3,7 +3,7 @@
 import '../styles.css';
 import { createLayout } from '../layout';
 import { Store } from '../../state/store';
-import { defaultAppState, type AppState } from '../../state/model';
+import { defaultAppState, NUM_CHANNELS, type AppState } from '../../state/model';
 import type { ChannelMeters, EngineApi, MeterSnapshot, StemInfo } from '../../audio/types';
 import type { UiContext } from '../context';
 import { faderPosToDb } from '../../audio/dsp/math';
@@ -27,7 +27,7 @@ function emptyChannelMeters(): ChannelMeters {
 class FakeEngine implements EngineApi {
   started = false;
   readonly meters: MeterSnapshot = {
-    channels: Array.from({ length: 16 }, emptyChannelMeters),
+    channels: Array.from({ length: NUM_CHANNELS }, emptyChannelMeters),
     mainPeakDb: [-Infinity, -Infinity],
     mainHoldDb: [-Infinity, -Infinity],
     mainRmsDb: [-Infinity, -Infinity],
@@ -35,8 +35,8 @@ class FakeEngine implements EngineApi {
   };
   private pos = 0;
   private lastT = performance.now();
-  private readonly level = new Float64Array(16).fill(-40);
-  private readonly holdUntil = new Float64Array(16);
+  private readonly level = new Float64Array(NUM_CHANNELS).fill(-40);
+  private readonly holdUntil = new Float64Array(NUM_CHANNELS);
   private readonly mainHoldUntil = [0, 0];
 
   constructor(private readonly store: Store) {
@@ -91,7 +91,7 @@ class FakeEngine implements EngineApi {
     let mainL = -Infinity;
     let mainR = -Infinity;
     let anyPafl = false;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < NUM_CHANNELS; i++) {
       const ch = st.mix.channels[i]!;
       const m = this.meters.channels[i]!;
       anyPafl ||= ch.pafl;
@@ -217,7 +217,7 @@ const renderScreen = (): void => {
   screenInfo.innerHTML =
     `<div style="color:var(--text);font-size:14px">screen placeholder</div>` +
     `selected: Ch ${ch.id + 1} <span style="color:${ch.color}">■</span> ${ch.name}<br>` +
-    `tab: ${st.ui.tab}<br>bank: ${st.ui.bank}<br>` +
+    `tab: ${st.ui.tab}<br>layer: ${st.ui.layer}<br>` +
     `fader: ${ch.fader.toFixed(3)} pan: ${ch.pan.toFixed(2)} mute: ${ch.mute} pafl: ${ch.pafl}<br>` +
     `transport: ${st.transport.playing ? 'playing' : 'stopped'} loop=${st.transport.loop} dur=${st.transport.duration.toFixed(1)}`;
 };

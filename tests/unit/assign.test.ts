@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignStems, guessName, sortStems } from '../../src/state/assign';
+import { assignStems, firstEmptyChannel, guessName, sortStems } from '../../src/state/assign';
 import { defaultAppState } from '../../src/state/model';
 import type { StemInfo } from '../../src/audio/types';
 
@@ -33,9 +33,25 @@ describe('assignStems', () => {
     expect(st.mix.channels[0]?.preamp.gainDb).toBe(0);
     expect(st.transport.duration).toBe(30);
   });
-  it('caps at 16 channels', () => {
+  it('assigns up to 48 stems in order to channels 1..48 and caps there', () => {
     const st = defaultAppState();
-    const stems = Array.from({ length: 20 }, (_, i) => stem(`${i}.wav`));
-    expect(assignStems(st, stems)).toBe(16);
+    const stems = Array.from({ length: 52 }, (_, i) => stem(`${String(i + 1).padStart(2, '0')} Track${i + 1}.wav`));
+    expect(assignStems(st, stems)).toBe(48);
+    expect(st.mix.channels.every((c) => c.source === 'stem')).toBe(true);
+    expect(st.mix.channels[47]?.stemId).toBe('48 Track48.wav');
+    expect(st.mix.channels[24]?.stemId).toBe('25 Track25.wav');
+  });
+});
+
+describe('firstEmptyChannel', () => {
+  it('is the lowest channel without a source, or -1 when full', () => {
+    const st = defaultAppState();
+    expect(firstEmptyChannel(st)).toBe(0);
+    assignStems(st, [stem('a.wav'), stem('b.wav'), stem('c.wav')]);
+    expect(firstEmptyChannel(st)).toBe(3);
+    st.mix.channels[3]!.source = 'pink';
+    expect(firstEmptyChannel(st)).toBe(4);
+    for (const c of st.mix.channels) c.source = 'sine';
+    expect(firstEmptyChannel(st)).toBe(-1);
   });
 });

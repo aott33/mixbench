@@ -5,7 +5,7 @@ import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
-import { addExpandButton, block, channelOf, el, History, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { addExpandButton, addResetButton, block, channelOf, el, History, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
 
@@ -46,6 +46,7 @@ export function createCompTab(tc: TabContext): TabView {
   const hist = new Canvas2D(hw, 'graph');
   const history = new History(HISTORY_SAMPLES, 0);
   const expandBtn = addExpandButton(gw, ctx);
+  const notice = outNotice(gw, 'Comp');
   // Settings summary in the block head while expanded (parameter boxes hidden).
   const summary = el('div', 'comp-summary', tb.head);
   let summaryKey = '';
@@ -114,7 +115,7 @@ export function createCompTab(tc: TabContext): TabView {
     }
     g.restore();
     g.save();
-    g.font = `bold 10px ${cssVar('--font', 'sans-serif')}`;
+    g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
     g.fillStyle = st.text;
     g.textAlign = 'left';
     g.textBaseline = 'top';
@@ -185,6 +186,7 @@ export function createCompTab(tc: TabContext): TabView {
 
   // ---- Parameters -----------------------------------------------------------
   const pb = block(root, 'Compressor', { width: 330 });
+  addResetButton(pb, ctx, channel, 'comp');
   w.toggle(P.compOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-3', pb.el);
   w.box(P.compThreshold(channel), grid);
@@ -207,6 +209,7 @@ export function createCompTab(tc: TabContext): TabView {
       const c = channelOf(state, channel);
       if (!c) return;
       expandBtn.refresh(state);
+      notice.update(c.comp);
       if (state.ui.graphExpanded) {
         const key = JSON.stringify(c.comp);
         if (key !== summaryKey) {
@@ -243,6 +246,7 @@ export function createCompTab(tc: TabContext): TabView {
     },
     destroy() {
       w.destroy();
+      notice.destroy();
       expandBtn.destroy();
       graph.destroy();
       hist.destroy();

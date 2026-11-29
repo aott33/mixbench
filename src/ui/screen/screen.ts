@@ -65,7 +65,7 @@ function createLibraryTab(): TabView {
   const h = el('h3', '', ph);
   h.textContent = 'Channel library';
   const p = el('div', 'blk-hint', ph);
-  p.textContent = 'Coming in M3: store and recall HPF, gate, PEQ and compressor settings per channel.';
+  p.textContent = 'Channel libraries are coming soon.';
   return {
     el: root,
     update() {

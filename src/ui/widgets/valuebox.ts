@@ -84,9 +84,21 @@ export function valueBoxOf(el: HTMLElement): ValueBox | undefined {
   return boxByElement.get(el);
 }
 
-/** Pixels of vertical drag for the full range of a parameter (coarse). */
-const DRAG_PIXELS_FULL_RANGE = 260;
+/**
+ * Pixels of vertical drag for the full range of a parameter (coarse). Wide
+ * ranges (Gain 0..60 in 1 dB steps) need about 480 px so a small hand movement
+ * is a small change; short lists (ratio) turn in 160 px. Shift = 1/10.
+ */
+export function dragPixelsForRange(d: Pick<ParamDesc, 'min' | 'max' | 'step' | 'scale' | 'values'>): number {
+  if (d.values) return clamp(d.values.length * 24, 120, 320);
+  if (d.scale === 'log') return 450;
+  const steps = d.step > 0 ? (d.max - d.min) / d.step : 60;
+  return clamp(Math.round(steps * 8), 240, 480);
+}
 const FINE_FACTOR = 0.1;
+/** Tooltip shared by value boxes, the rotary and the knob panels. */
+export const RESET_HINT = 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset';
+export const VALUE_BOX_TITLE = `Drag up or down or scroll to change (Shift = fine). ${RESET_HINT}.`;
 export { wheelSteps, type WheelAcc } from './wheel';
 
 function defaultParse(text: string): number | null {
@@ -127,6 +139,7 @@ export class ValueBox {
     el.setAttribute('role', 'spinbutton');
     el.setAttribute('aria-label', desc.label);
     el.dataset['param'] = desc.id;
+    el.title = VALUE_BOX_TITLE;
 
     const label = document.createElement('div');
     label.className = 'vb-label';
@@ -253,13 +266,14 @@ export class ValueBox {
     return this.desc.fineStep ?? this.desc.step * FINE_FACTOR;
   }
 
+  /** Set a value as a discrete step (typed entry, preset): never merges with a drag. */
   setValue(v: number): void {
     if (this.disabled) return;
-    this.commit(v);
+    this.commit(v, false);
   }
 
   reset(): void {
-    this.commit(this.desc.default);
+    this.commit(this.desc.default, false);
   }
 
   /** Open an inline text input to type a value. */
@@ -281,7 +295,7 @@ export class ValueBox {
       input.remove();
       if (commit) {
         const parsed = (this.desc.parse ?? defaultParse)(input.value);
-        if (parsed !== null && !Number.isNaN(parsed)) this.commit(parsed);
+        if (parsed !== null && !Number.isNaN(parsed)) this.commit(parsed, false);
       }
       this.refresh(this.ctx.store.get());
       this.el.focus();
@@ -364,7 +378,7 @@ export class ValueBox {
     return typeof u === 'function' ? u(v) : u;
   }
 
-  private commit(v: number): void {
+  private commit(v: number, coalesce = true): void {
     const d = this.desc;
     let next: number;
     if (d.values) {
@@ -375,7 +389,7 @@ export class ValueBox {
     if (!Number.isFinite(next)) return;
     const cur = d.get(this.ctx.store.get());
     if (next === cur) return;
-    this.ctx.store.update((draft) => d.set(draft, next));
+    this.ctx.store.update((draft) => d.set(draft, next), { coalesce });
   }
 
   // ---- Events -----------------------------------------------------------
@@ -407,7 +421,7 @@ export class ValueBox {
       if (!moved && Math.abs(dy) < 3) return;
       moved = true;
       const scale = e.shiftKey ? FINE_FACTOR : 1;
-      const t = startT + (dy / DRAG_PIXELS_FULL_RANGE) * scale;
+      const t = startT + (dy / dragPixelsForRange(this.desc)) * scale;
       this.setNormalized(t, e.shiftKey);
       // Re-anchor so toggling Shift mid-drag does not jump.
       startY = e.clientY;
@@ -526,7 +540,7 @@ export class ToggleButton {
   setOn(on: boolean): void {
     if (this.disabled) return;
     if (this.desc.get(this.ctx.store.get()) === on) return;
-    this.ctx.store.update((d) => this.desc.set(d, on));
+    this.ctx.store.update((d) => this.desc.set(d, on), { coalesce: false });
   }
 
   setDisabled(d: boolean): void {
@@ -617,7 +631,7 @@ export class SegmentedChoice<T extends string = string> {
   select(v: T): void {
     if (this.disabled) return;
     if (this.desc.get(this.ctx.store.get()) === v) return;
-    this.ctx.store.update((d) => this.desc.set(d, v));
+    this.ctx.store.update((d) => this.desc.set(d, v), { coalesce: false });
   }
 
   setDisabled(d: boolean): void {

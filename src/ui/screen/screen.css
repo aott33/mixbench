@@ -71,7 +71,7 @@
   flex: 1;
 }
 .screen-stereo {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   color: var(--text-dim);
   border: 1px solid var(--line);
@@ -182,10 +182,42 @@
   font-variant-numeric: tabular-nums;
 }
 .blk-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--text-dim);
   line-height: 1.35;
 }
+.blk-reset {
+  flex: none;
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.blk-reset:hover { color: var(--text); border-color: var(--line); background: var(--panel-2); }
+.blk-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Inline "block is out" notice over a graph. */
+.graph-notice {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(242, 165, 65, 0.95);
+  color: #1a1206;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+}
+.graph-notice[hidden] { display: none; }
 .blk-row { display: flex; gap: 8px; align-items: stretch; min-height: 0; }
 .blk-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .blk-fill { flex: 1; min-height: 0; min-width: 0; }
@@ -218,6 +250,8 @@
 .graph-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .graph-wrap.is-draggable { cursor: grab; }
 .graph-wrap.is-dragging { cursor: grabbing; }
+.graph-wrap.hpf-graph { cursor: ew-resize; }
+.graph-wrap.hpf-graph.is-dragging { cursor: ew-resize; }
 
 /* ---- Value box ------------------------------------------------------- */
 .vb {
@@ -243,7 +277,7 @@
 }
 .vb.is-disabled { opacity: 0.4; pointer-events: none; }
 .vb-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -270,7 +304,7 @@
   font-variant-numeric: tabular-nums;
 }
 .vb-unit {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--text-dim);
   margin-left: 4px;
   font-family: var(--font);
@@ -357,7 +391,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -382,7 +416,7 @@
 }
 .meter-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .meter-caption {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -416,7 +450,7 @@
   outline: none;
 }
 .rotary-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -446,14 +480,13 @@
   min-height: 18px;
   font-variant-numeric: tabular-nums;
 }
-.rotary-value .vb-unit { font-size: 10px; }
+.rotary-value .vb-unit { font-size: 11px; }
 .rotary.is-idle .rotary-value { color: var(--text-dim); font-family: var(--font); font-weight: 500; font-size: 12px; }
 .rotary-hint {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--text-dim);
   text-align: center;
-  opacity: 0.8;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 /* ---- Compact readout strip (mix view) -------------------------------- */
@@ -465,7 +498,7 @@
   white-space: nowrap;
 }
 .sc-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -480,9 +513,9 @@
   min-width: 3.2ch;
   text-align: right;
 }
-.sc-unit { font-size: 10px; color: var(--text-dim); }
+.sc-unit { font-size: 11px; color: var(--text-dim); }
 .sc-flag {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--text-dim);

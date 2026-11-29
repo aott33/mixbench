@@ -3,7 +3,7 @@
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, drawConsoleMeter, fmtMeter, meterColours } from './graph';
-import { block, el, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { addResetButton, block, el, metersOf, Widgets, type TabContext, type TabView } from './common';
 import { TARGET_TEXT } from '../meterscale';
 import * as P from './params';
 
@@ -14,6 +14,7 @@ export function createPreampTab(tc: TabContext): TabView {
 
   // ---- Preamp block ---------------------------------------------------------
   const pre = block(root, 'Preamp', { width: 226 });
+  addResetButton(pre, ctx, channel, 'preamp');
   const grid = el('div', 'params-grid cols-2', pre.el);
   w.box(P.preampGain(channel), grid);
   w.box(P.preampTrim(channel), grid);

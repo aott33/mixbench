@@ -1,5 +1,5 @@
 // Shared bits for the screen tabs: the TabView contract and small DOM helpers.
-import type { AppState, ChannelState } from '../../state/model';
+import { defaultChannel, type AppState, type ChannelState } from '../../state/model';
 import type { MeterSnapshot, ChannelMeters } from '../../audio/types';
 import type { UiContext } from '../context';
 import { SegmentedChoice, ToggleButton, ValueBox, type ChoiceDesc, type ParamDesc, type ToggleDesc } from '../widgets/valuebox';
@@ -83,6 +83,89 @@ export function addExpandButton(wrap: HTMLElement, ctx: UiContext): { refresh(st
     },
     destroy() {
       btn.remove();
+    },
+  };
+}
+
+/** Processing blocks that can be reset as a unit. */
+export type BlockKey = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp';
+
+export const BLOCK_NAME: Record<BlockKey, string> = {
+  preamp: 'Preamp',
+  hpf: 'HPF',
+  gate: 'Gate',
+  peq: 'PEQ',
+  comp: 'Comp',
+};
+
+/** Reset one block of a channel to the console defaults. Pure; one undo step when used via store.update. */
+export function resetBlock(draft: AppState, channel: number, key: BlockKey): void {
+  const c = draft.mix.channels[channel];
+  if (!c) return;
+  const def = defaultChannel(c.id);
+  switch (key) {
+    case 'preamp':
+      c.preamp = def.preamp;
+      break;
+    case 'hpf':
+      c.hpf = def.hpf;
+      break;
+    case 'gate':
+      c.gate = def.gate;
+      break;
+    case 'peq':
+      c.peq = def.peq;
+      break;
+    case 'comp':
+      c.comp = def.comp;
+      break;
+  }
+}
+
+/** Small "Reset" text button in a block head. Resets that block (undoable). */
+export function addResetButton(b: Block, ctx: UiContext, channel: number, key: BlockKey): HTMLButtonElement {
+  const btn = el('button', 'blk-reset', b.head);
+  btn.type = 'button';
+  btn.textContent = 'Reset';
+  btn.title = `Reset the ${BLOCK_NAME[key]} block to its defaults (Ctrl+Z undoes)`;
+  btn.dataset['testid'] = `reset-${key}`;
+  btn.addEventListener('click', () => {
+    ctx.store.update((d) => resetBlock(d, channel, key), { coalesce: false });
+  });
+  return btn;
+}
+
+export interface OutNotice {
+  /** Call from the tab's update() with the block's state. */
+  update(block: { on: boolean }): void;
+  destroy(): void;
+}
+
+/**
+ * Inline notice shown over a graph when the block is out and the user changes
+ * one of its parameters: "HPF is out. Press In to hear it." Hidden again as
+ * soon as the block is switched in.
+ */
+export function outNotice(wrap: HTMLElement, name: string): OutNotice {
+  const n = el('div', 'graph-notice', wrap);
+  n.hidden = true;
+  n.setAttribute('role', 'status');
+  n.dataset['testid'] = 'out-notice';
+  n.textContent = `${name} is out. Press In to hear it.`;
+  let lastKey: string | null = null;
+  return {
+    update(block) {
+      const { on, ...params } = block as { on: boolean } & Record<string, unknown>;
+      const key = JSON.stringify(params);
+      if (on) {
+        n.hidden = true;
+      } else if (lastKey !== null && key !== lastKey) {
+        n.hidden = false;
+      }
+      lastKey = key;
+    },
+    destroy() {
+      n.remove();
     },
   };
 }

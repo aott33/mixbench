@@ -1,6 +1,7 @@
 // First-run card: get the user to sound within seconds.
 import type { UiContext } from './context';
 import { TARGET_TEXT } from './meterscale';
+import { addTestSignal } from './testsignal';
 
 export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   const hasSource = ctx.store.get().mix.channels.some((c) => c.source !== 'none');
@@ -13,7 +14,7 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
       <h1 id="welcome-title">Mixbench</h1>
       <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio.</p>
       <ol>
-        <li>Load a folder of stems (WAV, FLAC, MP3) or drop them anywhere on the page.</li>
+        <li>Load a folder of stems (WAV, FLAC, MP3, OGG, M4A, AIFF) or drop them anywhere on the page.</li>
         <li>Press <b>Play</b>. Inputs arrive quiet (around -12 on the meter), like a real stagebox.</li>
         <li>Press <b>Sel</b> on a channel and raise <b>Gain</b> on the Preamp tab. ${TARGET_TEXT}</li>
       </ol>
@@ -41,9 +42,11 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   );
   overlay.querySelector('[data-action=test]')?.addEventListener('click', () => {
     close();
-    ctx.assignTestSignal(0, 'pink');
-    ctx.assignTestSignal(1, 'sine');
-    ctx.assignTestSignal(2, 'sweep');
+    // Same path as the topbar menu: each signal lands on the first empty channel.
+    const first = addTestSignal(ctx, 'pink', { quiet: true });
+    addTestSignal(ctx, 'sine', { quiet: true });
+    addTestSignal(ctx, 'sweep', { quiet: true });
+    if (first >= 0) ctx.store.update((d) => (d.ui.selected = first), { history: false });
   });
   overlay.querySelector('.welcome-close')?.addEventListener('click', close);
   overlay.addEventListener('click', (e) => {

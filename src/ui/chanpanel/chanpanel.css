@@ -28,7 +28,7 @@
   flex: none;
   width: 40px;
 }
-.cp-key { height: 20px; padding: 0 4px; font-size: 10px; }
+.cp-key { height: 20px; padding: 0 4px; font-size: 11px; }
 .cp-key.is-active { color: #0e0f12; }
 
 /* LEDs */
@@ -48,8 +48,8 @@
   flex: none;
 }
 .cp-led-label {
-  font-size: 9px;
-  line-height: 10px;
+  font-size: 11px;
+  line-height: 12px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-dim);
@@ -73,7 +73,7 @@
   --band: var(--accent);
 }
 .ep-title {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -89,7 +89,7 @@
 .ep-band {
   height: 22px;
   padding: 0 2px;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0;
   min-width: 0;
   border-bottom: 2px solid var(--band);
@@ -102,7 +102,8 @@
   justify-items: center;
 }
 .ep-knob { min-width: 0; max-width: 100%; }
-.ep-knob .knob-readout { font-size: 9px; max-width: 46px; overflow: hidden; text-overflow: ellipsis; }
+.ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+.chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
 .ep-foot { display: flex; }
 .ep-foot .cp-key { flex: 1 1 auto; height: 22px; }
 

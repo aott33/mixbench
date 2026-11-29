@@ -1,12 +1,52 @@
-// Top bar: app name, transport, position scrubber, stem loading, test signals.
+// Top bar: app name, transport, position scrubber, PAFL chip, stem loading,
+// "Add test signal", mix export/import, a "More" menu and the view-mode switch.
+// Results and errors are reported with toasts (ui/toast.ts).
 // Every user gesture here makes sure the engine's AudioContext is started.
 import './surface.css';
+import './topbar.css';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
 import { clamp } from '../../audio/dsp/math';
 import { VIEW_MODES, VIEW_MODE_LABEL } from '../viewmode';
 import type { ViewMode } from '../../state/model';
+import { clearAllPafl, paflChannels } from '../../state/pafl';
+import { mixFileName, type ImportResult, type MixFile } from '../../state/serialize';
+import { toast } from '../toast';
+import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
+
+export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.';
+
+/** Export/import plumbing supplied by main.ts (it knows the engine's stem names). */
+export interface MixIo {
+  exportFile(): MixFile;
+  importText(text: string): ImportResult;
+}
+
+/** "PAFL: Lead Vox" / "PAFL: 3 channels" / '' when none. Pure for unit tests. */
+export function paflChipText(state: Readonly<AppState>): string {
+  const ids = paflChannels(state);
+  if (ids.length === 0) return '';
+  if (ids.length === 1) {
+    const c = state.mix.channels[ids[0] ?? -1];
+    return `PAFL: ${c?.name ?? `Ch ${(ids[0] ?? 0) + 1}`}`;
+  }
+  return `PAFL: ${ids.length} channels`;
+}
+
+/** Trigger a browser download of a JSON document. */
+export function downloadJson(fileName: string, data: unknown): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** App name shown in the top bar (PRD: "Name: Mixbench (decided)"). */
 export const APP_NAME = 'Mixbench';
@@ -20,7 +60,7 @@ export function isAudioFile(f: File): boolean {
   return AUDIO_EXT.has(ext);
 }
 
-function sortFiles(files: File[]): File[] {
+export function sortFiles(files: File[]): File[] {
   return files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 }
 
@@ -81,7 +121,7 @@ function formatTime(sec: number): string {
   return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`;
 }
 
-export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
+export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const { store, engine } = ctx;
   el.innerHTML = '';
   const bar = document.createElement('div');
@@ -94,7 +134,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
       await engine.start();
       return true;
     } catch (err) {
-      setStatus(`Audio failed to start: ${err instanceof Error ? err.message : String(err)}`);
+      toast(`Audio failed to start: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
       return false;
     }
   };
@@ -205,31 +245,41 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   scrub.addEventListener('pointercancel', endScrub);
   scrub.addEventListener('lostpointercapture', endScrub);
 
+  // ---- PAFL chip (visible while any listen key is lit) ----
+  const paflChip = document.createElement('div');
+  paflChip.className = 'tb-pafl';
+  paflChip.dataset['testid'] = 'pafl-chip';
+  paflChip.hidden = true;
+  const paflText = document.createElement('span');
+  paflText.className = 'tb-pafl-text';
+  const paflClear = createButton('Clear', {
+    className: 'tb-btn tb-pafl-clear',
+    title: 'Clear every PAFL key',
+    onClick: () => store.update((d) => clearAllPafl(d), { coalesce: false }),
+  });
+  paflChip.append(paflText, paflClear.el);
+  bar.appendChild(paflChip);
+
   sep();
 
-  // ---- test signal ----
+  // ---- add test signal ----
   const sigGroup = group();
   const sig = document.createElement('select');
   sig.className = 'tb-select';
-  sig.title = 'Put a test signal on the selected channel';
-  sig.setAttribute('aria-label', 'Test signal for the selected channel');
-  const placeholder = new Option('Test signal…', '', true, true);
+  sig.title = 'Put a test signal on the first empty channel and select it';
+  sig.setAttribute('aria-label', 'Add test signal');
+  sig.dataset['testid'] = 'add-test-signal';
+  const placeholder = new Option('Add test signal…', '', true, true);
   placeholder.disabled = true;
   sig.add(placeholder);
-  sig.add(new Option('Pink noise', 'pink'));
-  sig.add(new Option('Sine 1 kHz', 'sine'));
-  sig.add(new Option('Sweep', 'sweep'));
+  for (const k of ['pink', 'sine', 'sweep'] as const) sig.add(new Option(TEST_SIGNAL_LABEL[k], k));
   sig.addEventListener('change', () => {
     const kind = sig.value;
     sig.value = '';
     if (kind !== 'pink' && kind !== 'sine' && kind !== 'sweep') return;
     void (async () => {
       if (!(await ensureStarted())) return;
-      const sel = store.get().ui.selected;
-      ctx.assignTestSignal(sel, kind);
-      const name = store.get().mix.channels[sel]?.name ?? `Ch ${sel + 1}`;
-      const label = kind === 'pink' ? 'Pink noise' : kind === 'sine' ? 'Sine 1 kHz' : 'Sweep';
-      setStatus(`${label} on ${name}`);
+      addTestSignal(ctx, kind as TestKind);
     })();
   });
   sigGroup.appendChild(sig);
@@ -241,6 +291,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   fileInput.multiple = true;
   fileInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a';
   fileInput.hidden = true;
+  fileInput.dataset['testid'] = 'load-files';
   const dirInput = document.createElement('input');
   dirInput.type = 'file';
   dirInput.multiple = true;
@@ -248,18 +299,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   dirInput.setAttribute('webkitdirectory', '');
   dirInput.setAttribute('directory', '');
   const loadFiles = async (files: File[]): Promise<void> => {
-    const audio = sortFiles(files.filter(isAudioFile));
-    if (audio.length === 0) {
-      setStatus('No audio files found');
-      return;
-    }
-    setStatus(`Loading ${audio.length} file${audio.length === 1 ? '' : 's'}…`);
+    // ctx.loadFiles filters, decodes per file and reports with toasts.
     try {
       await ensureStarted();
-      await ctx.loadFiles(audio);
-      setStatus(`Loaded ${audio.length} stem${audio.length === 1 ? '' : 's'}`);
+      await ctx.loadFiles(files);
     } catch (err) {
-      setStatus(`Load failed: ${err instanceof Error ? err.message : String(err)}`);
+      toast(`Load failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
     }
   };
   const onPick = (input: HTMLInputElement) => (): void => {
@@ -277,33 +322,132 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
       fileInput.click();
     },
   });
-  const loadDirBtn = createButton('Load folder', {
+  loadGroup.append(loadBtn.el, fileInput, dirInput);
+
+  // ---- export / import mix ----
+  const mixGroup = group();
+  const importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = '.json,application/json';
+  importInput.hidden = true;
+  importInput.dataset['testid'] = 'import-file';
+  const exportBtn = createButton('Export', {
     className: 'tb-btn',
-    title: 'Choose a folder of stems',
+    title: 'Save the mix (all channel settings) as a JSON file. Audio is not included.',
     onClick: () => {
-      void ensureStarted();
-      dirInput.click();
+      if (!io) return;
+      try {
+        const name = mixFileName();
+        downloadJson(name, io.exportFile());
+        toast(`Exported ${name}`, { variant: 'success' });
+      } catch (err) {
+        toast(`Export failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+      }
     },
   });
-  loadGroup.append(loadBtn.el, loadDirBtn.el, fileInput, dirInput);
+  exportBtn.el.dataset['testid'] = 'export-mix';
+  const importBtn = createButton('Import', {
+    className: 'tb-btn',
+    title: 'Load a mix saved with Export (.json). One undo step.',
+    onClick: () => importInput.click(),
+  });
+  importBtn.el.dataset['testid'] = 'import-mix';
+  importInput.addEventListener('change', () => {
+    const f = importInput.files?.[0];
+    importInput.value = '';
+    if (!f || !io) return;
+    void (async () => {
+      try {
+        const text = await f.text();
+        const res = io.importText(text);
+        store.update(
+          (d) => {
+            d.mix = res.state.mix;
+            d.ui.selected = res.state.ui.selected;
+          },
+          { coalesce: false },
+        );
+        toast(`Imported ${f.name}`, { variant: 'success' });
+        for (const w of res.warnings) toast(w, { variant: 'info', duration: 8000 });
+        if (res.missingStems.length > 0) {
+          toast(`Load these stems to hear them: ${res.missingStems.join(', ')}`, {
+            variant: 'info',
+            duration: null,
+            action: { label: 'Load stems', onClick: () => fileInput.click() },
+          });
+        }
+      } catch (err) {
+        toast(`Import failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+      }
+    })();
+  });
+  mixGroup.append(exportBtn.el, importBtn.el, importInput);
+  if (!io) mixGroup.hidden = true;
 
-  const status = document.createElement('div');
-  status.className = 'tb-status';
-  status.setAttribute('role', 'status');
-  bar.appendChild(status);
-  function setStatus(text: string): void {
-    status.textContent = text;
-    status.title = text;
+  // ---- "More" menu: less-used items ----
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'tb-more';
+  const moreBtn = createButton('More ▾', {
+    className: 'tb-btn tb-more-btn',
+    title: 'Load folder, undo, redo, scenes',
+    onClick: () => toggleMenu(),
+  });
+  moreBtn.el.setAttribute('aria-haspopup', 'menu');
+  moreBtn.el.setAttribute('aria-expanded', 'false');
+  moreBtn.el.dataset['testid'] = 'more-menu';
+  const menu = document.createElement('div');
+  menu.className = 'tb-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  const menuItem = (label: string, hint: string, onClick: () => void, disabled = false): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-menu-item';
+    b.setAttribute('role', 'menuitem');
+    b.disabled = disabled;
+    const l = document.createElement('span');
+    l.textContent = label;
+    const h = document.createElement('span');
+    h.className = 'tb-menu-hint';
+    h.textContent = hint;
+    b.append(l, h);
+    b.addEventListener('click', () => {
+      toggleMenu(false);
+      onClick();
+    });
+    menu.appendChild(b);
+    return b;
+  };
+  menuItem('Load folder…', 'Choose a folder of stems', () => {
+    void ensureStarted();
+    dirInput.click();
+  });
+  const undoItem = menuItem('Undo', 'Ctrl+Z', () => {
+    if (!store.undo()) toast('Nothing to undo', { duration: 1500, id: 'history' });
+  });
+  const redoItem = menuItem('Redo', 'Ctrl+Shift+Z / Ctrl+Y', () => {
+    if (!store.redo()) toast('Nothing to redo', { duration: 1500, id: 'history' });
+  });
+  menuItem('Scenes', 'Coming soon', () => undefined, true);
+  menuItem('Help: resetting values', 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset', () =>
+    toast('Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset.', { duration: 8000 }),
+  );
+  moreWrap.append(moreBtn.el, menu);
+  bar.appendChild(moreWrap);
+  function toggleMenu(open = menu.hidden): void {
+    menu.hidden = !open;
+    moreBtn.el.setAttribute('aria-expanded', String(open));
+    if (open) {
+      undoItem.disabled = !store.canUndo;
+      redoItem.disabled = !store.canRedo;
+    }
   }
-
-  const spacer = document.createElement('div');
-  spacer.style.flex = '0 0 4px';
-  bar.appendChild(spacer);
-  const scene = document.createElement('div');
-  scene.className = 'tb-scene';
-  scene.innerHTML = 'Scene: <b>—</b>';
-  scene.title = 'Scenes arrive in a later milestone';
-  bar.appendChild(scene);
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && !moreWrap.contains(e.target as Node)) toggleMenu(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !menu.hidden) toggleMenu(false);
+  });
 
   // ---- view mode (balanced / mix / process) ----
   sep();
@@ -362,7 +506,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
     const dt = ev.dataTransfer;
     if (!dt) return;
     void (async () => {
-      setStatus('Reading dropped files…');
       const files = await filesFromDataTransfer(dt);
       await loadFiles(files);
     })();
@@ -370,11 +513,18 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
 
   // ---- state -> DOM ----
   let shownDur = -1;
+  let shownChip = '';
   const render = (st: Readonly<AppState>): void => {
     for (const [m, b] of viewButtons) {
       const on = st.ui.viewMode === m;
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
+    }
+    const chip = paflChipText(st);
+    if (chip !== shownChip) {
+      shownChip = chip;
+      paflChip.hidden = chip === '';
+      paflText.textContent = chip;
     }
     play.setActive(st.transport.playing);
     play.setLabel(st.transport.playing ? '❚❚' : '▶︎');

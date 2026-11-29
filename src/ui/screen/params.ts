@@ -10,6 +10,9 @@ import { HPF_SLOPES } from '../../state/model';
 import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
 import type { ChoiceDesc, ParamDesc, ToggleDesc } from '../widgets/valuebox';
 
+/** Tooltip for every console-style "In" key (also used by the knob panels). */
+export const IN_KEY_TITLE = 'Switch this block in (on) or out (bypassed)';
+
 export const RATIO_VALUES: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 10, 20, 100];
 
 export const BAND_NAMES = ['LF', 'LM', 'HM', 'HF'] as const;
@@ -171,7 +174,7 @@ export function hpfOn(i: number): ToggleDesc {
   return {
     id: 'hpf.on',
     label: 'In',
-    title: 'HPF in',
+    title: IN_KEY_TITLE,
     get: (s) => ch(s, i).hpf.on,
     set: (d, v) => {
       ch(d, i).hpf.on = v;
@@ -238,7 +241,7 @@ export function gateOn(i: number): ToggleDesc {
   return {
     id: 'gate.on',
     label: 'In',
-    title: 'Gate in',
+    title: IN_KEY_TITLE,
     get: (s) => ch(s, i).gate.on,
     set: (d, v) => {
       ch(d, i).gate.on = v;
@@ -340,7 +343,7 @@ export function peqOn(i: number): ToggleDesc {
   return {
     id: 'peq.on',
     label: 'In',
-    title: 'PEQ in',
+    title: IN_KEY_TITLE,
     get: (s) => ch(s, i).peq.on,
     set: (d, v) => {
       ch(d, i).peq.on = v;
@@ -459,7 +462,7 @@ export function compOn(i: number): ToggleDesc {
   return {
     id: 'comp.on',
     label: 'In',
-    title: 'Compressor in',
+    title: IN_KEY_TITLE,
     get: (s) => ch(s, i).comp.on,
     set: (d, v) => {
       ch(d, i).comp.on = v;

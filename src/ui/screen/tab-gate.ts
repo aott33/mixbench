@@ -4,7 +4,7 @@
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
-import { block, channelOf, el, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { addResetButton, block, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
 
@@ -36,6 +36,7 @@ export function createGateTab(tc: TabContext): TabView {
   const gb = block(root, 'Transfer', { grow: true });
   const gw = el('div', 'graph-wrap', gb.el);
   const graph = new Canvas2D(gw, 'graph');
+  const notice = outNotice(gw, 'Gate');
   let thr = -40;
   let depth = 40;
   let on = false;
@@ -98,7 +99,7 @@ export function createGateTab(tc: TabContext): TabView {
     }
     g.restore();
     g.save();
-    g.font = `bold 10px ${cssVar('--font', 'sans-serif')}`;
+    g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
     g.fillStyle = st.text;
     g.textAlign = 'left';
     g.textBaseline = 'top';
@@ -137,6 +138,7 @@ export function createGateTab(tc: TabContext): TabView {
 
   // ---- Parameters -----------------------------------------------------------
   const pb = block(root, 'Gate', { width: 236 });
+  addResetButton(pb, ctx, channel, 'gate');
   w.toggle(P.gateOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-2', pb.el);
   w.box(P.gateThreshold(channel), grid);
@@ -155,6 +157,7 @@ export function createGateTab(tc: TabContext): TabView {
       w.refresh(state);
       const c = channelOf(state, channel);
       if (!c) return;
+      notice.update(c.gate);
       if (c.gate.thresholdDb !== thr || c.gate.depthDb !== depth || c.gate.on !== on) {
         thr = c.gate.thresholdDb;
         depth = c.gate.depthDb;
@@ -183,6 +186,7 @@ export function createGateTab(tc: TabContext): TabView {
     },
     destroy() {
       w.destroy();
+      notice.destroy();
       graph.destroy();
       grMeter.destroy();
       root.remove();
