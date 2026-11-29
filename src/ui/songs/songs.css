@@ -21,6 +21,7 @@
   outline: none;
 }
 .songs-chooser .songs-card { width: min(560px, 94vw); }
+.songs-card [hidden] { display: none !important; }
 .songs-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px 8px; }
 .songs-head h2 { margin: 0; font-size: 18px; letter-spacing: 0.02em; }
 .songs-close { --ctl-h: 28px; width: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; font-size: 20px; font-weight: 400; }
@@ -121,9 +122,9 @@ a.songs-badge:hover { border-color: var(--accent); color: var(--accent); }
 }
 .songs-group:hover { border-color: var(--accent); }
 .songs-group:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.songs-group-name { font-weight: 600; font-size: 13px; }
-.songs-group-path { grid-column: 1; color: var(--text-dim); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.songs-group-meta { grid-row: 1 / span 2; align-self: center; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
+.songs-group-name { grid-column: 1; grid-row: 1; font-weight: 600; font-size: 13px; }
+.songs-group-path { grid-column: 1; grid-row: 2; color: var(--text-dim); font-family: var(--mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songs-group-meta { grid-column: 2; grid-row: 1 / span 2; align-self: center; color: var(--text-dim); font-size: 11px; white-space: nowrap; }
 
 /* "Now loaded" line for the top bar */
 .songs-now { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

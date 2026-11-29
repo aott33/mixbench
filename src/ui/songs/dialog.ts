@@ -168,9 +168,10 @@ export function openSongsDialog(ctx: UiContext): void {
     attrib.hidden = !now;
     attrib.innerHTML = '';
     if (!now) return;
-    attrib.append(el('b', '', `Now loaded: ${now.title}`), el('span', '', `by ${now.artist}`), link(now.licenceUrl, now.licence, 'songs-badge'));
-    const credit = el('span', '', now.attribution);
-    attrib.appendChild(credit);
+    attrib.append(el('b', '', `Now loaded: ${now.title}`), link(now.licenceUrl, now.licence, 'songs-badge'));
+    // The attribution usually names the artist already; add "by" only when it does not.
+    if (!now.attribution.toLowerCase().includes(now.artist.toLowerCase())) attrib.appendChild(el('span', '', `by ${now.artist}`));
+    attrib.appendChild(el('span', '', now.attribution));
     if (now.sourceUrl) attrib.appendChild(link(now.sourceUrl, 'Source', ''));
   };
 
