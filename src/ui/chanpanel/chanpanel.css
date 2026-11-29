@@ -69,15 +69,19 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  padding: 8px 6px;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 8px 6px 14px;
   min-width: 0;
   --band: var(--accent);
 }
 .ep-head { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
 .ep-head .cp-key { flex: 1 1 auto; }
+/* The knobs and keys share the panel's remaining height, up to a desk-like spacing. */
 .ep-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 440px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 46px;
   gap: 6px;
@@ -87,7 +91,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: space-evenly;
+  gap: 4px;
 }
 .ep-knob { min-width: 0; max-width: 100%; gap: 2px; }
 .ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
@@ -97,8 +102,8 @@
   --ctl-h: 28px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: space-evenly;
+  gap: 4px;
 }
 /* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
 .ep-band {
@@ -113,13 +118,12 @@
 @media (max-height: 820px) {
   .chanpanel { padding: 4px 6px; }
   .cp-side { gap: 3px; }
-  .eqpanel { gap: 10px; padding: 6px 5px; }
-  .ep-knobs { gap: 8px; }
+  .eqpanel { gap: 6px; padding: 6px 5px 12px; }
 }
 
 /* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
 .mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }
-.mode-process .ep-knobs { gap: 18px; }
+.mode-process .ep-body { max-height: 360px; }
 
 /* Learn keys sit in the top-right corner of each knob row and take no layout space. */
 .cp-row { position: relative; }
