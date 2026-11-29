@@ -126,7 +126,7 @@ export function createMetersPage(ctx: UiContext): MetersPage {
       g.textBaseline = 'top';
       g.fillText(fitText(g, name, G.cellW - 4), r.x + G.cellW / 2, r.nameY + 7);
       g.fillStyle = dim;
-      g.font = `10.5px ${mono}`;
+      g.font = `11px ${mono}`;
       g.fillText(String(c.channel + 1), r.x + G.cellW / 2, r.nameY + 18);
       g.font = `11px ${font}`;
       g.textBaseline = 'middle';
