@@ -39,12 +39,19 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 3. I watch input meters while adjusting gain so peaks land in a healthy range, then mix with faders near 0 dB.
 4. I raise the HPF until a vocal goes thin, then back it off, and hear the difference in real time.
 5. I set a vocal compressor and watch the gain reduction meter and transfer curve respond.
-6. I save my settings for a lead vocalist to the channel library and recall them on a different channel. Preamp gain is not recalled (matches the console).
+6. I save my settings for a lead vocalist to the channel library and recall them on a different channel. Preamp recall is optional and off by default, like the console's whole-channel library (Preamp, Name and Colour are optional recall items).
 7. I save and recall scenes for a whole setup.
 8. I load a practice scenario ("Boomy room", "Hot gains", "Lead vocal buried") and fix it, with hints and a check button.
 9. I can A/B: bypass any processing block, or the whole channel, instantly.
 10. I can solo (PAFL) a channel to hear it alone.
 11. As a new tech, I can open a short explanation of any block (preamp, HPF, gate, PEQ, compressor, fader, PAFL, Main LR) that tells me what it is, why it's there, and what each control does, and I can follow guided tutorials that walk me through it on real audio.
+
+## Fidelity rules
+
+- Meters use console units: 0 on the meter = -18 dBFS, Pk lights at -3 dBFS. Gain staging advice is "peaks around 0 to +12".
+- Processing order and names follow the console: Preamp (Gain 0 to +60, Trim, Pad, Pol), HPF (own block, 12/18/24 dB/oct), Gate, PEQ (LF/LM/HM/HF, width in octaves), Comp.
+- Strip keys top to bottom: Mute, Sel, PAFL. Pan lives on the selected-channel knobs, not the strips. PAFL is one channel at a time by default, additive as an option.
+- Deliberate differences: own look and name (legal), 8 strips per layer to fit a laptop, bar meters, typed values, mouse wheel, keyboard shortcuts, on-screen hints.
 
 ## Success criteria
 
@@ -58,7 +65,7 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 |---|-------|
 | M1 | Audio engine, stem loading, 16 channels, faders, mute, pan, meters, Main LR, transport |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor tabs with graphs and GR meter |
-| M3 | Gate, PAFL, bypass/A-B, channel libraries, scenes, persistence |
+| M3 | Gate, PAFL, bypass/A-B, channel libraries (Library key opening a pop-up; whole-channel plus per-block Gate/PEQ/Comp libraries; Recall, Store New, Overwrite, Delete), scenes, persistence, Copy/Paste/Reset keys, 8-channel processing overview, assignable layers, gate/comp side-chain filters, comp parallel path |
 | M4 | Practice scenarios, room simulation, hints, Learn panel (per-block explanations) |
 | M5 | Polish: keyboard shortcuts, tablet touch, onboarding, guided tutorials, test-signal generator |
 
