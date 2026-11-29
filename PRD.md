@@ -65,10 +65,12 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 ## Backlog
 
 - **Learn panel and tutorials (user story 11).** Every processing tab and surface control gets a "?" that opens a plain-language explanation: what the component is, its purpose in the signal chain, what each control does, typical starting values, and common mistakes. Topics: signal flow overview, preamp gain and gain staging, pad and polarity, HPF, gate, PEQ (bands, Q, shelf vs bell), compressor (threshold, ratio, attack, release, knee, makeup, reading GR), fader vs gain, pan, mute, PAFL, Main LR, metering. Guided tutorials walk through one task step by step on the user's stems or test signals, highlighting the control to touch and checking the result (e.g. "Set gain on the kick", "Tame a dynamic vocal with the compressor"). Content lives in data files so it can be edited without touching UI code.
+- **Reopen last stems folder (soon after MVP).** In Chrome and Edge, remember the last loaded folder via the File System Access API (directory handle kept in IndexedDB) so the user can reload it with one click plus a permission prompt. Safari and Firefox fall back to the normal Load buttons.
+- **Built-in song library (planned feature).** A "Songs" menu backed by a JSON manifest (song title, stem URLs, suggested channel order and names, licence and credit). Picking a song downloads the stems, caches them (Cache Storage) for offline use, and assigns channels. Stems hosted on static object storage with CORS (e.g. Cloudflare R2), never in this repo, compressed to Opus/MP3 (~60-90 MB per 16-track song). Only licence-clean content: start with 2-3 songs whose licence allows redistribution (Creative Commons sources such as ccMixter, or recordings the user's church band agrees to share). Cambridge MT redistribution terms are unverified; do not host their stems without confirming. Still zero backend: static manifest plus static files.
 - **Church layout preset.** Recreate the user's real console layers (channel names, order, colours, layer split) and typical processing as a loadable preset, from photos of the board.
 
 ## Open questions
 
 - Name: Mixbench (decided). Repo to be renamed to `mixbench`.
 - Licence: MIT.
-- Whether to add a simple stem-pack downloader later, or keep it bring-your-own-audio.
+- Stem source: decided to keep bring-your-own-audio and add a built-in song library of licence-clean stems (see Backlog). Open: which songs, and whether the church band can record multitracks to share.
