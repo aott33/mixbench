@@ -20,8 +20,7 @@
   min-height: 0;
   min-width: 0;
 }
-/* Top row: Copy / Paste / Reset above the layer keys (as on the desk), the soft
-   keys, and the strip-meter style switch at the right end. */
+/* Top row: Copy / Paste / Reset above the layer keys (as on the desk), then the soft keys. */
 .surface-row {
   --ctl-h: var(--ctl-h-row);
   display: flex;
@@ -58,22 +57,6 @@
   padding-left: 10px;
   border-left: var(--sep);
 }
-/* Strip-meter switch: a labelled segmented control (base look in ui/styles.css). */
-.meter-seg { flex: none; }
-.meter-seg-label {
-  align-self: stretch;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  background: var(--panel);
-  border-right: var(--sep);
-}
-.meter-seg > button { padding: 0 8px; }
 /* Layer keys A-F sit left of strip 1, like the console's layer keys. */
 .layer-col {
   display: flex;
@@ -97,31 +80,6 @@
 }
 .layer-key .cbtn-label { font-size: 13px; }
 .layer-key .cbtn-sub { font-size: 11px; font-weight: 500; letter-spacing: 0; }
-.layer-hint {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  font-size: 10px;
-  line-height: 14px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.layer-hint kbd {
-  font-family: var(--mono);
-  font-size: 9px;
-  padding: 0 3px;
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  border-radius: 3px;
-  background: var(--panel-2);
-  color: var(--text);
-}
-
 /* Minimap over the strips, then the scrolling strip row. */
 .strip-col {
   display: flex;
@@ -744,8 +702,6 @@ body.is-dragging .drop-overlay { display: grid; }
   .strip { gap: 3px; }
   .layer-col { gap: 5px; }
   .layer-keys { --ctl-h: 32px; }
-  /* Only the first shortcuts fit under the layer keys. */
-  .layer-hint span:nth-child(n + 5) { display: none; }
 }
 
 /* process: compact strips. Same key order, shorter keys and a short fader
@@ -766,7 +722,6 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .master .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }
 .mode-process .master-meter-wrap { padding-bottom: 14px; }
 .mode-process .master-title { height: 20px; line-height: 20px; }
-.mode-process .layer-hint { display: none; }
 .mode-process .layer-keys { --ctl-h: 26px; }
 .mode-process .layer-keys { gap: 3px; }
 .mode-process .layer-key .cbtn-sub { display: none; }

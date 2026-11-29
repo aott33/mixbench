@@ -4,6 +4,7 @@ import type { AppState, ScreenTab } from '../../state/model';
 import { canExpandGraph, nextViewMode } from '../viewmode';
 import { togglePafl } from '../../state/pafl';
 import { channelAt, clampLayer, nextAssignedSlot, slotOf } from '../../state/layers';
+import { openShortcuts } from '../shortcuts';
 
 const TAB_KEYS: Record<string, ScreenTab> = {
   q: 'preamp',
@@ -55,6 +56,12 @@ export function installKeyboard(ctx: UiContext): () => void {
     if (key >= '1' && key <= '8' && !ev.shiftKey) {
       const i = key.charCodeAt(0) - '1'.charCodeAt(0);
       store.update((d) => selectSlot(d, i));
+      ev.preventDefault();
+      return;
+    }
+
+    if (key === '?') {
+      openShortcuts();
       ev.preventDefault();
       return;
     }

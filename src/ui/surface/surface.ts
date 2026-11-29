@@ -14,7 +14,7 @@ import {
   type ChannelProcessing,
 } from '../../state/clipboard';
 import { mountSoftkeys } from '../softkeys/softkeys';
-import { sigZone, STRIP_METERS, STRIP_METERS_LABEL, type SigZone } from '../stripmeters';
+import { sigZone, type SigZone } from '../stripmeters';
 import { toast } from '../toast';
 import {
   channelAt,
@@ -185,11 +185,7 @@ class Strip {
     empty.textContent = 'Unassigned';
   }
 
-  /**
-   * Light the Pk / signal LEDs from the latest meter reading (rAF). The signal
-   * LED carries its console zone as a class (is-green / is-yellow / is-red) so
-   * desk-lights mode can colour it by level; bars mode shows it plain green.
-   */
+  /** Light the Pk / signal LEDs (rAF). The signal LED carries its zone class for desk-lights mode. */
   drawLeds(inPeakDb: number, pkLit: boolean = this.meterIn.isPk()): void {
     if (pkLit !== this.pkShown) {
       this.pkShown = pkLit;
@@ -247,12 +243,7 @@ class Strip {
     input.select();
   }
 
-  /**
-   * Sync DOM with channel state (null = unassigned slot). Cheap when nothing
-   * changed. `groupMuted` names the active mute groups silencing the channel:
-   * the Mute key then shows the "group muted" style (red outline, half lit) so
-   * a volunteer sees why the channel is quiet although its own Mute is off.
-   */
+  /** Sync DOM with channel state (null = unassigned). `groupMuted` names the groups silencing the channel. */
   render(ch: ChannelState | null, selected: boolean, groupMuted: readonly string[] = []): void {
     const unassigned = ch === null;
     if (unassigned !== this.lastUnassigned) {
@@ -399,10 +390,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const topRow = div('surface-row', root);
   const main = div('surface-main', root);
 
-  // Copy / Paste / Reset, as the keys above the console's layer keys: arm one,
-  // then press a channel's Sel. Click arms (the key blinks) until used once or
-  // disarmed (click again, Esc); press-and-hold keeps it armed for several Sel
-  // presses and disarms on release.
+  // Copy / Paste / Reset: arm one, then press a channel's Sel. A click arms until used once;
+  // press-and-hold keeps it armed for several Sel presses.
   let clipboard: ChannelProcessing | null = null;
   const armKeys = div('arm-keys', topRow);
   armKeys.setAttribute('role', 'group');
@@ -426,10 +415,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       title: ARM_TITLE[key],
     });
     b.el.dataset['testid'] = `key-${key}`;
-    // Pointer down arms at once (hold mode: a second finger can press Sel keys
-    // meanwhile). On release: a hold that was used disarms; a plain press on an
-    // unarmed key leaves it armed (click-to-arm); a press on the armed key
-    // disarms through the click handler, which keyboard activation also uses.
+    // Pointer down arms at once. On release a used hold disarms; a plain press stays armed
+    // (click-to-arm); a press on the armed key disarms through the click handler.
     b.el.addEventListener('pointerdown', (ev) => {
       if (ev.button !== 0) return;
       holding = key;
@@ -520,32 +507,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const softHost = div('surface-softkeys', topRow);
   mountSoftkeys(softHost, ctx);
 
-  // Strip meter style: bar meters or desk-style LEDs.
-  const meterSeg = div('meter-seg', topRow);
-  meterSeg.setAttribute('role', 'group');
-  meterSeg.setAttribute('aria-label', 'Strip meters');
-  meterSeg.dataset['testid'] = 'strip-meters';
-  const meterLabel = document.createElement('span');
-  meterLabel.className = 'meter-seg-label';
-  meterLabel.textContent = 'Meters';
-  meterSeg.appendChild(meterLabel);
-  const meterButtons = new Map<StripMeters, HTMLButtonElement>();
-  const METER_TITLE: Record<StripMeters, string> = {
-    bars: 'Bar meters beside each fader',
-    desk: 'Desk lights only: Pk and signal LEDs, as on the console strips',
-  };
-  for (const m of STRIP_METERS) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = STRIP_METERS_LABEL[m];
-    b.title = METER_TITLE[m];
-    b.dataset['meters'] = m;
-    b.setAttribute('aria-pressed', 'false');
-    b.addEventListener('click', () => store.update((d) => (d.ui.stripMeters = m), { history: false }));
-    meterSeg.appendChild(b);
-    meterButtons.set(m, b);
-  }
-
   const layerCol = div('layer-col', main);
   const layerKeys = div('layer-keys', layerCol);
   layerKeys.setAttribute('role', 'group');
@@ -563,19 +524,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     layerButtons.push(b);
     layerKeys.appendChild(b.el);
   }
-  const hint = div('layer-hint', layerCol);
-  hint.innerHTML = [
-    ['1-8', 'Sel'],
-    [', .', 'Sel ±'],
-    ['M', 'Mute'],
-    ['S', 'PAFL'],
-    ['[ ]', 'Layer'],
-    ['Spc', 'Play'],
-    ['V', 'View'],
-  ]
-    .map(([k, what]) => `<span><kbd>${k}</kbd> ${what}</span>`)
-    .join('');
-
   const stripCol = div('strip-col', main);
   const minimap = div('minimap', stripCol);
   minimap.setAttribute('role', 'group');
@@ -689,10 +637,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     window.addEventListener('resize', updateViewport);
   }
 
-  // Wheel over the strips (but not over a fader, which owns its wheel) scrolls
-  // horizontally. Vertical deltas are converted, so a plain mouse wheel or
-  // Shift+wheel both work; horizontal-dominant deltas (trackpad swipe) are left
-  // to the browser's native scrolling.
+  // Wheel over the strips (not over a fader) scrolls sideways; trackpad swipes are left to the browser.
   stripsEl.addEventListener(
     'wheel',
     (ev: WheelEvent) => {
@@ -784,19 +729,12 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     if (st.ui.stripMeters !== lastMeters) {
       lastMeters = st.ui.stripMeters;
       root.classList.toggle('meters-desk', lastMeters === 'desk');
-      for (const [m, b] of meterButtons) {
-        b.classList.toggle('is-on', m === lastMeters);
-        b.setAttribute('aria-pressed', String(m === lastMeters));
-      }
     }
     masterMute.setActive(st.mix.main.mute);
     masterFader.set(st.mix.main.fader);
     additive.setActive(st.ui.paflAdditive);
 
-    // Follow the selection: when it changes (keyboard, chan panel) and the
-    // channel is on this layer, bring its strip into view. Switching layers
-    // does not scroll unless the selected channel sits on the new layer; a
-    // selection off the current layer never switches layers by itself.
+    // Follow the selection onto this layer; a selection off the layer never switches layers.
     if (st.ui.selected !== lastSelected || layer !== lastLayer) {
       const layerChanged = layer !== lastLayer;
       lastSelected = st.ui.selected;
@@ -809,9 +747,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   store.subscribe(render);
   updateViewport();
 
-  // ---- meters: one rAF loop, visible strips only ----
-  // In desk-lights mode the bar meters are hidden; the input meter still gets
-  // fed so its Pk latch (1 s hold) keeps driving the Pk LED.
+  // ---- meters: one rAF loop, visible strips only. Hidden bar meters still feed the Pk latch. ----
   let paflShown = false;
   const tick = (): void => {
     const m = ctx.engine.meters;

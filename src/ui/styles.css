@@ -73,7 +73,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   button, select, input { font: inherit; color: inherit; }
   .cbtn, .tg, .skey, .tb-select, .peq-type, .blk-reset, .mainmeter-pafl, .mainmeter-talk, .master-pafl,
   .welcome-btn, .toast-action, .graph-expand, .mg-close, .welcome-close,
-  .tb-seg, .meter-seg, .tg-seg {
+  .tb-seg, .tg-seg {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -108,8 +108,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     box-shadow: var(--ctl-shadow-pressed);
   }
   /* Segmented controls: the frame carries the border, the segments share one height. */
-  .tb-seg, .meter-seg, .tg-seg { padding: 0; gap: 0; overflow: hidden; background: none; cursor: default; }
-  .tb-seg > button, .meter-seg > button, .tg-seg > button {
+  .tb-seg, .tg-seg { padding: 0; gap: 0; overflow: hidden; background: none; cursor: default; }
+  .tb-seg > button, .tg-seg > button {
     flex: 1 1 auto;
     min-width: 0;
     height: 100%;
@@ -128,10 +128,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     user-select: none;
     transition: background-color 60ms, color 60ms;
   }
-  .tb-seg > button + button, .meter-seg > button + button, .tg-seg > button + button { border-left: var(--ctl-border); }
-  .tb-seg > button:hover, .meter-seg > button:hover, .tg-seg > button:hover { color: var(--ctl-fg-hover); background: var(--ctl-bg-hover); }
-  .tb-seg > button.is-on, .meter-seg > button.is-on, .tg-seg > button.is-on { background: var(--lit-sel); color: var(--lit-sel-fg); }
-  .tb-seg > button:focus-visible, .meter-seg > button:focus-visible, .tg-seg > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .tb-seg > button + button, .tg-seg > button + button { border-left: var(--ctl-border); }
+  .tb-seg > button:hover, .tg-seg > button:hover { color: var(--ctl-fg-hover); background: var(--ctl-bg-hover); }
+  .tb-seg > button.is-on, .tg-seg > button.is-on { background: var(--lit-sel); color: var(--lit-sel-fg); }
+  .tb-seg > button:focus-visible, .tg-seg > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   /* Lit: teal (selected / active) unless a module names another LED colour. */
   .cbtn.is-active, .tg.is-on, .skey.is-lit, .peq-type.is-on, .mainmeter-pafl.is-on, .master-pafl.is-on {
     background: var(--lit-sel);
