@@ -2,13 +2,12 @@
 // focused (see valuebox.ts). Drag or wheel to turn; arrow keys nudge the
 // focused value (Shift = fine). Shows "Touch a value" when nothing is focused.
 import type { UiContext } from '../context';
-import { getFocusedValueBox, onValueBoxFocus, type ValueBox } from './valuebox';
+import { getFocusedValueBox, onValueBoxFocus, wheelSteps, type ValueBox, type WheelAcc } from './valuebox';
 import '../screen/screen.css';
 
 const KNOB_PX = 108;
 const DRAG_PIXELS_FULL_RANGE = 300;
 const FINE_FACTOR = 0.1;
-const WHEEL_NOTCH = 40;
 const START_ANGLE = (135 * Math.PI) / 180; // 7:30 o'clock
 const SWEEP = (270 * Math.PI) / 180;
 
@@ -200,18 +199,13 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   canvas.addEventListener('pointercancel', end);
   canvas.addEventListener('dblclick', () => box?.beginEdit());
 
-  let wheelAcc = 0;
+  const wheelAcc: WheelAcc = { v: 0 };
   root.addEventListener(
     'wheel',
     (e) => {
       if (!box) return;
       e.preventDefault();
-      wheelAcc += e.deltaMode === 0 ? e.deltaY : e.deltaY * WHEEL_NOTCH;
-      while (Math.abs(wheelAcc) >= WHEEL_NOTCH) {
-        const dir = wheelAcc > 0 ? -1 : 1;
-        wheelAcc -= Math.sign(wheelAcc) * WHEEL_NOTCH;
-        box.nudge(dir, e.shiftKey);
-      }
+      for (let i = wheelSteps(e, wheelAcc); i > 0; i--) box.nudge(e.deltaY > 0 ? -1 : 1, e.shiftKey);
     },
     { passive: false },
   );

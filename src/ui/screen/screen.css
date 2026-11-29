@@ -166,6 +166,21 @@
   color: var(--text-dim);
   flex: 1;
 }
+.blk-subtitle {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.meter-readout {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
 .blk-hint {
   font-size: 11px;
   color: var(--text-dim);
@@ -312,16 +327,17 @@
   height: 26px;
 }
 .tg-seg > button {
+  flex: 1;
+  min-width: 0;
   border: none;
   background: var(--panel-2);
   color: var(--text-dim);
-  padding: 0 10px;
+  padding: 0 6px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   cursor: pointer;
-  min-width: 46px;
 }
 .tg-seg > button + button { border-left: 1px solid var(--line); }
 .tg-seg > button:hover { background: var(--panel-3); color: var(--text); }

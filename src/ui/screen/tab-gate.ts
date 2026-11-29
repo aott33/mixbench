@@ -8,6 +8,7 @@ import * as P from './params';
 const X_LO = -80;
 const X_HI = 0;
 const GR_MIN = -60;
+const Y_LO = -120;
 
 /** Static gate transfer: below threshold the output drops by `depth`, with a small 4 dB transition. */
 function gateOut(x: number, thr: number, depth: number): number {
@@ -39,7 +40,7 @@ export function createGateTab(tc: TabContext): TabView {
   let open = false;
   graph.onDraw((g, cw, ch) => {
     const p = plotArea(cw, ch, { l: 30, r: 10, t: 8, b: 16 });
-    drawLinGrid(g, p, X_LO, X_HI, 10, st, 2);
+    drawLinGrid(g, p, X_LO, X_HI, 20, st, 1, [Y_LO, X_HI]);
     g.save();
     g.beginPath();
     g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
@@ -48,8 +49,8 @@ export function createGateTab(tc: TabContext): TabView {
     g.strokeStyle = st.gridStrong;
     g.setLineDash([3, 3]);
     g.beginPath();
-    g.moveTo(valToX(X_LO, X_LO, X_HI, p.x0, p.x1), valToY(X_LO, X_LO, X_HI, p.y0, p.y1));
-    g.lineTo(valToX(X_HI, X_LO, X_HI, p.x0, p.x1), valToY(X_HI, X_LO, X_HI, p.y0, p.y1));
+    g.moveTo(valToX(X_LO, X_LO, X_HI, p.x0, p.x1), valToY(X_LO, Y_LO, X_HI, p.y0, p.y1));
+    g.lineTo(valToX(X_HI, X_LO, X_HI, p.x0, p.x1), valToY(X_HI, Y_LO, X_HI, p.y0, p.y1));
     g.stroke();
     g.setLineDash([]);
     // Curve
@@ -59,7 +60,7 @@ export function createGateTab(tc: TabContext): TabView {
       const x = X_LO + ((X_HI - X_LO) * i) / n;
       const y = gateOut(x, thr, depth);
       const px = valToX(x, X_LO, X_HI, p.x0, p.x1);
-      const py = valToY(y, X_LO, X_HI, p.y0, p.y1);
+      const py = valToY(y, Y_LO, X_HI, p.y0, p.y1);
       if (i === 0) g.moveTo(px, py);
       else g.lineTo(px, py);
     }
@@ -82,7 +83,7 @@ export function createGateTab(tc: TabContext): TabView {
     // Live dot
     if (dotIn > X_LO - 10) {
       const dx = valToX(dotIn, X_LO, X_HI, p.x0, p.x1);
-      const dy = valToY(dotIn + dotGr, X_LO, X_HI, p.y0, p.y1);
+      const dy = valToY(dotIn + dotGr, Y_LO, X_HI, p.y0, p.y1);
       g.fillStyle = dotCol;
       g.beginPath();
       g.arc(dx, dy, 4, 0, Math.PI * 2);
@@ -95,9 +96,9 @@ export function createGateTab(tc: TabContext): TabView {
     g.save();
     g.font = `bold 10px ${cssVar('--font', 'sans-serif')}`;
     g.fillStyle = st.text;
-    g.textAlign = 'right';
+    g.textAlign = 'left';
     g.textBaseline = 'top';
-    g.fillText(on ? 'IN dB → OUT dB' : 'GATE OUT', p.x1 - 4, p.y0 + 4);
+    g.fillText(on ? 'IN dB → OUT dB' : 'GATE OUT', p.x0 + 4, p.y0 + 4);
     g.restore();
   });
 
@@ -107,14 +108,14 @@ export function createGateTab(tc: TabContext): TabView {
   led.textContent = 'Open';
   const grWrap = el('div', 'meter-wrap blk-fill', sb.el);
   const grMeter = new Canvas2D(grWrap, 'graph');
-  const grCap = el('div', 'meter-caption', sb.el);
+  const grCap = el('div', 'meter-readout', sb.el);
   grCap.textContent = 'GR 0 dB';
   let gr = 0;
   grMeter.onDraw((g, cw, ch) => {
     const x = 8;
     const barW = Math.max(8, cw - 8 - 26);
-    const h = ch - 10;
-    const y = 5;
+    const h = ch - 16;
+    const y = 8;
     g.fillStyle = mc.bg;
     g.fillRect(x, y, barW, h);
     // GR grows downwards from the top (0 dB).
@@ -126,9 +127,7 @@ export function createGateTab(tc: TabContext): TabView {
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     for (const tick of [0, -10, -20, -30, -40, -50, -60]) {
-      const ty = y + (tick / GR_MIN) * h;
-      g.fillRect(x + barW + 2, Math.round(ty), 3, 1);
-      g.fillText(String(tick), x + barW + 7, ty);
+      g.fillText(String(tick), x + barW + 4, y + (tick / GR_MIN) * h);
     }
   });
 

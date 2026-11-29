@@ -38,7 +38,7 @@ export function createCompTab(tc: TabContext): TabView {
   gw.style.aspectRatio = '1 / 1';
   const graph = new Canvas2D(gw, 'graph');
   const histCol = el('div', 'blk-col blk-fill', row);
-  const histCap = el('div', 'blk-title', histCol);
+  const histCap = el('div', 'blk-subtitle', histCol);
   histCap.textContent = `Gain reduction, last ${HISTORY_SECONDS} s`;
   const hw = el('div', 'graph-wrap', histCol);
   const hist = new Canvas2D(hw, 'graph');
@@ -116,7 +116,7 @@ export function createCompTab(tc: TabContext): TabView {
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     for (const db of [0, -6, -12, -18, -24, -30]) {
-      const y = Math.round(valToY(-db, 0, -GR_MIN, p.y0, p.y1)) + 0.5;
+      const y = Math.round(valToY(db, GR_MIN, 0, p.y0, p.y1)) + 0.5;
       g.strokeStyle = db === 0 ? st.gridStrong : st.grid;
       g.beginPath();
       g.moveTo(p.x0, y);
@@ -147,13 +147,13 @@ export function createCompTab(tc: TabContext): TabView {
   const mb = block(root, 'GR', { width: 96 });
   const grWrap = el('div', 'meter-wrap blk-fill', mb.el);
   const grMeter = new Canvas2D(grWrap, 'graph');
-  const grCap = el('div', 'meter-caption', mb.el);
+  const grCap = el('div', 'meter-readout', mb.el);
   grCap.textContent = '0.0 dB';
   grMeter.onDraw((g, cw, ch) => {
     const x = 8;
     const barW = Math.max(8, cw - 8 - 26);
-    const y = 5;
-    const h = ch - 10;
+    const y = 8;
+    const h = ch - 16;
     g.fillStyle = mc.bg;
     g.fillRect(x, y, barW, h);
     const t = Math.min(1, Math.max(0, grDb / GR_MIN));
@@ -164,9 +164,7 @@ export function createCompTab(tc: TabContext): TabView {
     g.textAlign = 'left';
     g.textBaseline = 'middle';
     for (const tick of [0, -3, -6, -9, -12, -15, -20, -25, -30]) {
-      const ty = y + (tick / GR_MIN) * h;
-      g.fillRect(x + barW + 2, Math.round(ty), 3, 1);
-      g.fillText(String(tick), x + barW + 7, ty);
+      g.fillText(String(tick), x + barW + 4, y + (tick / GR_MIN) * h);
     }
   });
 

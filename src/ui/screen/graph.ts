@@ -203,6 +203,7 @@ export function drawLinGrid(
   step: number,
   st: GridStyle,
   labelEvery = 2,
+  yRange: [number, number] = [lo, hi],
 ): void {
   g.save();
   g.lineWidth = 1;
@@ -210,23 +211,32 @@ export function drawLinGrid(
   let i = 0;
   for (let v = lo; v <= hi + 1e-6; v += step, i++) {
     const x = Math.round(valToX(v, lo, hi, p.x0, p.x1)) + 0.5;
-    const y = Math.round(valToY(v, lo, hi, p.y0, p.y1)) + 0.5;
-    const strong = Math.abs(v) < 1e-6;
-    g.strokeStyle = strong ? st.gridStrong : st.grid;
+    g.strokeStyle = Math.abs(v) < 1e-6 ? st.gridStrong : st.grid;
     g.beginPath();
     g.moveTo(x, p.y0);
     g.lineTo(x, p.y1);
-    g.moveTo(p.x0, y);
-    g.lineTo(p.x1, y);
     g.stroke();
-    if (i % labelEvery === 0 && v !== lo) {
+    if (i % labelEvery === 0 && v !== lo && v !== hi) {
       g.fillStyle = st.text;
       g.textAlign = 'center';
       g.textBaseline = 'top';
-      if (v !== hi) g.fillText(String(v), x, p.y1 + 3);
+      g.fillText(String(v), x, p.y1 + 3);
+    }
+  }
+  const [ylo, yhi] = yRange;
+  i = 0;
+  for (let v = ylo; v <= yhi + 1e-6; v += step, i++) {
+    const y = Math.round(valToY(v, ylo, yhi, p.y0, p.y1)) + 0.5;
+    g.strokeStyle = Math.abs(v) < 1e-6 ? st.gridStrong : st.grid;
+    g.beginPath();
+    g.moveTo(p.x0, y);
+    g.lineTo(p.x1, y);
+    g.stroke();
+    if (i % labelEvery === 0 && v !== ylo && v !== yhi) {
+      g.fillStyle = st.text;
       g.textAlign = 'right';
       g.textBaseline = 'middle';
-      if (v !== hi) g.fillText(String(v), p.x0 - 4, y);
+      g.fillText(String(v), p.x0 - 4, y);
     }
   }
   g.restore();
@@ -314,9 +324,7 @@ export function drawZoneMeter(
     const ticks = o.ticks ?? [0, -6, -12, -18, -24, -30, -40, -50, -60];
     for (const t of ticks) {
       if (t < o.min || t > o.max) continue;
-      const ty = yFor(t);
-      g.fillRect(x + barW + 2, Math.round(ty), 3, 1);
-      g.fillText(String(t), x + barW + 7, ty);
+      g.fillText(String(t), x + barW + 4, yFor(t));
     }
   }
   g.restore();

@@ -37,7 +37,7 @@ export function createPreampTab(tc: TabContext): TabView {
   const inBlk = block(root, 'Input', { width: 118 });
   const meterWrap = el('div', 'meter-wrap blk-fill', inBlk.el);
   const meter = new Canvas2D(meterWrap, 'graph');
-  const readout = el('div', 'meter-caption', inBlk.el);
+  const readout = el('div', 'meter-readout', inBlk.el);
   readout.textContent = '-- dB';
   const mc = meterColours();
   let peak = METER_MIN;
