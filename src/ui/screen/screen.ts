@@ -1,9 +1,5 @@
-// Selected-channel touchscreen, laid out like the console's processing screen:
-// a title bar (channel tab, page name, Current/Next scene, mix being edited),
-// the signal-chain block column on the left and the active page in the main
-// area. The screen keys under the screen can swap the whole area for the
-// Meters page. Re-renders the page DOM only when ui.tab or ui.selected changes;
-// otherwise the view updates values in place. Live meters are read in rAF.
+// Selected-channel touchscreen: title bar, chain column and the active page.
+// The page DOM is rebuilt only when ui.tab or ui.selected changes; meters are read in rAF.
 import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
@@ -19,14 +15,14 @@ import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
-/** Pages in signal order, keys Q W E R T Y (keep in step with surface/keyboard.ts TAB_KEYS). */
+/** Pages in signal order, keys Q W E R T (keep in step with surface/keyboard.ts TAB_KEYS). */
 export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
   { id: 'preamp', label: 'Preamp', key: 'q' },
   { id: 'hpf', label: 'HPF', key: 'w' },
   { id: 'gate', label: 'Gate', key: 'e' },
   { id: 'peq', label: 'PEQ', key: 'r' },
   { id: 'comp', label: 'Comp', key: 't' },
-  { id: 'library', label: 'Library', key: 'y' },
+  // Library (Y) comes back with channel libraries in M3: createLibraryTab below is ready.
 ];
 
 export function pageLabel(tab: ScreenTab): string {
@@ -74,15 +70,10 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   const chNum = el('span', 'scr-ch-num', chTab);
   const pageName = el('div', 'scr-page', title);
   pageName.dataset['testid'] = 'screen-page';
-  const scenes = el('div', 'scr-scenes', title);
-  const cur = el('span', 'scr-scene', scenes);
-  cur.innerHTML = '<span class="scr-scene-k">Current:</span> none';
-  cur.title = 'Scenes are not in Mixbench yet';
-  const next = el('span', 'scr-scene', scenes);
-  next.innerHTML = '<span class="scr-scene-k">Next:</span> none';
-  next.title = cur.title;
+  // Spacer. When scenes exist, show "Current" and "Next" in here.
+  el('div', 'scr-scenes', title);
   const mixTab = el('div', 'scr-mix', title);
-  mixTab.title = 'The mix being edited: Main LR (the only mix in Mixbench)';
+  mixTab.title = 'Mix: Main LR';
   const mixKind = el('span', 'scr-mix-kind', mixTab);
   mixKind.textContent = 'Main';
   const mixName = el('span', 'scr-mix-name', mixTab);
@@ -225,7 +216,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   ctx.store.subscribe((state) => onState(state));
   onState(ctx.store.get());
 
-  // Q/W/E/R/T/Y switch pages (SPEC keyboard map) and bring the processing screen back.
+  // Q/W/E/R/T switch pages (SPEC keyboard map) and bring the processing screen back.
   document.addEventListener('keydown', (e) => {
     if (isTextInput(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = PAGES.find((x) => x.key === e.key.toLowerCase());

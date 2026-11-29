@@ -30,22 +30,22 @@ describe('chain column', () => {
 });
 
 describe('meters page layout', () => {
-  it('one row per assigned layer, 24 cells each, in the factory layout', () => {
+  it('shows Layer A only when no channel has a source', () => {
     const l = metersLayout(defaultAppState());
-    expect(l.rows.map((r) => r.label)).toEqual(['Layer A', 'Layer B']);
-    expect(l.cells).toHaveLength(48);
+    expect(l.rows.map((r) => r.label)).toEqual(['Layer A']);
+    expect(l.cells).toHaveLength(24);
     expect(l.cells[0]).toEqual({ channel: 0, x: 0, w: 1, row: 0 });
-    expect(l.cells[24]).toEqual({ channel: 24, x: 0, w: 1, row: 1 });
   });
-  it('skips empty layers and slots', () => {
+  it('adds a layer once one of its channels has a source; skips empty slots', () => {
     const s = defaultAppState();
-    s.mix.layers[1] = s.mix.layers[1]!.map(() => null);
+    s.mix.channels[30]!.source = 'stem';
     s.mix.layers[3]![0] = 5;
+    s.mix.channels[5]!.source = 'stem';
     s.mix.layers[0]![2] = null;
     const l = metersLayout(s);
-    expect(l.rows.map((r) => r.layer)).toEqual([0, 3]);
+    expect(l.rows.map((r) => r.layer)).toEqual([0, 1, 3]);
     expect(l.cells.filter((c) => c.row === 0)).toHaveLength(23);
-    expect(l.cells.filter((c) => c.row === 1)).toEqual([{ channel: 5, x: 0, w: 1, row: 1 }]);
+    expect(l.cells.filter((c) => c.row === 2)).toEqual([{ channel: 5, x: 0, w: 1, row: 2 }]);
   });
 });
 

@@ -73,7 +73,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   button, select, input { font: inherit; color: inherit; }
   .cbtn, .tg, .skey, .tb-select, .peq-type, .blk-reset, .mainmeter-pafl, .mainmeter-talk, .master-pafl,
   .welcome-btn, .toast-action, .graph-expand, .mg-close, .welcome-close,
-  .tb-seg, .meter-seg, .tg-seg {
+  .tb-seg, .tg-seg {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -108,8 +108,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     box-shadow: var(--ctl-shadow-pressed);
   }
   /* Segmented controls: the frame carries the border, the segments share one height. */
-  .tb-seg, .meter-seg, .tg-seg { padding: 0; gap: 0; overflow: hidden; background: none; cursor: default; }
-  .tb-seg > button, .meter-seg > button, .tg-seg > button {
+  .tb-seg, .tg-seg { padding: 0; gap: 0; overflow: hidden; background: none; cursor: default; }
+  .tb-seg > button, .tg-seg > button {
     flex: 1 1 auto;
     min-width: 0;
     height: 100%;
@@ -128,10 +128,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
     user-select: none;
     transition: background-color 60ms, color 60ms;
   }
-  .tb-seg > button + button, .meter-seg > button + button, .tg-seg > button + button { border-left: var(--ctl-border); }
-  .tb-seg > button:hover, .meter-seg > button:hover, .tg-seg > button:hover { color: var(--ctl-fg-hover); background: var(--ctl-bg-hover); }
-  .tb-seg > button.is-on, .meter-seg > button.is-on, .tg-seg > button.is-on { background: var(--lit-sel); color: var(--lit-sel-fg); }
-  .tb-seg > button:focus-visible, .meter-seg > button:focus-visible, .tg-seg > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+  .tb-seg > button + button, .tg-seg > button + button { border-left: var(--ctl-border); }
+  .tb-seg > button:hover, .tg-seg > button:hover { color: var(--ctl-fg-hover); background: var(--ctl-bg-hover); }
+  .tb-seg > button.is-on, .tg-seg > button.is-on { background: var(--lit-sel); color: var(--lit-sel-fg); }
+  .tb-seg > button:focus-visible, .tg-seg > button:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
   /* Lit: teal (selected / active) unless a module names another LED colour. */
   .cbtn.is-active, .tg.is-on, .skey.is-lit, .peq-type.is-on, .mainmeter-pafl.is-on, .master-pafl.is-on {
     background: var(--lit-sel);
@@ -203,27 +203,26 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .app.mode-process { grid-template-rows: auto minmax(0, 1fr) clamp(216px, 30vh, 360px); }
 
 .region-topbar { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 48px; }
-/* Middle row: selected-channel knobs | touchscreen | EQ knobs over the rotary.
-   Mirrors the console: knobs left of the screen act on the selected channel,
-   the PEQ section and touch-and-turn rotary sit to its right. */
+/* Middle row, as on the console: selected-channel knobs | touchscreen | Main meter | PEQ knobs. */
 .region-middle {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 84px 156px;
+  grid-template-columns: 132px minmax(0, 1fr) 84px 170px;
   gap: var(--gap);
   min-height: 0;
 }
 .region-chan, .region-right, .region-mainmeter { min-height: 0; min-width: 0; }
 .region-chan, .region-eq, .region-rotary, .region-mainmeter, .region-screenkeys { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.region-right { display: flex; flex-direction: column; gap: var(--gap); }
-.region-eq { flex: none; }
-.region-rotary { flex: 1 1 auto; min-height: 0; }
-/* Screen column: the touchscreen over its row of screen keys. */
+.region-right { display: flex; flex-direction: column; }
+.region-eq { flex: 1 1 auto; min-height: 0; }
+/* Screen column: the touchscreen over the screen keys, with the rotary at the right end of the key row. */
 .region-screen-col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
 .region-screen { flex: 1 1 auto; }
-.region-screenkeys { flex: none; min-height: 38px; }
+.region-screen-foot { display: flex; align-items: stretch; gap: var(--gap); flex: none; min-height: 38px; }
+.region-screenkeys { flex: 1 1 auto; min-width: 0; }
+.region-rotary { flex: none; }
 /* mix: faders take everything; the screen is a one-line readout strip, no panels. */
 .app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
-.app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screenkeys { display: none; }
+.app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screen-foot { display: none; }
 .region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
 .region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
 .region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
@@ -233,29 +232,21 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 @media (max-height: 820px) {
   .app { --gap: 6px; --pad: 6px; }
   .region-topbar { min-height: 42px; }
-  /* The rotary's hint line goes first when the right column is short. */
-  .app:not(.mode-process) .region-rotary .rotary-hint { display: none; }
-  .app:not(.mode-process) .region-rotary .rotary { gap: 6px; padding: 6px; }
+  .region-screen-foot { min-height: 32px; }
 }
 /* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
 @media (max-width: 1280px) {
-  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 148px; }
-}
-@media (max-height: 820px) {
-  .region-screenkeys { min-height: 32px; }
+  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 160px; }
 }
 
 /* ---- welcome ---- */
 .welcome { position: fixed; inset: 0; background: rgba(8, 10, 12, 0.72); display: grid; place-items: center; z-index: 100; }
 .welcome-card { position: relative; width: min(560px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 28px 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
 .welcome-card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.02em; }
-.welcome-card p { color: var(--text-dim); margin: 0 0 14px; line-height: 1.5; }
-.welcome-card ol { margin: 0 0 20px; padding-left: 20px; line-height: 1.7; }
-.welcome-actions { --ctl-h: 34px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-/* Buttons and file-input labels share the control look; a little larger in the card. */
+.welcome-card p { color: var(--text-dim); margin: 0 0 18px; line-height: 1.5; }
+.welcome-actions { --ctl-h: 34px; display: flex; gap: 8px; flex-wrap: wrap; }
 .welcome-btn { padding: 0 16px; font-size: 12px; }
 .welcome-btn.primary { background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; }
 .welcome-btn.primary:hover { background: #55d3cd; color: var(--lit-sel-fg); border-color: transparent; }
-.welcome-foot { font-size: 12px; margin: 0 !important; }
 .welcome-close { --ctl-h: 28px; position: absolute; top: 10px; right: 10px; width: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; font-size: 20px; font-weight: 400; }
 .welcome-close:hover { background: var(--panel-3); border-color: transparent; }

@@ -1,7 +1,4 @@
-// Dev harness for the touchscreen + rotary. Real Store, fake engine that
-// animates meters and answers getEqResponse / getHpfResponse with analytic
-// biquad magnitudes.
-// Not part of the app build; open /src/ui/screen/dev.html with `npm run dev`.
+// Dev harness for the touchscreen and rotary with a fake engine. Open /src/ui/screen/dev.html with `npm run dev`.
 import '../styles.css';
 import './screen.css';
 import { createLayout } from '../layout';

@@ -1,7 +1,4 @@
-// Left column of the processing screen: the selected channel's signal chain as
-// touchable blocks with mini live views (name, source + gain, HPF, Gate, Insert,
-// PEQ, Comp, Pan), top to bottom in signal order, like the console. Touching a
-// block opens that page in the main area; blocks that are switched out are dimmed.
+// Signal-chain column of the processing screen: one touchable block per page with a mini live view.
 import type { AppState, ChannelState, ScreenTab, SourceKind } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
@@ -146,7 +143,16 @@ export function createChain(ctx: UiContext): Chain {
       const head = el('span', 'chain-head', btn);
       const lbl = el('span', 'chain-lbl', head);
       lbl.textContent = def.label;
-      if (def.id === 'source') lbl.classList.add('chain-lbl-source');
+      if (def.id === 'source') {
+        lbl.classList.add('chain-lbl-source');
+        // Pad / Pol flags live in the heading row so nothing is drawn over the knob.
+        const flags = el('span', 'chain-flags', head);
+        for (const f of ['pad', 'pol']) {
+          const s = el('span', 'chain-flag', flags);
+          s.dataset['flag'] = f;
+          s.textContent = f === 'pad' ? 'Pad' : 'Pol';
+        }
+      }
       val = el('span', 'chain-val', head);
       if (def.id !== 'insert') {
         const wrap = el('span', 'chain-thumb', btn);
@@ -206,39 +212,31 @@ export function createChain(ctx: UiContext): Chain {
 
   b('source').thumb!.onDraw((g, w, h) => {
     if (!ch) return;
-    // Gain knob: 270 degree arc, value from 0 to 60 dB.
-    const r = Math.max(1, Math.min(h / 2 - 3, 14));
-    const cx = r + 4;
-    const cy = h / 2;
-    const start = Math.PI * 0.75;
-    const end = Math.PI * 2.25;
-    g.lineWidth = 3;
-    g.lineCap = 'round';
-    g.strokeStyle = '#30353e';
-    g.beginPath();
-    g.arc(cx, cy, r, start, end);
-    g.stroke();
-    const t = Math.min(1, Math.max(0, ch.preamp.gainDb / 60));
-    g.strokeStyle = curveCol;
-    g.beginPath();
-    g.arc(cx, cy, r, start, start + t * (end - start));
-    g.stroke();
-    g.lineWidth = 2;
-    g.strokeStyle = '#e6e8eb';
-    const a = start + t * (end - start);
-    g.beginPath();
-    g.moveTo(cx + Math.cos(a) * (r - 7), cy + Math.sin(a) * (r - 7));
-    g.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
-    g.stroke();
-    // Pad / Pol flags next to the knob.
-    g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
-    g.textBaseline = 'middle';
-    g.textAlign = 'left';
-    let fx = cx + r + 8;
-    for (const [flag, on] of [['Pad', ch.preamp.pad], ['Pol', ch.preamp.polarity]] as const) {
-      g.fillStyle = on ? cssVar('--accent-2', '#f2a541') : '#3a4049';
-      g.fillText(flag, fx, cy);
-      fx += 26;
+    // Gain knob (270 degree arc, 0 to 60 dB) when the block is tall enough.
+    if (h >= 18) {
+      const r = Math.min(h / 2 - 3, 14);
+      const cx = r + 4;
+      const cy = h / 2;
+      const start = Math.PI * 0.75;
+      const end = Math.PI * 2.25;
+      g.lineWidth = 3;
+      g.lineCap = 'round';
+      g.strokeStyle = '#30353e';
+      g.beginPath();
+      g.arc(cx, cy, r, start, end);
+      g.stroke();
+      const t = Math.min(1, Math.max(0, ch.preamp.gainDb / 60));
+      g.strokeStyle = curveCol;
+      g.beginPath();
+      g.arc(cx, cy, r, start, start + t * (end - start));
+      g.stroke();
+      g.lineWidth = 2;
+      g.strokeStyle = '#e6e8eb';
+      const a = start + t * (end - start);
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * (r - 7), cy + Math.sin(a) * (r - 7));
+      g.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
+      g.stroke();
     }
     // Input meter at the right edge.
     miniMeter(g, w - 8, 6, h, inPeak, inHold);
@@ -399,6 +397,8 @@ export function createChain(ctx: UiContext): Chain {
       const src = b('source');
       src.btn.querySelector('.chain-lbl')!.textContent = c.source === 'none' ? 'No source' : `Local ${c.id + 1}`;
       src.val!.textContent = `${fmtDbSigned(c.preamp.gainDb, 1)} dB`;
+      src.btn.querySelector('[data-flag="pad"]')!.classList.toggle('is-on', c.preamp.pad);
+      src.btn.querySelector('[data-flag="pol"]')!.classList.toggle('is-on', c.preamp.polarity);
       src.btn.title = `Preamp page (Q): ${sourceWord(c.source)}${c.stemId ? ` ${c.stemId}` : ''}`;
       b('hpf').val!.textContent = `${fmtFreq(c.hpf.freq)}${freqUnit(c.hpf.freq)}`;
       b('comp').val!.textContent = c.comp.detector === 'rms' ? 'RMS' : 'Peak';

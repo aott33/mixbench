@@ -1,7 +1,5 @@
-// Top bar: app name, transport, position scrubber, PAFL chip, stem loading,
-// "Add test signal", mix export/import, a "More" menu and the view-mode switch.
-// Results and errors are reported with toasts (ui/toast.ts).
-// Every user gesture here makes sure the engine's AudioContext is started.
+// Top bar: transport, scrubber, now-loaded line, PAFL chip, Songs, view mode, bell and More.
+// Every gesture here makes sure the AudioContext is started.
 import './surface.css';
 import './topbar.css';
 import type { UiContext } from '../context';
@@ -9,17 +7,19 @@ import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
 import { clamp } from '../../audio/dsp/math';
 import { VIEW_MODES, VIEW_MODE_LABEL } from '../viewmode';
-import type { ViewMode } from '../../state/model';
-import { clearAllPafl, paflChannels } from '../../state/pafl';
+import type { StripMeters, ViewMode } from '../../state/model';
+import { paflChannels } from '../../state/pafl';
 import { mixFileName, type ImportResult, type MixFile } from '../../state/serialize';
-import { toast } from '../toast';
-import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
+import { clearToastHistory, markToastsRead, onToastHistory, relativeTime, toast, toastHistory, toastIcon, unreadToastCount } from '../toast';
 import { applyPreset, currentPresetId, DESK_PRESETS, stemChannels } from '../../state/presets';
 import type { DeskPreset } from '../../presets/worship24';
 import { openMuteGroupEditor } from '../softkeys/softkeys';
-import { otherStripMeters, STRIP_METERS_LABEL } from '../stripmeters';
+import { STRIP_METERS_LABEL } from '../stripmeters';
+import { mountNowLoaded, mountSongsButton } from '../songs';
+import { isZipFile } from '../../songs/zip';
+import { openShortcuts } from '../shortcuts';
 
-export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.';
+export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.';
 
 /** Export/import plumbing supplied by main.ts (it knows the engine's stem names). */
 export interface MixIo {
@@ -27,7 +27,7 @@ export interface MixIo {
   importText(text: string): ImportResult;
 }
 
-/** "PAFL: Lead Vox" / "PAFL: 3 channels" / '' when none. Pure for unit tests. */
+/** "PAFL: Lead Vox" / "PAFL: 3" / '' when none. Pure for unit tests. */
 export function paflChipText(state: Readonly<AppState>): string {
   const ids = paflChannels(state);
   if (ids.length === 0) return '';
@@ -35,7 +35,7 @@ export function paflChipText(state: Readonly<AppState>): string {
     const c = state.mix.channels[ids[0] ?? -1];
     return `PAFL: ${c?.name ?? `Ch ${(ids[0] ?? 0) + 1}`}`;
   }
-  return `PAFL: ${ids.length} channels`;
+  return `PAFL: ${ids.length}`;
 }
 
 /** Trigger a browser download of a JSON document. */
@@ -52,7 +52,6 @@ export function downloadJson(fileName: string, data: unknown): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** App name shown in the top bar (PRD: "Name: Mixbench (decided)"). */
 export const APP_NAME = 'Mixbench';
 
 const AUDIO_EXT = new Set(['wav', 'wave', 'flac', 'mp3', 'ogg', 'oga', 'opus', 'aif', 'aiff', 'aifc', 'm4a', 'mp4', 'webm', 'caf']);
@@ -62,6 +61,11 @@ export function isAudioFile(f: File): boolean {
   if (f.type && f.type.startsWith('audio/')) return true;
   const ext = f.name.split('.').pop()?.toLowerCase() ?? '';
   return AUDIO_EXT.has(ext);
+}
+
+/** Audio files and zips of them are loadable; zips are unpacked by ctx.loadFiles. */
+export function isLoadableFile(f: File): boolean {
+  return isAudioFile(f) || isZipFile(f);
 }
 
 export function sortFiles(files: File[]): File[] {
@@ -95,7 +99,7 @@ function entryFile(entry: FileSystemFileEntry): Promise<File | null> {
 async function collect(entry: FileSystemEntry, out: File[], depth: number): Promise<void> {
   if (entry.isFile) {
     const f = await entryFile(entry as FileSystemFileEntry);
-    if (f && isAudioFile(f)) out.push(f);
+    if (f && isLoadableFile(f)) out.push(f);
   } else if (entry.isDirectory && depth < 6) {
     if (entry.name.startsWith('.')) return;
     const kids = await readAllEntries(entry as FileSystemDirectoryEntry);
@@ -103,7 +107,7 @@ async function collect(entry: FileSystemEntry, out: File[], depth: number): Prom
   }
 }
 
-/** Audio files from a drop, recursing into folders where the browser allows it. */
+/** Audio files and zips from a drop, recursing into folders where the browser allows it. */
 export async function filesFromDataTransfer(dt: DataTransfer): Promise<File[]> {
   const out: File[] = [];
   const items = Array.from(dt.items ?? []);
@@ -114,7 +118,7 @@ export async function filesFromDataTransfer(dt: DataTransfer): Promise<File[]> {
     for (const e of entries) if (e) await collect(e, out, 0);
     if (out.length > 0 || entries.some((e) => e)) return sortFiles(out);
   }
-  for (const f of Array.from(dt.files)) if (isAudioFile(f)) out.push(f);
+  for (const f of Array.from(dt.files)) if (isLoadableFile(f)) out.push(f);
   return sortFiles(out);
 }
 
@@ -149,12 +153,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const brandName = document.createElement('span');
   brandName.className = 'brand-name';
   brandName.textContent = APP_NAME;
-  const brandSub = document.createElement('span');
-  brandSub.className = 'brand-sub';
-  brandSub.textContent = 'practice mixer';
-  brand.append(brandName, brandSub);
+  brand.append(brandName);
   bar.appendChild(brand);
-  sep();
 
   // ---- transport ----
   const transport = group();
@@ -249,6 +249,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   scrub.addEventListener('pointercancel', endScrub);
   scrub.addEventListener('lostpointercapture', endScrub);
 
+  // ---- now loaded (small, dim, truncated) ----
+  const nowWrap = document.createElement('div');
+  nowWrap.className = 'tb-now';
+  mountNowLoaded(nowWrap);
+  bar.appendChild(nowWrap);
+
   // ---- PAFL chip (visible while any listen key is lit) ----
   const paflChip = document.createElement('div');
   paflChip.className = 'tb-pafl';
@@ -256,54 +262,23 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   paflChip.hidden = true;
   const paflText = document.createElement('span');
   paflText.className = 'tb-pafl-text';
-  const paflClear = createButton('Clear', {
-    className: 'tb-btn tb-pafl-clear',
-    title: 'Clear every PAFL key',
-    onClick: () => store.update((d) => clearAllPafl(d), { coalesce: false }),
-  });
-  paflChip.append(paflText, paflClear.el);
+  paflChip.title = 'PAFL active';
+  paflChip.append(paflText);
   bar.appendChild(paflChip);
 
-  sep();
-
-  // ---- add test signal ----
-  const sigGroup = group();
-  const sig = document.createElement('select');
-  sig.className = 'tb-select';
-  sig.title = 'Put a test signal on the first empty channel and select it';
-  sig.setAttribute('aria-label', 'Add test signal');
-  sig.dataset['testid'] = 'add-test-signal';
-  const placeholder = new Option('Add test signal…', '', true, true);
-  placeholder.disabled = true;
-  sig.add(placeholder);
-  for (const k of ['pink', 'sine', 'sweep'] as const) sig.add(new Option(TEST_SIGNAL_LABEL[k], k));
-  sig.addEventListener('change', () => {
-    const kind = sig.value;
-    sig.value = '';
-    if (kind !== 'pink' && kind !== 'sine' && kind !== 'sweep') return;
-    void (async () => {
-      if (!(await ensureStarted())) return;
-      addTestSignal(ctx, kind as TestKind);
-    })();
-  });
-  sigGroup.appendChild(sig);
-
-  // ---- load stems ----
-  const loadGroup = group();
+  // ---- hidden file inputs (the Songs dialog and tests use them) ----
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.multiple = true;
-  fileInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a';
+  fileInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a,.zip';
   fileInput.hidden = true;
   fileInput.dataset['testid'] = 'load-files';
-  const dirInput = document.createElement('input');
-  dirInput.type = 'file';
-  dirInput.multiple = true;
-  dirInput.hidden = true;
-  dirInput.setAttribute('webkitdirectory', '');
-  dirInput.setAttribute('directory', '');
+  const importInput = document.createElement('input');
+  importInput.type = 'file';
+  importInput.accept = '.json,application/json';
+  importInput.hidden = true;
+  importInput.dataset['testid'] = 'import-file';
   const loadFiles = async (files: File[]): Promise<void> => {
-    // ctx.loadFiles filters, decodes per file and reports with toasts.
     try {
       await ensureStarted();
       await ctx.loadFiles(files);
@@ -311,213 +286,19 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       toast(`Load failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
     }
   };
-  const onPick = (input: HTMLInputElement) => (): void => {
-    const files = Array.from(input.files ?? []);
-    input.value = '';
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files ?? []);
+    fileInput.value = '';
     void loadFiles(files);
-  };
-  fileInput.addEventListener('change', onPick(fileInput));
-  dirInput.addEventListener('change', onPick(dirInput));
-  const loadBtn = createButton('Load stems', {
-    className: 'tb-btn',
-    title: 'Choose audio files (or drop them anywhere on the page)',
-    onClick: () => {
-      void ensureStarted();
-      fileInput.click();
-    },
   });
-  loadGroup.append(loadBtn.el, fileInput, dirInput);
+  bar.append(fileInput, importInput);
 
-  // ---- export / import mix ----
-  const mixGroup = group();
-  const importInput = document.createElement('input');
-  importInput.type = 'file';
-  importInput.accept = '.json,application/json';
-  importInput.hidden = true;
-  importInput.dataset['testid'] = 'import-file';
-  const exportBtn = createButton('Export', {
-    className: 'tb-btn',
-    title: 'Save the mix (all channel settings) as a JSON file. Audio is not included.',
-    onClick: () => {
-      if (!io) return;
-      try {
-        const name = mixFileName();
-        downloadJson(name, io.exportFile());
-        toast(`Exported ${name}`, { variant: 'success' });
-      } catch (err) {
-        toast(`Export failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
-      }
-    },
-  });
-  exportBtn.el.dataset['testid'] = 'export-mix';
-  const importBtn = createButton('Import', {
-    className: 'tb-btn',
-    title: 'Load a mix saved with Export (.json). One undo step.',
-    onClick: () => importInput.click(),
-  });
-  importBtn.el.dataset['testid'] = 'import-mix';
-  importInput.addEventListener('change', () => {
-    const f = importInput.files?.[0];
-    importInput.value = '';
-    if (!f || !io) return;
-    void (async () => {
-      try {
-        const text = await f.text();
-        const res = io.importText(text);
-        store.update(
-          (d) => {
-            d.mix = res.state.mix;
-            d.ui.selected = res.state.ui.selected;
-          },
-          { coalesce: false },
-        );
-        toast(`Imported ${f.name}`, { variant: 'success' });
-        for (const w of res.warnings) toast(w, { variant: 'info', duration: 8000 });
-        if (res.missingStems.length > 0) {
-          toast(`Load these stems to hear them: ${res.missingStems.join(', ')}`, {
-            variant: 'info',
-            duration: null,
-            action: { label: 'Load stems', onClick: () => fileInput.click() },
-          });
-        }
-      } catch (err) {
-        toast(`Import failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
-      }
-    })();
-  });
-  mixGroup.classList.add('tb-group-mix');
-  mixGroup.append(exportBtn.el, importBtn.el, importInput);
-  if (!io) mixGroup.hidden = true;
+  // ---- Songs: the one way to get audio in ----
+  const songsGroup = group();
+  const songsBtn = mountSongsButton(songsGroup, ctx, 'tb-btn tb-songs');
+  songsBtn.el.addEventListener('click', () => void ensureStarted());
 
-  // ---- "More" menu: less-used items ----
-  const moreWrap = document.createElement('div');
-  moreWrap.className = 'tb-more';
-  const moreBtn = createButton('More', {
-    className: 'tb-btn tb-more-btn has-chevron',
-    title: 'Load folder, undo, redo, scenes',
-    onClick: () => toggleMenu(),
-  });
-  moreBtn.el.setAttribute('aria-haspopup', 'menu');
-  moreBtn.el.setAttribute('aria-expanded', 'false');
-  moreBtn.el.dataset['testid'] = 'more-menu';
-  const menu = document.createElement('div');
-  menu.className = 'tb-menu';
-  menu.setAttribute('role', 'menu');
-  menu.hidden = true;
-  const menuItem = (label: string, hint: string, onClick: () => void, disabled = false, className = ''): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'tb-menu-item' + (className ? ' ' + className : '');
-    b.setAttribute('role', 'menuitem');
-    b.disabled = disabled;
-    const l = document.createElement('span');
-    l.textContent = label;
-    const h = document.createElement('span');
-    h.className = 'tb-menu-hint';
-    h.textContent = hint;
-    b.append(l, h);
-    b.addEventListener('click', () => {
-      toggleMenu(false);
-      onClick();
-    });
-    menu.appendChild(b);
-    return b;
-  };
-  menuItem('Load folder…', 'Choose a folder of stems', () => {
-    void ensureStarted();
-    dirInput.click();
-  });
-  // Export / Import live here too; on narrow windows the bar buttons are hidden (topbar.css).
-  if (io) {
-    menuItem('Export mix…', 'Save all channel settings as JSON', () => exportBtn.el.click(), false, 'tb-menu-item-narrow');
-    menuItem('Import mix…', 'Load a mix saved with Export', () => importInput.click(), false, 'tb-menu-item-narrow');
-  }
-  const undoItem = menuItem('Undo', 'Ctrl+Z', () => {
-    if (!store.undo()) toast('Nothing to undo', { duration: 1500, id: 'history' });
-  });
-  const redoItem = menuItem('Redo', 'Ctrl+Shift+Z / Ctrl+Y', () => {
-    if (!store.redo()) toast('Nothing to redo', { duration: 1500, id: 'history' });
-  });
-  menuItem('Scenes', 'Coming soon', () => undefined, true);
-
-  // Desk preset: channel names, colours and mute groups. Applying one over
-  // loaded stems renames those channels, so it asks first (toast action).
-  const heading = (text: string): void => {
-    const h = document.createElement('div');
-    h.className = 'tb-menu-heading';
-    h.setAttribute('role', 'presentation');
-    h.textContent = text;
-    menu.appendChild(h);
-  };
-  heading('Desk preset');
-  const presetItems = new Map<string, HTMLButtonElement>();
-  const applyDesk = (p: DeskPreset): void => {
-    store.update((d) => applyPreset(d, p), { coalesce: false });
-    toast(`Desk: ${p.title}`, { variant: 'success', id: 'desk' });
-  };
-  for (const p of DESK_PRESETS) {
-    const item = menuItem(
-      p.title,
-      p.channels.length > 0 ? 'Channel names, colours and mute groups' : 'Factory names, no mute groups',
-      () => {
-        if (currentPresetId(store.get().mix) === p.id) {
-          toast(`The desk already shows ${p.title}.`, { duration: 2500, id: 'desk' });
-          return;
-        }
-        const n = stemChannels(store.get().mix).length;
-        if (n > 0) {
-          toast(`Rename the channels to ${p.title}? Stems stay where they are (${n} channel${n === 1 ? '' : 's'} affected). One undo step.`, {
-            duration: null,
-            id: 'desk',
-            action: { label: 'Apply', onClick: () => applyDesk(p) },
-          });
-          return;
-        }
-        applyDesk(p);
-      },
-    );
-    item.dataset['testid'] = `preset-${p.id}`;
-    presetItems.set(p.id, item);
-  }
-  heading('Surface');
-  const groupsItem = menuItem('Edit mute groups…', 'Soft keys: name groups and tick their channels', () => openMuteGroupEditor(ctx));
-  groupsItem.dataset['testid'] = 'edit-mute-groups';
-  const metersItem = menuItem('Strip meters', '', () => {
-    store.update((d) => (d.ui.stripMeters = otherStripMeters(d.ui.stripMeters)), { history: false });
-  });
-  metersItem.dataset['testid'] = 'toggle-strip-meters';
-
-  menuItem('Help: resetting values', 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset', () =>
-    toast('Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset.', { duration: 8000 }),
-  );
-  moreWrap.append(moreBtn.el, menu);
-  bar.appendChild(moreWrap);
-  function toggleMenu(open = menu.hidden): void {
-    menu.hidden = !open;
-    moreBtn.el.setAttribute('aria-expanded', String(open));
-    if (open) {
-      undoItem.disabled = !store.canUndo;
-      redoItem.disabled = !store.canRedo;
-      const st = store.get();
-      const cur = currentPresetId(st.mix);
-      for (const [id, item] of presetItems) {
-        item.classList.toggle('is-current', id === cur);
-        item.setAttribute('aria-checked', String(id === cur));
-      }
-      const mode = st.ui.stripMeters;
-      const hint = metersItem.querySelector('.tb-menu-hint');
-      if (hint) hint.textContent = `${STRIP_METERS_LABEL[mode]} now. Switch to ${STRIP_METERS_LABEL[otherStripMeters(mode)].toLowerCase()}${mode === 'bars' ? ' lights (Pk and signal LEDs only)' : ' (bar meters beside the faders)'}`;
-    }
-  }
-  document.addEventListener('pointerdown', (e) => {
-    if (!menu.hidden && !moreWrap.contains(e.target as Node)) toggleMenu(false);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !menu.hidden) toggleMenu(false);
-  });
-
-  // ---- view mode (balanced / mix / process) ----
-  sep();
+  // ---- view mode ----
   const viewSeg = document.createElement('div');
   viewSeg.className = 'tb-seg';
   viewSeg.setAttribute('role', 'group');
@@ -526,8 +307,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const viewButtons = new Map<ViewMode, HTMLButtonElement>();
   const VIEW_TITLE: Record<ViewMode, string> = {
     balanced: 'Screen and faders share the window',
-    mix: 'Tall faders, screen collapsed to a readout strip',
-    process: 'Tall screen, compact fader strips',
+    mix: 'Tall faders, one-line screen',
+    process: 'Tall screen, short faders',
   };
   for (const m of VIEW_MODES) {
     const b = document.createElement('button');
@@ -542,10 +323,270 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   }
   bar.appendChild(viewSeg);
 
+  // ---- bell: message history ----
+  const bellWrap = document.createElement('div');
+  bellWrap.className = 'tb-bell-wrap';
+  const bell = document.createElement('button');
+  bell.type = 'button';
+  bell.className = 'cbtn cbtn-plain tb-btn tb-btn-icon tb-bell';
+  bell.title = 'Messages';
+  bell.setAttribute('aria-label', 'Messages');
+  bell.setAttribute('aria-haspopup', 'dialog');
+  bell.setAttribute('aria-expanded', 'false');
+  bell.dataset['testid'] = 'bell';
+  bell.innerHTML =
+    '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5a4 4 0 0 0-4 4v2.6L2.6 10.5V12h10.8v-1.5L12 8.1V5.5a4 4 0 0 0-4-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.4 13.6a1.7 1.7 0 0 0 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
+    '<span class="tb-bell-dot" data-testid="bell-dot" hidden></span>';
+  const bellDot = bell.querySelector<HTMLElement>('.tb-bell-dot')!;
+  const pop = document.createElement('div');
+  pop.className = 'tb-history';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Messages');
+  pop.dataset['testid'] = 'history';
+  pop.hidden = true;
+  const popHead = document.createElement('div');
+  popHead.className = 'tb-history-head';
+  const popTitle = document.createElement('span');
+  popTitle.textContent = 'Messages';
+  const clearBtn = createButton('Clear', { className: 'tb-history-clear', onClick: () => clearToastHistory() });
+  clearBtn.el.dataset['testid'] = 'history-clear';
+  popHead.append(popTitle, clearBtn.el);
+  const popList = document.createElement('ul');
+  popList.className = 'tb-history-list';
+  pop.append(popHead, popList);
+  bellWrap.append(bell, pop);
+  bar.appendChild(bellWrap);
+
+  const renderHistory = (): void => {
+    bellDot.hidden = unreadToastCount() === 0;
+    if (pop.hidden) return;
+    popList.innerHTML = '';
+    const items = toastHistory();
+    clearBtn.setDisabled(items.length === 0);
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'tb-history-empty';
+      li.textContent = 'No messages yet.';
+      popList.appendChild(li);
+      return;
+    }
+    const at = Date.now();
+    for (const r of items) {
+      const li = document.createElement('li');
+      li.className = `tb-history-item is-${r.variant}`;
+      const ic = document.createElement('span');
+      ic.className = 'tb-history-icon';
+      ic.innerHTML = toastIcon(r.variant);
+      const text = document.createElement('span');
+      text.className = 'tb-history-text';
+      text.textContent = r.text;
+      const when = document.createElement('span');
+      when.className = 'tb-history-time';
+      when.textContent = relativeTime(r.at, at);
+      li.append(ic, text, when);
+      popList.appendChild(li);
+    }
+  };
+  const toggleHistory = (open = pop.hidden): void => {
+    pop.hidden = !open;
+    bell.setAttribute('aria-expanded', String(open));
+    if (open) {
+      toggleMenu(false);
+      markToastsRead();
+      renderHistory();
+      clearBtn.el.focus();
+    } else if (pop.contains(document.activeElement)) bell.focus();
+  };
+  bell.addEventListener('click', () => toggleHistory());
+  onToastHistory(renderHistory);
+  renderHistory();
+
+  // ---- More menu ----
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'tb-more';
+  const moreBtn = createButton('More', {
+    className: 'tb-btn tb-more-btn has-chevron',
+    title: 'More',
+    onClick: () => toggleMenu(),
+  });
+  moreBtn.el.setAttribute('aria-haspopup', 'menu');
+  moreBtn.el.setAttribute('aria-expanded', 'false');
+  moreBtn.el.dataset['testid'] = 'more-menu';
+  const menu = document.createElement('div');
+  menu.className = 'tb-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  const menuItem = (label: string, hint: string, onClick: () => void): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-menu-item';
+    b.setAttribute('role', 'menuitem');
+    const l = document.createElement('span');
+    l.textContent = label;
+    b.append(l);
+    // Only shortcut keys are shown beside an item.
+    if (hint) {
+      const h = document.createElement('span');
+      h.className = 'tb-menu-hint';
+      h.textContent = hint;
+      b.append(h);
+    }
+    b.addEventListener('click', () => {
+      toggleMenu(false);
+      onClick();
+    });
+    menu.appendChild(b);
+    return b;
+  };
+  const heading = (text: string): void => {
+    const h = document.createElement('div');
+    h.className = 'tb-menu-heading';
+    h.setAttribute('role', 'presentation');
+    h.textContent = text;
+    menu.appendChild(h);
+  };
+
+  const undoItem = menuItem('Undo', 'Ctrl+Z', () => {
+    if (!store.undo()) toast('Nothing to undo', { duration: 1500, id: 'history' });
+  });
+  const redoItem = menuItem('Redo', 'Ctrl+Shift+Z', () => {
+    if (!store.redo()) toast('Nothing to redo', { duration: 1500, id: 'history' });
+  });
+  if (io) {
+    heading('Mix');
+    const exportItem = menuItem('Export mix…', '', () => {
+      try {
+        const name = mixFileName();
+        downloadJson(name, io.exportFile());
+        toast(`Exported ${name}`, { variant: 'success' });
+      } catch (err) {
+        toast(`Export failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+      }
+    });
+    exportItem.dataset['testid'] = 'export-mix';
+    const importItem = menuItem('Import mix…', '', () => importInput.click());
+    importItem.dataset['testid'] = 'import-mix';
+    importInput.addEventListener('change', () => {
+      const f = importInput.files?.[0];
+      importInput.value = '';
+      if (!f) return;
+      void (async () => {
+        try {
+          const text = await f.text();
+          const res = io.importText(text);
+          store.update(
+            (d) => {
+              d.mix = res.state.mix;
+              d.ui.selected = res.state.ui.selected;
+            },
+            { coalesce: false },
+          );
+          toast(`Imported ${f.name}`, { variant: 'success' });
+          for (const w of res.warnings) toast(w, { variant: 'info', duration: 8000 });
+          if (res.missingStems.length > 0) {
+            toast(`Load these stems to hear them: ${res.missingStems.join(', ')}`, {
+              variant: 'info',
+              duration: null,
+              action: { label: 'Load stems', onClick: () => fileInput.click() },
+            });
+          }
+        } catch (err) {
+          toast(`Import failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+        }
+      })();
+    });
+  }
+
+  // Desk preset: channel names, colours and mute groups. Over loaded stems it asks first.
+  heading('Desk preset');
+  const presetItems = new Map<string, HTMLButtonElement>();
+  const applyDesk = (p: DeskPreset): void => {
+    store.update((d) => applyPreset(d, p), { coalesce: false });
+    toast(`Desk: ${p.title}`, { variant: 'success', id: 'desk' });
+  };
+  for (const p of DESK_PRESETS) {
+    const item = menuItem(p.title, '', () => {
+      if (currentPresetId(store.get().mix) === p.id) {
+        toast(`The desk already shows ${p.title}.`, { duration: 2500, id: 'desk' });
+        return;
+      }
+      if (stemChannels(store.get().mix).length > 0) {
+        toast(`Rename channels to ${p.title.replace(/\s*\(.*\)$/, '')}?`, {
+          duration: null,
+          id: 'desk',
+          action: { label: 'Apply', onClick: () => applyDesk(p) },
+        });
+        return;
+      }
+      applyDesk(p);
+    });
+    item.dataset['testid'] = `preset-${p.id}`;
+    presetItems.set(p.id, item);
+  }
+  heading('Surface');
+  const groupsItem = menuItem('Edit mute groups…', '', () => openMuteGroupEditor(ctx));
+  groupsItem.dataset['testid'] = 'edit-mute-groups';
+  // Two-option item: "Strip meters" with Bars / Desk, the current one ticked.
+  const metersRow = document.createElement('div');
+  metersRow.className = 'tb-menu-row';
+  metersRow.setAttribute('role', 'group');
+  metersRow.setAttribute('aria-label', 'Strip meters');
+  const metersLabel = document.createElement('span');
+  metersLabel.textContent = 'Strip meters';
+  metersRow.appendChild(metersLabel);
+  const meterOpts = new Map<StripMeters, HTMLButtonElement>();
+  for (const mode of ['bars', 'desk'] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-menu-opt';
+    b.setAttribute('role', 'menuitemradio');
+    b.dataset['testid'] = `strip-meters-${mode}`;
+    b.textContent = STRIP_METERS_LABEL[mode];
+    b.addEventListener('click', () => {
+      toggleMenu(false);
+      store.update((d) => (d.ui.stripMeters = mode), { history: false });
+    });
+    metersRow.appendChild(b);
+    meterOpts.set(mode, b);
+  }
+  menu.appendChild(metersRow);
+  const keysItem = menuItem('Keyboard shortcuts', '?', () => openShortcuts());
+  keysItem.dataset['testid'] = 'shortcuts-open';
+  moreWrap.append(moreBtn.el, menu);
+  bar.appendChild(moreWrap);
+  function toggleMenu(open = menu.hidden): void {
+    menu.hidden = !open;
+    moreBtn.el.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    if (!pop.hidden) toggleHistory(false);
+    undoItem.disabled = !store.canUndo;
+    redoItem.disabled = !store.canRedo;
+    const st = store.get();
+    const cur = currentPresetId(st.mix);
+    for (const [id, item] of presetItems) {
+      item.classList.toggle('is-current', id === cur);
+      item.setAttribute('aria-checked', String(id === cur));
+    }
+    for (const [mode, b] of meterOpts) {
+      b.classList.toggle('is-current', mode === st.ui.stripMeters);
+      b.setAttribute('aria-checked', String(mode === st.ui.stripMeters));
+    }
+  }
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target as Node;
+    if (!menu.hidden && !moreWrap.contains(t)) toggleMenu(false);
+    if (!pop.hidden && !bellWrap.contains(t)) toggleHistory(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!menu.hidden) toggleMenu(false);
+    if (!pop.hidden) toggleHistory(false);
+  });
+
   // ---- drag and drop anywhere ----
   const overlay = document.createElement('div');
   overlay.className = 'drop-overlay';
-  overlay.innerHTML = 'Drop stems to load<small>Audio files or a folder of them</small>';
+  overlay.innerHTML = 'Drop to load<small>Audio files, a folder or a zip</small>';
   document.body.appendChild(overlay);
   let dragDepth = 0;
   const hasFiles = (ev: DragEvent): boolean => !!ev.dataTransfer && Array.from(ev.dataTransfer.types).includes('Files');
@@ -634,10 +675,5 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     g.className = 'tb-group';
     bar.appendChild(g);
     return g;
-  }
-  function sep(): void {
-    const s = document.createElement('div');
-    s.className = 'tb-sep';
-    bar.appendChild(s);
   }
 }

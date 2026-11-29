@@ -65,10 +65,12 @@
 
 /* ---- right: PEQ band keys, Width / Freq / Gain, PEQ In ---- */
 .eqpanel {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 6px;
+  justify-content: center;
+  gap: 16px;
+  padding: 12px 6px 6px;
   min-width: 0;
   --band: var(--accent);
 }
@@ -112,3 +114,6 @@
   .cp-side { gap: 3px; }
   .eqpanel { gap: 5px; padding: 5px; }
 }
+
+/* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
+.mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }

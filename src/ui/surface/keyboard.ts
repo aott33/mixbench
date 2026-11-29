@@ -1,17 +1,10 @@
-// Global keyboard shortcuts (see SPEC "Accessibility and input").
-// 1-8 select the first eight strips of the current layer, , and . move Sel to the
-// previous / next assigned strip on the layer, [ ] previous / next layer (A-F),
-// Q/W/E/R/T/Y tabs (signal order), M mute, S PAFL, Space play/pause,
-// V cycles view modes, F expands the PEQ/Comp graph, Esc disarms an armed
-// Copy / Paste / Reset key or collapses the graph.
-//
-// Arrow keys are deliberately not used here: the rotary (widgets/rotary.ts)
-// nudges the focused value box with them, and faders use them when focused.
+// Global keyboard shortcuts (SPEC "Accessibility and input"). Arrow keys belong to the rotary and faders.
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
 import { canExpandGraph, nextViewMode } from '../viewmode';
 import { togglePafl } from '../../state/pafl';
 import { channelAt, clampLayer, nextAssignedSlot, slotOf } from '../../state/layers';
+import { openShortcuts } from '../shortcuts';
 
 const TAB_KEYS: Record<string, ScreenTab> = {
   q: 'preamp',
@@ -19,7 +12,7 @@ const TAB_KEYS: Record<string, ScreenTab> = {
   e: 'gate',
   r: 'peq',
   t: 'comp',
-  y: 'library',
+  // 'library' (Y) comes back with channel libraries in M3.
 };
 
 function isTextTarget(t: EventTarget | null): boolean {
@@ -63,6 +56,12 @@ export function installKeyboard(ctx: UiContext): () => void {
     if (key >= '1' && key <= '8' && !ev.shiftKey) {
       const i = key.charCodeAt(0) - '1'.charCodeAt(0);
       store.update((d) => selectSlot(d, i));
+      ev.preventDefault();
+      return;
+    }
+
+    if (key === '?') {
+      openShortcuts();
       ev.preventDefault();
       return;
     }

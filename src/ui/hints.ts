@@ -1,12 +1,10 @@
-// One-off coaching hints. Currently: the "quiet first play" hint, shown once
-// per session the first time Play starts with stems loaded and every stem
-// channel still at Gain 0 dB (sources arrive about -12 on the meter).
+// One-off hints. The quiet-first-play hint shows once, when Play starts with every stem at Gain 0 dB.
 import type { AppState } from '../state/model';
 import type { UiContext } from './context';
 import { toast } from './toast';
 
 export const QUIET_PLAY_HINT =
-  'Inputs arrive quiet, like a real stagebox. Select a channel and raise Gain until peaks hit 0 to +12 on the meter.';
+  'Inputs start quiet. Raise Gain until peaks sit at 0 to +12.';
 
 /** Pure check so it can be unit tested: should the hint fire for this play start? */
 export function shouldShowQuietHint(state: Readonly<AppState>): boolean {
@@ -25,7 +23,7 @@ export function mountHints(ctx: UiContext): void {
     const first = state.mix.channels.find((c) => c.source === 'stem');
     toast(QUIET_PLAY_HINT, {
       variant: 'info',
-      duration: null,
+      duration: 8000,
       id: 'quiet-hint',
       action: {
         label: 'Show me',

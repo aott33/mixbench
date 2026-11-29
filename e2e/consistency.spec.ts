@@ -1,6 +1,5 @@
-// Visual consistency: every key, button, select and segmented control in a row
-// is the same height and sits on the same centre line; short labels are never
-// cut with an ellipsis; toasts never cover the touchscreen or the knob panels.
+// Visual consistency: controls in a row share one height and centre line, short
+// labels are not cut, toasts sit top-centre under the top bar.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -35,10 +34,10 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ];
 
-/** Rows to check: [row container, controls inside it]. Nested keys (Clear inside the PAFL chip) are left out. */
+/** Rows to check: [row container, controls inside it].  */
 const ROWS: Array<[string, string]> = [
-  ['.topbar', '.tb-btn:not(.tb-pafl-clear), .tb-select, .tb-seg, .tb-pafl'],
-  ['.surface-row', '.arm-key, .softkey, .meter-seg'],
+  ['.topbar', '.tb-btn, .tb-seg, .tb-pafl'],
+  ['.surface-row', '.arm-key, .softkey'],
   ['.screenkeys', '.skey'],
   ['.ep-bands', '.ep-band'],
   ['.peq-types', '.peq-type'],
@@ -89,34 +88,25 @@ function truncatedLabels(): string[] {
   return out;
 }
 
-function toastOverlaps(): { toasts: number; overlaps: string[]; offAnchor: number } {
-  const stack = document.querySelector('.toast-stack');
+/** Toast placement: top centre, 8 px under the top bar, never over it, newest first, at most 3. */
+function toastPlacement(): { toasts: number; gap: number; offCentre: number; overBar: number; order: string[] } {
   const toasts = Array.from(document.querySelectorAll<HTMLElement>('.toast')).filter((t) => t.checkVisibility());
-  const overlaps: string[] = [];
-  if (!stack || toasts.length === 0) return { toasts: 0, overlaps, offAnchor: 0 };
-  // The first toast sits on the screen-key row, or on the top edge of the surface in mix view.
-  const keys = document.querySelector<HTMLElement>('.region-screenkeys');
-  const anchor = keys && keys.checkVisibility() ? keys : document.querySelector<HTMLElement>('.region-surface')!;
-  const a = anchor.getBoundingClientRect();
+  const bar = document.querySelector<HTMLElement>('.region-topbar')!.getBoundingClientRect();
+  if (toasts.length === 0) return { toasts: 0, gap: 0, offCentre: 0, overBar: 0, order: [] };
   const first = toasts[0]!.getBoundingClientRect();
-  const offAnchor = Math.max(0, a.top - first.top, first.top - (a.top + 12));
-  for (const sel of ['.region-screen', '.region-chan', '.region-right', '.region-master']) {
-    const region = document.querySelector<HTMLElement>(sel);
-    if (!region || !region.checkVisibility()) continue;
-    const r = region.getBoundingClientRect();
-    for (const t of toasts) {
-      const b = t.getBoundingClientRect();
-      if (b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) overlaps.push(`${sel} x toast "${(t.textContent ?? '').trim().slice(0, 30)}"`);
-    }
-  }
-  return { toasts: toasts.length, overlaps, offAnchor: Math.round(offAnchor) };
+  const gap = Math.round(first.top - bar.bottom);
+  const offCentre = Math.round(Math.abs((first.left + first.right) / 2 - window.innerWidth / 2));
+  const overBar = toasts.filter((t) => t.getBoundingClientRect().top < bar.bottom).length;
+  const order = toasts.map((t) => (t.textContent ?? '').trim().slice(0, 12));
+  return { toasts: toasts.length, gap, offCentre, overBar, order };
 }
 
 async function openWithBand(page: Page, size: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
+  await page.locator('.welcome-close').click();
   const files = WORSHIP_FILES.map((name, i) => ({ name, mimeType: 'audio/wav', buffer: sineWav(100 + i * 23, 0.5, 0.5) }));
-  await page.getByTestId('welcome-files').setInputFiles(files);
+  await page.getByTestId('load-files').setInputFiles(files);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().mix.channels.filter((c) => c.source === 'stem').length))
     .toBe(24);
@@ -172,44 +162,45 @@ for (const size of SIZES) {
     }
   });
 
-  test(`toasts never cover the touchscreen, knob panels or master strip at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`toasts sit top-centre under the top bar at ${size.width}x${size.height}`, async ({ page }) => {
     await openWithBand(page, size);
     // The load result and the persistent quiet-play tip (first Play) are both showing.
     await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 24 stems' })).toBeVisible();
     await page.keyboard.press(' ');
-    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toBeVisible();
     for (const mode of ['balanced', 'process', 'mix'] as const) {
       await setUi(page, mode, 'peq');
-      await page.waitForTimeout(80);
-      const r = await page.evaluate(toastOverlaps);
+      await page.waitForTimeout(300); // slide-in done
+      const r = await page.evaluate(toastPlacement);
       expect(r.toasts, mode).toBeGreaterThanOrEqual(2);
-      expect(r.overlaps, mode).toEqual([]);
-      expect(r.offAnchor, `${mode}: first toast sits on its anchor row`).toBe(0);
+      expect(r.toasts, mode).toBeLessThanOrEqual(3);
+      expect(r.gap, `${mode}: 8 px under the top bar`).toBe(8);
+      expect(r.offCentre, `${mode}: centred`).toBeLessThanOrEqual(1);
+      expect(r.overBar, `${mode}: none over the top bar`).toBe(0);
+      expect(r.order[0], `${mode}: newest on top`).toContain('Inputs');
     }
     // The tip's action still works from where the toast sits.
     await setUi(page, 'balanced', 'peq');
-    await page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' }).getByRole('button', { name: 'Show me' }).click();
-    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toHaveCount(0);
+    await page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' }).getByRole('button', { name: 'Show me' }).click();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
   });
 }
 
-test('the top bar select and More menu read the shared control tokens', async ({ page }) => {
+test('the top bar keys read the shared control tokens', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   await page.locator('.welcome-close').click();
   const look = (sel: string) =>
     page.locator(sel).first().evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { h: el.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, border: cs.borderTopColor, appearance: cs.appearance, bg: cs.backgroundImage.includes('svg') };
+      return { h: el.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, bg: cs.backgroundImage.includes('svg') };
     });
-  const select = await look('.tb-select');
+  const songs = await look('[data-testid=songs-open]');
   const more = await look('[data-testid=more-menu]');
-  const load = await look('[data-testid=export-mix]');
-  expect(select.appearance).toBe('none');
-  expect(select.bg, 'select has its own chevron').toBe(true);
-  expect(more.bg, 'More has the same chevron').toBe(true);
-  expect(select.h).toBe(load.h);
-  expect(more.h).toBe(load.h);
-  expect(select.radius).toBe(load.radius);
-  expect(select.border).toBe(load.border);
+  const bell = await look('[data-testid=bell]');
+  expect(more.bg, 'More has a chevron').toBe(true);
+  expect(songs.h).toBe(more.h);
+  expect(bell.h).toBe(more.h);
+  expect(songs.radius).toBe(more.radius);
+  expect(bell.radius).toBe(more.radius);
 });

@@ -1,12 +1,5 @@
-// Selected-channel knob panels beside the screen, like the console's
-// physical processing knobs. Left of the screen: Gain, HPF (+In), Gate
-// threshold (+In, LED), Comp threshold (+In, GR LED), Pan. Right of the
-// screen: PEQ band select keys, Width / Freq / Gain for that band, PEQ In.
-//
-// Knobs are bound to the ParamDesc descriptors in ui/screen/params.ts, so
-// ranges, formatting and units stay identical to the screen's value boxes.
-// Touching a knob also brings up the matching screen tab, as the console's
-// screen follows the knob being turned.
+// Selected-channel knob panels beside the screen (left: Gain, HPF, Gate, Comp, Pan; right: PEQ).
+// Knobs bind to the descriptors in ui/screen/params.ts and bring up the matching screen tab.
 import './chanpanel.css';
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';

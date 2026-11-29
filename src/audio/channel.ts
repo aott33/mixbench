@@ -1,9 +1,5 @@
-// One input channel strip: the node graph plus parameter setters.
-// Signal flow (SPEC): source -> stem trim -> preamp (gain + trim + pad) / polarity
-//   -> [input meter] -> HPF (2 biquad sections + first-order stage in the gate worklet)
-//   -> gate -> PEQ x4 -> compressor (+makeup inside worklet) -> mute
-//   -> fader -> [post-fader meter] -> pan -> Main. PAFL tap after mute, pre-fader.
-// Only the engine and offline tests touch this class; the UI never does.
+// One input channel: node graph and parameter setters. Signal flow is in SPEC.md.
+// Only the engine and the offline tests touch this class.
 import type { ChannelState, GateState, CompState, HpfState, PeqBand } from '../state/model';
 import { consoleToDbfs, dbToGain, faderPosToGain } from './dsp/math';
 import { BUTTERWORTH_Q_DB, hpfDesign, qToWebAudioDb } from './dsp/hpf';

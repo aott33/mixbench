@@ -22,6 +22,10 @@ import { mountMainMeter } from './ui/meters/mainmeter';
 import { mountWelcome } from './ui/welcome';
 import { loadViewMode, saveViewMode, VIEW_MODES, viewModeClass } from './ui/viewmode';
 import { loadStripMeters, saveStripMeters } from './ui/stripmeters';
+// songs hook: zip expansion, song placement hints, Songs dialog (src/songs, src/ui/songs)
+import { clearStemChannels, placeSongStems, type LoadFilesOptions } from './songs/assign';
+import { expandZipFiles } from './ui/songs/unzip';
+import { mountSongs } from './ui/songs';
 
 // The desk starts labelled like a typical worship band (names, colours, VOX and
 // BAND mute groups) so stems land on named channels. Not an undo step.
@@ -45,18 +49,20 @@ function pendingChannelFor(draft: AppState, fileName: string, newIds: ReadonlySe
 const ctx: UiContext = {
   store,
   engine,
-  async loadFiles(files: File[]) {
+  async loadFiles(files: File[], opts: LoadFilesOptions = {}) {
+    // songs hook: a .zip (a multitrack download) is unpacked into its audio files first.
+    files = await expandZipFiles(files);
     const audio = sortFiles(files.filter(isAudioFile));
     if (audio.length === 0) {
-      toast(NO_AUDIO_FILES_MSG, { variant: 'error' });
-      return;
+      if (files.length > 0) toast(NO_AUDIO_FILES_MSG, { variant: 'error' });
+      return { loaded: 0, failed: [] };
     }
     const progress = toast(`Loading ${audio.length} file${audio.length === 1 ? '' : 's'}…`, { duration: null, id: 'load' });
     try {
       await engine.start();
     } catch (err) {
       progress.update(`Audio failed to start: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
-      return;
+      return { loaded: 0, failed: audio.map((f) => f.name) };
     }
     // One engine call per file: a file that fails to decode (the engine either
     // rejects or returns no stem for it) must not take the others down with it,
@@ -73,12 +79,13 @@ const ctx: UiContext = {
       }
     }
     const newIds = new Set(stems.map((s) => s.id));
-    let onNamed = 0;
+    let replaced: string[] = [];
 
     if (stems.length > 0) {
       const prevDuration = store.get().transport.duration;
       store.update(
         (d) => {
+          if (opts.replace) replaced = clearStemChannels(d); // songs hook: a song replaces the loaded stems
           // Stems a mix import is waiting for go to their channel; the rest go
           // to the channel whose name fits the file (Kick -> "Kick"), then to
           // empty channels; on a blank desk that is plain filename order.
@@ -93,8 +100,8 @@ const ctx: UiContext = {
             } else rest.push(s);
           }
           if (rest.length > 0) {
-            const placed = assignStemsToDesk(d, rest);
-            onNamed = placed.matched;
+            // songs hook: pack stems carry channel / name hints
+            const placed = opts.hints ? placeSongStems(d, rest, opts.hints) : { pinned: 0, ...assignStemsToDesk(d, rest) };
             const first = placed.channels[0];
             if (first !== undefined && d.mix.channels[d.ui.selected]?.source === 'none') d.ui.selected = first;
           }
@@ -107,14 +114,19 @@ const ctx: UiContext = {
       );
     }
     for (const s of stems) loadedStems.set(s.id, s);
+    for (const id of replaced) {
+      // songs hook: drop the buffers of the song that was replaced
+      if (!newIds.has(id)) engine.removeStem(id);
+      loadedStems.delete(id);
+    }
 
     if (stems.length > 0) {
-      const named = onNamed > 0 ? ` (${onNamed} on named channel${onNamed === 1 ? '' : 's'})` : '';
-      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}${named}`, { variant: 'success', duration: 4000 });
+      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}`, { variant: 'success', duration: 4000 });
     } else {
       progress.close();
     }
     for (const name of failed) toast(`${name}: could not read this file`, { variant: 'error' });
+    return { loaded: stems.length, failed };
   },
   assignTestSignal(channel, kind) {
     void engine.start();
@@ -182,6 +194,7 @@ installKeyboard(ctx);
 installHistoryKeys(ctx);
 mountHints(ctx);
 mountWelcome(root, ctx);
+mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
 
 // Handy for debugging and e2e tests.
 (window as unknown as { __foh: unknown }).__foh = { store, engine };

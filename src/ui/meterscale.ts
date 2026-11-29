@@ -1,7 +1,5 @@
-// Console meter scale. On the target console the meter reads 0 at -18 dBFS
-// and the Pk light comes on at -3 dBFS. All UI meters label levels on this
-// scale so the numbers a volunteer learns here match the real desk.
-// Engine meters stay in dBFS; convert only for display.
+// Console meter scale: 0 on the meter is -18 dBFS, Pk lights at -3 dBFS.
+// Engine meters stay in dBFS; convert for display only.
 
 export const METER_REF_DBFS = -18; // meter 0 = -18 dBFS
 export const PK_DBFS = -3; // Pk light threshold
@@ -24,5 +22,5 @@ export const METER_TICKS = [-40, -30, -20, -10, -5, 0, 6, 12] as const;
 export const ZONE_YELLOW = 0;
 export const ZONE_RED = 12;
 
-/** Gain staging advice, in meter units. */
-export const TARGET_TEXT = 'Set gain so peaks land around 0 to +12 on the meter. Pk means too hot.';
+/** One-line gain staging advice. */
+export const TARGET_TEXT = 'Raise Gain until peaks sit between 0 and +12. Pk means too hot.';

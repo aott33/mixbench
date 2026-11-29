@@ -1,6 +1,4 @@
-// Screen keys under the touchscreen, like the desk: Processing, Routing,
-// Meters, FX, Scenes, Setup, Utility, I/O. Processing and Meters work; the
-// others are visibly disabled with a tooltip.
+// Screen keys under the touchscreen. Processing and Meters work; the rest are disabled with a tooltip.
 import './screenkeys.css';
 import type { UiContext } from '../context';
 import type { ScreenPage } from '../../state/model';

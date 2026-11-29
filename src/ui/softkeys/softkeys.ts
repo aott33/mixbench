@@ -1,8 +1,4 @@
-// Soft keys, as the row of assignable keys on the console: PFL Clear, one mute
-// key per mute group (lit red while the group is muted), and two keys the
-// desk has that Mixbench does not do yet (TAP tempo, REC), shown disabled so a
-// volunteer learns where they live. Also the mute-group editor dialog opened
-// from the topbar's More menu.
+// Soft keys: PFL Clear, one mute key per mute group, TAP and REC (disabled). Also the mute-group editor.
 import './softkeys.css';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
@@ -105,6 +101,11 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
  * channel by number and name), "Add group" up to MAX_MUTE_GROUPS. Edits go
  * straight to the store (each one an undo step).
  */
+/** Channels the editor lists by default: has a source, is on Layer A, or is already in the group. */
+function listed(st: Readonly<AppState>, id: number, members: readonly number[]): boolean {
+  return st.mix.channels[id]?.source !== 'none' || (st.mix.layers[0] ?? []).includes(id) || members.includes(id);
+}
+
 export function openMuteGroupEditor(ctx: UiContext): void {
   const { store } = ctx;
   if (document.querySelector('.mg-overlay')) return;
@@ -124,10 +125,6 @@ export function openMuteGroupEditor(ctx: UiContext): void {
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.textContent = '×';
   head.append(title, closeBtn);
-  const intro = document.createElement('p');
-  intro.className = 'mg-intro';
-  intro.textContent = `Each group gets a soft key. A channel in a muted group is silent until the group is unmuted; its own Mute key shows a red outline. Up to ${MAX_MUTE_GROUPS} groups.`;
-  card.appendChild(intro);
   const list = div('mg-list', card);
   const foot = div('mg-foot', card);
   const addBtn = createButton('Add group', {
@@ -144,7 +141,17 @@ export function openMuteGroupEditor(ctx: UiContext): void {
   });
   addBtn.el.dataset['testid'] = 'mg-add';
   const done = createButton('Done', { variant: 'plain', className: 'mg-done', onClick: () => close() });
-  foot.append(addBtn.el, done.el);
+  // Channels with a source (or on Layer A) are listed; this reveals the rest.
+  let showAll = false;
+  const allLink = document.createElement('button');
+  allLink.type = 'button';
+  allLink.className = 'mg-showall';
+  allLink.dataset['testid'] = 'mg-show-all';
+  allLink.addEventListener('click', () => {
+    showAll = !showAll;
+    render(store.get());
+  });
+  foot.append(allLink, addBtn.el, done.el);
 
   let unsub: (() => void) | null = null;
   const close = (): void => {
@@ -175,7 +182,7 @@ export function openMuteGroupEditor(ctx: UiContext): void {
     if (groups.length === 0) {
       const p = document.createElement('p');
       p.className = 'mg-empty';
-      p.textContent = 'No mute groups. Add one, name it (VOX, BAND, FX...) and tick its channels.';
+      p.textContent = 'No mute groups.';
       list.appendChild(p);
     }
     groups.forEach((g, gi) => {
@@ -244,6 +251,7 @@ export function openMuteGroupEditor(ctx: UiContext): void {
       grid.setAttribute('role', 'group');
       grid.setAttribute('aria-label', `Channels in ${g.name}`);
       for (const ch of st.mix.channels) {
+        if (!showAll && !listed(st, ch.id, g.channels)) continue;
         const lab = document.createElement('label');
         lab.className = 'mg-ch' + (g.channels.includes(ch.id) ? ' is-in' : '') + (ch.source === 'none' ? ' is-empty' : '');
         lab.style.setProperty('--ch-color', ch.color);
@@ -268,6 +276,9 @@ export function openMuteGroupEditor(ctx: UiContext): void {
       }
     });
     addBtn.setDisabled(groups.length >= MAX_MUTE_GROUPS);
+    const hidden = st.mix.channels.some((c) => !listed(st, c.id, []));
+    allLink.hidden = groups.length === 0 || (!hidden && !showAll);
+    allLink.textContent = showAll ? 'Show fewer' : `Show all ${st.mix.channels.length}`;
   };
   render(store.get());
   unsub = store.subscribe(render);

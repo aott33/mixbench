@@ -11,7 +11,7 @@ const pafls = async (page: Page): Promise<number[]> => (await state(page)).mix.c
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 
@@ -42,8 +42,9 @@ test('PAFL is one at a time by default, additive when the Add key is lit', async
   await pafl(3).click();
   expect(await pafls(page)).toEqual([0]);
 
-  // Clicking the Main LR PAFL indicator clears every key.
-  await page.locator('.master-pafl').click();
+  // The PFL Clear soft key clears every key; the Main LR PAFL indicator is not a button.
+  await expect(page.locator('.master-pafl')).toHaveJSProperty('tagName', 'DIV');
+  await page.getByTestId('softkey-pfl-clear').click();
   expect(await pafls(page)).toEqual([]);
 });
 

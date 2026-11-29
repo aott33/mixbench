@@ -1,6 +1,4 @@
-// Shared mouse-wheel handling for hover-to-adjust controls.
-// A mouse notch (large delta) is exactly one step; small trackpad deltas
-// accumulate so a two-finger swipe doesn't fling a fader to the end stop.
+// Shared wheel handling: a mouse notch is one step; small trackpad deltas accumulate.
 
 export const WHEEL_NOTCH = 50; // accumulated deltaY (px) per step
 

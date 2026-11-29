@@ -1,6 +1,4 @@
 // View mode helpers: cycling, parsing and per-viewer persistence.
-// Pure apart from the storage helpers, which take the storage object so they
-// can be unit-tested without a DOM.
 import { VIEW_MODES, type ScreenTab, type ViewMode } from '../state/model';
 
 export { VIEW_MODES };

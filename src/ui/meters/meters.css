@@ -55,6 +55,8 @@
 .mainmeter-leds canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* PAFL lamp and the Talk key the desk has: base look from ui/styles.css. */
 .mainmeter-pafl, .mainmeter-talk { flex: none; padding: 0; }
+.mainmeter-pafl { cursor: default; }
+.mainmeter-pafl:hover { color: var(--ctl-fg); border-color: var(--ctl-border); background: var(--ctl-bg); }
 .mainmeter-pafl.is-on { background: var(--lit-pafl); color: var(--lit-pafl-fg); box-shadow: 0 0 8px var(--lit-pafl-glow); }
 
 @media (max-height: 820px) {

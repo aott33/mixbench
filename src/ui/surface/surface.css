@@ -20,8 +20,7 @@
   min-height: 0;
   min-width: 0;
 }
-/* Top row: Copy / Paste / Reset above the layer keys (as on the desk), the soft
-   keys, and the strip-meter style switch at the right end. */
+/* Top row: Copy / Paste / Reset above the layer keys (as on the desk), then the soft keys. */
 .surface-row {
   --ctl-h: var(--ctl-h-row);
   display: flex;
@@ -58,22 +57,6 @@
   padding-left: 10px;
   border-left: var(--sep);
 }
-/* Strip-meter switch: a labelled segmented control (base look in ui/styles.css). */
-.meter-seg { flex: none; }
-.meter-seg-label {
-  align-self: stretch;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  background: var(--panel);
-  border-right: var(--sep);
-}
-.meter-seg > button { padding: 0 8px; }
 /* Layer keys A-F sit left of strip 1, like the console's layer keys. */
 .layer-col {
   display: flex;
@@ -97,31 +80,6 @@
 }
 .layer-key .cbtn-label { font-size: 13px; }
 .layer-key .cbtn-sub { font-size: 11px; font-weight: 500; letter-spacing: 0; }
-.layer-hint {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  flex: 1 1 auto;
-  min-height: 0;
-  padding-top: 6px;
-  border-top: 1px solid var(--line);
-  font-size: 10px;
-  line-height: 14px;
-  color: var(--text-dim);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.layer-hint kbd {
-  font-family: var(--mono);
-  font-size: 9px;
-  padding: 0 3px;
-  border: 1px solid var(--line);
-  border-bottom-width: 2px;
-  border-radius: 3px;
-  background: var(--panel-2);
-  color: var(--text);
-}
-
 /* Minimap over the strips, then the scrolling strip row. */
 .strip-col {
   display: flex;
@@ -256,31 +214,18 @@
   border-color: var(--sel);
   box-shadow: 0 0 0 1px rgba(62, 199, 193, 0.35), inset 0 0 24px rgba(62, 199, 193, 0.06);
 }
-/* No source yet: dimmed but usable, with a "Drop stem" tag over the body. */
+/* No source yet: dimmed but still usable. */
 .strip.is-empty .strip-head { filter: saturate(0.35) brightness(0.75); }
 .strip.is-empty .fader,
 .strip.is-empty .strip-meters,
-.strip.is-empty .strip-leds { opacity: 0.45; }
+.strip.is-empty .strip-leds,
+.strip.is-empty .strip-keys { opacity: 0.45; }
 .strip.is-empty:hover .fader,
 .strip.is-empty:hover .strip-meters,
+.strip.is-empty:hover .strip-keys,
 .strip.is-empty:focus-within .fader,
-.strip.is-empty:focus-within .strip-meters { opacity: 0.85; }
-.strip-tag {
-  display: none;
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 38%;
-  padding: 0 2px;
-  text-align: center;
-  font-size: 11px;
-  line-height: 13px;
-  font-weight: 600;
-  color: var(--text-dim);
-  text-shadow: 0 0 6px #000, 0 0 2px #000;
-  pointer-events: none;
-}
-.strip.is-empty .strip-tag { display: block; }
+.strip.is-empty:focus-within .strip-meters,
+.strip.is-empty:focus-within .strip-keys { opacity: 0.85; }
 /* Slot with no channel on this layer: placeholder only. */
 .strip.is-unassigned { background: #1a1d22; border-style: dashed; opacity: 0.6; }
 .strip.is-unassigned .strip-head { background: #2a2f37; color: var(--text-dim); }
@@ -557,8 +502,9 @@
   gap: 4px;
   flex: none;
 }
-/* PAFL lamp (lit while any strip PAFL is on); click clears them. */
-.master-pafl { flex: 1 1 auto; padding: 0; }
+/* PAFL indicator (lit while the headphones hear a PAFL solo). Not clickable. */
+.master-pafl { flex: 1 1 auto; padding: 0; cursor: default; }
+.master-pafl:hover { color: var(--ctl-fg); border-color: var(--ctl-border); background: var(--ctl-bg); }
 .master-pafl.is-on { background: var(--lit-pafl); color: var(--lit-pafl-fg); box-shadow: 0 0 8px var(--lit-pafl-glow); }
 .master-additive { flex: none; padding: 0 6px; }
 .master-mute { --ctl-h: var(--ctl-h-strip); width: 100%; flex: none; }
@@ -600,12 +546,6 @@
   letter-spacing: 0.02em;
 }
 .brand-name { color: var(--accent); }
-.brand-sub {
-  font-size: 10px;
-  color: var(--text-dim);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
 .tb-group {
   display: flex;
   align-items: center;
@@ -726,13 +666,11 @@ body.is-dragging .drop-overlay { display: grid; }
 /* Up to 1400 px the bar must also hold the PAFL chip: every control tightens by
    the same amount through the tokens, so the row stays uniform. */
 @media (max-width: 1400px) {
-  .topbar { gap: 8px; --ctl-pad-x: 8px; }
-  .tb-time { min-width: 104px; }
-  .tb-pafl-text { max-width: 120px; }
-}
-@media (max-width: 1365px) {
+  .topbar { gap: 6px; --ctl-pad-x: 8px; }
+  .tb-time { min-width: 100px; }
+  .scrub { min-width: 72px; }
+  .tb-pafl-text { max-width: 88px; }
   .tb-scene { display: none; }
-  .brand-sub { display: none; }
   .tb-status { max-width: 160px; }
 }
 
@@ -745,8 +683,6 @@ body.is-dragging .drop-overlay { display: grid; }
   .strip { gap: 3px; }
   .layer-col { gap: 5px; }
   .layer-keys { --ctl-h: 32px; }
-  /* Only the first shortcuts fit under the layer keys. */
-  .layer-hint span:nth-child(n + 5) { display: none; }
 }
 
 /* process: compact strips. Same key order, shorter keys and a short fader
@@ -767,7 +703,6 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .master .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }
 .mode-process .master-meter-wrap { padding-bottom: 14px; }
 .mode-process .master-title { height: 20px; line-height: 20px; }
-.mode-process .layer-hint { display: none; }
 .mode-process .layer-keys { --ctl-h: 26px; }
 .mode-process .layer-keys { gap: 3px; }
 .mode-process .layer-key .cbtn-sub { display: none; }

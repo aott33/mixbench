@@ -13,7 +13,7 @@ type Rta = { bandsHz: number[]; levels: number[]; loudest: number; active: boole
 
 async function open(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 const ui = (page: Page) => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui);
@@ -24,8 +24,7 @@ test('title bar, chain blocks and page keys', async ({ page }) => {
   await expect(page.getByTestId('screen-channel')).toContainText('Ip');
   await expect(page.getByTestId('screen-channel')).toContainText('Pink');
   await expect(page.getByTestId('screen-page')).toHaveText('Preamp');
-  await expect(page.locator('.scr-scenes')).toContainText('Current: none');
-  await expect(page.locator('.scr-scenes')).toContainText('Next: none');
+  await expect(page.locator('.scr-scenes')).toHaveText('');
   await expect(page.locator('.scr-mix')).toContainText('MainLR');
 
   // Chain column in signal order; touching a block opens its page.
@@ -47,12 +46,12 @@ test('title bar, chain blocks and page keys', async ({ page }) => {
   // Insert and Pan are display-only.
   await expect(page.locator('.chain-insert')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('.chain-pan')).toContainText('MainLR');
-  // Keyboard still works; Library has no block.
+  // Keyboard still works; there is no Library page for now (Y does nothing).
   await page.keyboard.press('w');
   expect((await ui(page)).tab).toBe('hpf');
   await page.keyboard.press('y');
-  await expect(page.getByTestId('screen-page')).toHaveText('Library');
-  await expect(page.locator('.chain-blk.is-active')).toHaveCount(0);
+  expect((await ui(page)).tab).toBe('hpf');
+  await expect(page.locator('.chain-blk.is-active')).toHaveCount(1);
 });
 
 test('PEQ page: band columns, type icons, In key, position bars and RTA with a 1 kHz sine', async ({ page }) => {
@@ -127,14 +126,14 @@ test('screen keys: Meters page, disabled keys, and Q returns to Processing', asy
   await expect(page.getByTestId('meters-page')).toBeVisible();
   await expect(page.getByTestId('chain')).toBeHidden();
   await expect(page.getByTestId('screen-page')).toHaveText('Meters');
-  // One canvas pair, sized to its box.
-  const sizes = await page.evaluate(() => {
-    const dpr = window.devicePixelRatio || 1;
-    return [...document.querySelectorAll<HTMLCanvasElement>('.meters-wrap canvas')].map((c) => [c.width, Math.round(c.getBoundingClientRect().width * dpr)]);
-  });
-  expect(sizes).toHaveLength(2);
-  for (const [w, cssW] of sizes) expect(w).toBe(cssW);
-  expect(sizes[0]![0]).toBeGreaterThan(400);
+  // One canvas pair, sized to its box (the resize lands a frame after the page mounts).
+  const sizes = () =>
+    page.evaluate(() => {
+      const dpr = window.devicePixelRatio || 1;
+      return [...document.querySelectorAll<HTMLCanvasElement>('.meters-wrap canvas')].map((c) => [c.width, Math.round(c.getBoundingClientRect().width * dpr)]);
+    });
+  await expect.poll(async () => (await sizes()).every(([w, cssW]) => w === cssW && w! > 400)).toBe(true);
+  expect(await sizes()).toHaveLength(2);
 
   await page.keyboard.press('q');
   expect((await ui(page)).screen).toBe('processing');
@@ -159,7 +158,8 @@ test('Main LR meter column: labels, PAFL lamp follows the solo and shows the PAF
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.engine.meters.paflPeakDb[0]), { timeout: 5000 })
     .toBeGreaterThan(-45);
-  await lamp.click(); // clears every PAFL key
+  await expect(lamp).toHaveAttribute('title', 'PAFL active');
+  await page.getByTestId('softkey-pfl-clear').click(); // clears every PAFL key
   await expect(lamp).not.toHaveClass(/is-on/);
   expect(await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().mix.channels.some((c) => c.pafl))).toBe(false);
   // Column hides in mix view.

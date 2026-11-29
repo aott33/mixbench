@@ -1,6 +1,4 @@
-// Default desk layout: a typical 24-input worship band, laid out like a real
-// church desk (names and colour groups only; no venue or people's names).
-// Channel numbers are 1-based here for readability.
+// Default desk layout: a 24-input worship band (names and colour groups only). Channel numbers are 1-based.
 
 export interface PresetChannel {
   ch: number; // 1-based channel number

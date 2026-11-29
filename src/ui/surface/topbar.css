@@ -1,5 +1,4 @@
 /* Topbar additions: PAFL chip, "More" menu, legibility. Base rules live in surface.css. */
-.brand-sub { font-size: 11px; }
 
 .tb-pafl {
   flex: none;
@@ -7,7 +6,7 @@
   align-items: center;
   gap: 6px;
   height: var(--ctl-h);
-  padding: 0 3px 0 10px;
+  padding: 0 10px;
   border-radius: var(--ctl-radius);
   background: var(--lit-pafl);
   color: var(--lit-pafl-fg);
@@ -19,9 +18,6 @@
 }
 .tb-pafl[hidden] { display: none; }
 .tb-pafl-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-/* Clear key inside the lit chip: a little shorter than the chip, dark on yellow. */
-.tb-pafl-clear.cbtn { height: calc(var(--ctl-h) - 6px); padding: 0 8px; background: rgba(0, 0, 0, 0.35); color: #fff; border-color: transparent; box-shadow: none; }
-.tb-pafl-clear.cbtn:hover { background: rgba(0, 0, 0, 0.55); border-color: transparent; }
 
 .tb-more { position: relative; flex: none; }
 .tb-menu {
@@ -41,9 +37,9 @@
 .tb-menu[hidden] { display: none; }
 .tb-menu-item {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   padding: 7px 10px;
   border: none;
   border-radius: 4px;
@@ -56,6 +52,12 @@
 .tb-menu-item:hover:not(:disabled) { background: var(--panel-3); }
 .tb-menu-item:disabled { color: var(--text-dim); cursor: default; }
 .tb-menu-hint { font-size: 11px; color: var(--text-dim); }
+.tb-menu-row { display: flex; align-items: center; gap: 4px; padding: 4px 10px; font-size: 12px; color: var(--text); }
+.tb-menu-row > span { flex: 1; }
+.tb-menu-opt { padding: 3px 8px; border: none; border-radius: 4px; background: transparent; color: var(--text-dim); font-size: 12px; cursor: pointer; }
+.tb-menu-opt:hover { background: var(--panel-3); color: var(--text); }
+.tb-menu-opt.is-current { color: var(--text); background: rgba(62, 199, 193, 0.1); }
+.tb-menu-opt.is-current::before { content: '✓ '; color: var(--accent); }
 .tb-menu-heading {
   margin: 4px 0 0;
   padding: 6px 10px 2px;
@@ -70,18 +72,80 @@
 .tb-menu-item.is-current { background: rgba(62, 199, 193, 0.1); }
 .tb-menu-item.is-current > span:first-child::before { content: '✓ '; color: var(--accent); }
 
-/* 1100 px minimum width: Export / Import move into the More menu and the rest
-   tightens so the bar stays on one line (e2e/ux.spec.ts checks the page width). */
-.tb-menu-item-narrow { display: none; }
+/* Songs: the one primary key in the bar. */
+.tb-songs.cbtn { padding: 0 14px; background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; }
+.tb-songs.cbtn:hover { background: #55d3cd; color: var(--lit-sel-fg); border-color: transparent; }
+
+/* Now loaded: small and dim beside the scrubber, the full text in the tooltip. */
+.tb-now { flex: 0 1 auto; min-width: 0; max-width: 240px; }
+.tb-now:empty { display: none; }
+
+/* 1100 px minimum width: everything tightens by the same amount (e2e/ux.spec.ts). */
 @media (max-width: 1280px) {
   .topbar { gap: 8px; padding: 6px 10px; }
   .tb-time { min-width: 96px; font-size: 11px; }
-  .scrub { min-width: 60px; }
+  .scrub { min-width: 44px; }
+  .tb-now { max-width: 160px; }
   .tb-pafl { padding-left: 8px; }
-  .tb-pafl-text { max-width: 84px; }
-  .tb-group-mix { display: none; }
-  .tb-menu-item-narrow { display: flex; }
-  /* Every control in the bar tightens by the same amount. */
+  .tb-pafl-text { max-width: 72px; }
   .topbar { --ctl-pad-x: 7px; --ctl-tracking: 0.02em; }
-  .tb-select { font-size: 11px; }
 }
+
+/* Bell: unread dot and the message history popover. */
+.tb-bell-wrap { position: relative; flex: none; }
+.tb-bell.cbtn { position: relative; width: 30px; }
+.tb-bell-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+.tb-bell-dot[hidden] { display: none; }
+.tb-history {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 150;
+  width: 340px;
+  padding: 4px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.tb-history[hidden] { display: none; }
+.tb-history-head {
+  --ctl-h: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 6px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.tb-history-list { list-style: none; margin: 0; padding: 4px 0 0; max-height: 320px; overflow-y: auto; }
+.tb-history-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.tb-history-item + .tb-history-item { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.tb-history-icon { display: inline-flex; margin-top: 1px; color: var(--accent-2); }
+.tb-history-item.is-success .tb-history-icon { color: var(--meter-green); }
+.tb-history-item.is-error .tb-history-icon { color: var(--mute); }
+.tb-history-text { overflow-wrap: anywhere; }
+.tb-history-time { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+.tb-history-empty { padding: 10px; font-size: 12px; color: var(--text-dim); }

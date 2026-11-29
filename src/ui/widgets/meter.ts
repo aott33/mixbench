@@ -1,7 +1,4 @@
-// Canvas peak meter on the console scale (see ui/meterscale.ts): the bar reads
-// 0 at -18 dBFS, zones are green below 0, yellow 0..+12, red above, and a Pk
-// lamp latches when the level reaches -3 dBFS. The engine feeds dBFS; this
-// widget converts for display only.
+// Canvas peak meter on the console scale (ui/meterscale.ts) with a latching Pk lamp. Fed dBFS.
 import './controls.css';
 import { clamp } from '../../audio/dsp/math';
 import { METER_MAX, METER_MIN, METER_TICKS, PK_DBFS, ZONE_RED, ZONE_YELLOW, toMeter } from '../meterscale';

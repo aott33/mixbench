@@ -7,6 +7,7 @@ import { paflChipText } from '../../src/ui/surface/topbar';
 import { dragPixelsForRange } from '../../src/ui/widgets/valuebox';
 import { resetBlock } from '../../src/ui/screen/common';
 import { defaultChannel } from '../../src/state/model';
+import { relativeTime } from '../../src/ui/toast';
 
 describe('firstEmptyChannel', () => {
   it('finds the first channel without a source, or -1', () => {
@@ -57,7 +58,7 @@ describe('PAFL chip text', () => {
     expect(paflChipText(st)).toBe('PAFL: Lead Vox');
     st.mix.channels[5]!.pafl = true;
     st.mix.channels[7]!.pafl = true;
-    expect(paflChipText(st)).toBe('PAFL: 3 channels');
+    expect(paflChipText(st)).toBe('PAFL: 3');
   });
 });
 
@@ -87,5 +88,18 @@ describe('resetBlock', () => {
     resetBlock(st, 3, 'comp');
     expect(c.comp).toEqual(defaultChannel(3).comp);
     resetBlock(st, 99, 'peq'); // no such channel: no throw
+  });
+});
+
+describe('relativeTime', () => {
+  it('rounds to the nearest unit', () => {
+    const now = 1_000_000_000;
+    expect(relativeTime(now, now)).toBe('just now');
+    expect(relativeTime(now - 30_000, now)).toBe('just now');
+    expect(relativeTime(now - 2 * 60_000, now)).toBe('2 min ago');
+    expect(relativeTime(now - 59 * 60_000, now)).toBe('59 min ago');
+    expect(relativeTime(now - 3 * 3_600_000, now)).toBe('3 hr ago');
+    expect(relativeTime(now - 26 * 3_600_000, now)).toBe('1 day ago');
+    expect(relativeTime(now - 72 * 3_600_000, now)).toBe('3 days ago');
   });
 });

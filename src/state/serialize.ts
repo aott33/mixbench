@@ -1,12 +1,5 @@
-// Export / import a mix as JSON. Pure: no DOM, no audio.
-//
-// The file carries settings only. Audio is never included: each channel that
-// plays a stem records the stem's file name so the importer can re-attach a
-// loaded stem by name and tell the user which files still need loading.
-//
-// Import is defensive: shape is validated, every number is clamped to its
-// console range, missing fields come from defaultChannel() (so older files keep
-// working), unknown fields are ignored (so newer files degrade gracefully).
+// Export / import a mix as JSON (settings only, stems by file name). Import validates, clamps
+// and fills missing fields from defaults so older and newer files both load. Pure.
 import {
   defaultChannel,
   HPF_SLOPES,

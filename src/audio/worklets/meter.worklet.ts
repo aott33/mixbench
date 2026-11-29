@@ -1,5 +1,4 @@
-// AudioWorklet entry: peak/RMS meter tap. Bundled by Vite via `?worker&url`; see ./index.ts.
-// Passes audio through unchanged so it can be used inline or as a dead-end tap.
+// AudioWorklet entry: peak/RMS meter tap. Audio passes through unchanged.
 /// <reference path="./worklet-globals.d.ts" />
 import { MeterKernel, createMeterReading, type MeterReading } from '../dsp/meter';
 import { METER_PROCESSOR, type MeterMessage } from '../types';

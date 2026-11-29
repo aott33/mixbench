@@ -1,9 +1,5 @@
-// Parameter value box: label + formatted value. Click to focus (one focused
-// globally, so the rotary can edit it), wheel or vertical drag to change,
-// Shift = fine, double-click to type, Alt-click resets to default.
-// Also a toggle-button helper for on/off and two-way parameters.
-//
-// Widgets never touch AudioNodes: every change goes through store.update().
+// Parameter value box (click to focus for the rotary, wheel or drag to change, double-click to type),
+// plus toggle and segmented-choice widgets. Every change goes through store.update().
 import type { AppState } from '../../state/model';
 import type { UiContext } from '../context';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
@@ -96,9 +92,9 @@ export function dragPixelsForRange(d: Pick<ParamDesc, 'min' | 'max' | 'step' | '
   return clamp(Math.round(steps * 8), 240, 480);
 }
 const FINE_FACTOR = 0.1;
-/** Tooltip shared by value boxes, the rotary and the knob panels. */
-export const RESET_HINT = 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset';
-export const VALUE_BOX_TITLE = `Drag up or down or scroll to change (Shift = fine). ${RESET_HINT}.`;
+/** Shared tooltip text. */
+export const RESET_HINT = 'Double-click to type a value, Alt-click to reset';
+export const VALUE_BOX_TITLE = `Drag or scroll to change (Shift = fine). ${RESET_HINT}.`;
 export { wheelSteps, type WheelAcc } from './wheel';
 
 function defaultParse(text: string): number | null {

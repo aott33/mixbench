@@ -1,11 +1,5 @@
-// Single source of truth. UI calls update(); engine and UI subscribe.
-//
-// Undo history: every update that changes `state.mix` (channel settings, main)
-// is a history step; ui and transport changes are not. Continuous gestures
-// (fader drags, wheel nudges) on the same parameter(s) within COALESCE_MS are
-// merged into one step, as are all updates between beginGesture()/endGesture().
-// Discrete actions (toggles, resets, imports) pass `{ coalesce: false }` so they
-// never merge with a neighbouring step.
+// Single source of truth with undo history. Changes to state.mix are history steps; drags and
+// wheel nudges on the same parameter within COALESCE_MS merge into one, as do gestures.
 import { defaultAppState, type AppState, type MixState } from './model';
 
 export type Listener = (state: Readonly<AppState>, prev: Readonly<AppState>) => void;

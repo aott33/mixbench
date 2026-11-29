@@ -1,13 +1,5 @@
-// Turn loaded stems into channel assignments. Pure; unit tested.
-//
-// Two strategies:
-// - assignStems: filename order onto channels 1..N (a blank desk).
-// - assignStemsToDesk: each stem goes to the channel whose name fits the file
-//   (Kick -> "Kick", 05_OverheadsL -> "OH L", 13_BackingVox1 -> "VOX 2" ...),
-//   like patching a stagebox to a desk that is already labelled. Unmatched
-//   stems fill the first empty channels and keep a name derived from the file.
-//   On a blank desk (factory names "Ch 1" ...) nothing can match and it falls
-//   back to plain filename order.
+// Place loaded stems on channels: by matching name on a labelled desk (Kick -> "Kick"),
+// else in filename order. Pure.
 import type { AppState } from './model';
 import { defaultChannel, NUM_CHANNELS } from './model';
 import type { StemInfo } from '../audio/types';

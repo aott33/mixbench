@@ -1,5 +1,4 @@
-// Novice-review fixes: per-file load errors with toasts, "Add test signal" to the
-// first empty channel, undo/redo, block Reset, export/import round trip, PAFL chip.
+// Load errors, test signals, undo/redo, block Reset, export/import, PAFL chip, toasts and the bell.
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -27,6 +26,13 @@ type Foh = {
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get());
 const ch = async (page: Page, i: number): Promise<Ch> => (await state(page)).mix.channels[i]!;
+
+/** Add a test signal through the Songs dialog (the dialog closes itself). */
+async function addSignal(page: Page, kind: 'pink' | 'sine' | 'sweep'): Promise<void> {
+  await page.getByTestId('songs-open').click();
+  await page.getByTestId(`test-signal-${kind}`).click();
+  await expect(page.getByTestId('songs-dialog')).toHaveCount(0);
+}
 
 async function openEmpty(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -64,10 +70,39 @@ test('a broken file reports an error, the others load, and the duration is kept'
 
   // Non-audio files: one clear message.
   await files.setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
-  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.' })).toBeVisible();
-  // Error toasts stay until closed.
+  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.' })).toBeVisible();
+  // Success toasts go after 5 s; errors stay until closed.
+  await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 1 stem' })).toHaveCount(0, { timeout: 7000 });
+  await page.waitForTimeout(5500);
+  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files' })).toBeVisible();
   await page.getByTestId('toast').filter({ hasText: 'No audio files' }).locator('.toast-close').click();
   await expect(page.getByTestId('toast').filter({ hasText: 'No audio files' })).toHaveCount(0);
+});
+
+test('the bell lists recent messages, marks them read and clears', async ({ page }) => {
+  await openEmpty(page);
+  await expect(page.getByTestId('bell-dot')).toBeHidden();
+  await addSignal(page, 'pink');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Pink noise on channel 1' })).toBeVisible();
+  await page.getByTestId('load-files').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
+  await expect(page.getByTestId('bell-dot')).toBeVisible();
+
+  await page.getByTestId('bell').click();
+  const history = page.getByTestId('history');
+  await expect(history).toBeVisible();
+  await expect(page.getByTestId('bell')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('bell-dot')).toBeHidden();
+  const items = history.locator('.tb-history-item');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('No audio files');
+  await expect(items.nth(0)).toContainText('just now');
+  await expect(items.nth(1)).toContainText('Pink noise on channel 1');
+  await page.keyboard.press('Escape');
+  await expect(history).toBeHidden();
+
+  await page.getByTestId('bell').click();
+  await page.getByTestId('history-clear').click();
+  await expect(history).toContainText('No messages yet.');
 });
 
 test('Add test signal goes to the first empty channel and selects it', async ({ page }) => {
@@ -79,13 +114,11 @@ test('Add test signal goes to the first empty channel and selects it', async ({ 
       d.ui.selected = 5;
     }),
   );
-  await page.getByTestId('add-test-signal').selectOption('sweep');
+  await addSignal(page, 'sweep');
   await expect.poll(async () => (await ch(page, 2)).source).toBe('sweep');
   expect((await state(page)).ui.selected).toBe(2);
   expect((await ch(page, 2)).name).toBe('Sweep');
   await expect(page.getByTestId('toast').filter({ hasText: 'Sweep on channel 3' })).toBeVisible();
-  // The select is back on its placeholder for the next pick.
-  await expect(page.getByTestId('add-test-signal')).toHaveValue('');
 
   // Full desk: a toast, nothing changed.
   await page.evaluate(() =>
@@ -93,22 +126,22 @@ test('Add test signal goes to the first empty channel and selects it', async ({ 
       for (const c of d.mix.channels) c.source = 'sine';
     }),
   );
-  await page.getByTestId('add-test-signal').selectOption('pink');
+  await addSignal(page, 'pink');
   await expect(page.getByTestId('toast').filter({ hasText: 'No empty channel' })).toBeVisible();
   expect((await state(page)).mix.channels.every((c) => c.source === 'sine')).toBe(true);
 });
 
-test('welcome "Try with test signals" uses the same first-empty path', async ({ page }) => {
+test('welcome "Try test signals" uses the same first-empty path', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect.poll(async () => (await state(page)).mix.channels.slice(0, 3).map((c) => c.source)).toEqual(['pink', 'sine', 'sweep']);
   expect((await state(page)).ui.selected).toBe(0);
 });
 
 test('undo and redo a fader move and a block reset', async ({ page }) => {
   await openEmpty(page);
-  await page.getByTestId('add-test-signal').selectOption('pink'); // channel 1, fader at 0.75
+  await addSignal(page, 'pink'); // channel 1, fader at 0.75
   await expect.poll(async () => (await ch(page, 0)).fader).toBeCloseTo(0.75, 3);
 
   // Fader: click on the track well below the cap moves the fader (one step).
@@ -159,7 +192,7 @@ test('undo and redo a fader move and a block reset', async ({ page }) => {
 
 test('out-block notice appears when a bypassed block is edited, In key has a tooltip', async ({ page }) => {
   await openEmpty(page);
-  await page.getByTestId('add-test-signal').selectOption('pink');
+  await addSignal(page, 'pink');
   await page.keyboard.press('w');
   await expect(page.locator('.region-screen .tg[data-param="hpf.on"]')).toHaveAttribute('title', 'Switch this block in (on) or out (bypassed)');
   const notice = page.getByTestId('out-notice');
@@ -175,7 +208,7 @@ test('out-block notice appears when a bypassed block is edited, In key has a too
 
 test('HPF cutoff is draggable on the graph', async ({ page }) => {
   await openEmpty(page);
-  await page.getByTestId('add-test-signal').selectOption('pink');
+  await addSignal(page, 'pink');
   await page.keyboard.press('w');
   const graph = page.locator('.hpf-graph canvas.graph');
   await expect(page.locator('.hpf-graph')).toHaveAttribute('title', /Drag left or right/);
@@ -209,6 +242,7 @@ test('export then import round trip, with missing-stem notice and a single undo 
   );
   const before = (await state(page)).mix.channels;
 
+  await page.getByTestId('more-menu').click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-mix').click()]);
   expect(download.suggestedFilename()).toMatch(/^mixbench-mix-\d{4}-\d{2}-\d{2}\.json$/);
   const path = await download.path();
@@ -264,10 +298,10 @@ test('export then import round trip, with missing-stem notice and a single undo 
   expect((await ch(page, 3)).name).toBe('Keys');
 });
 
-test('PAFL chip names the listened channel and Clear turns PAFL off', async ({ page }) => {
+test('PAFL chip names the listened channel and PFL Clear turns PAFL off', async ({ page }) => {
   await openEmpty(page);
-  await page.getByTestId('add-test-signal').selectOption('pink');
-  await page.getByTestId('add-test-signal').selectOption('sine');
+  await addSignal(page, 'pink');
+  await addSignal(page, 'sine');
   const chip = page.getByTestId('pafl-chip');
   await expect(chip).toBeHidden();
   await page.locator('.strip[data-strip="0"] .strip-pafl').click();
@@ -275,26 +309,23 @@ test('PAFL chip names the listened channel and Clear turns PAFL off', async ({ p
   await expect(chip).toContainText('PAFL: Pink');
   await page.getByTestId('pafl-additive').click();
   await page.locator('.strip[data-strip="1"] .strip-pafl').click();
-  await expect(chip).toContainText('PAFL: 2 channels');
-  await chip.getByText('Clear').click();
+  await expect(chip).toContainText('PAFL: 2');
+  await page.getByTestId('softkey-pfl-clear').click();
   await expect(chip).toBeHidden();
   expect((await state(page)).mix.channels.some((c) => c.pafl)).toBe(false);
 });
 
-test('quiet first play hint shows once, library placeholder text, topbar fits at 1100', async ({ page }) => {
+test('quiet first play hint shows once, top bar fits at 1100, shortcuts sheet', async ({ page }) => {
   await openEmpty(page);
   await page.getByTestId('load-files').setInputFiles([{ name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) }]);
-  await expect.poll(async () => (await ch(page, 0)).name).toBe('Kick');
+  await expect.poll(async () => (await ch(page, 0)).stemId).toBe('01_Kick.wav');
   await page.keyboard.press(' ');
-  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
-  await page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' }).locator('.toast-close').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toBeVisible();
+  await page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' }).locator('.toast-close').click();
   await page.keyboard.press(' ');
   await page.keyboard.press(' ');
   await page.waitForTimeout(100);
-  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toHaveCount(0);
-
-  await page.keyboard.press('y');
-  await expect(page.locator('.region-screen')).toContainText('Channel libraries are coming soon.');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
 
   await page.setViewportSize({ width: 1100, height: 768 });
   await page.locator('.strip[data-strip="0"] .strip-pafl').click();
@@ -310,17 +341,19 @@ test('quiet first play hint shows once, library placeholder text, topbar fits at
   expect(m.docScroll, 'page width at 1100').toBeLessThanOrEqual(m.inner);
   expect(m.bar).toBeLessThanOrEqual(m.region);
   await expect(page.getByTestId('pafl-chip')).toBeVisible();
-  // At 1100 Export / Import sit in the More menu; at 1366 they are bar buttons.
-  await expect(page.getByTestId('export-mix')).toBeHidden();
   await page.getByTestId('more-menu').click();
   await expect(page.locator('.tb-menu')).toBeVisible();
-  await expect(page.locator('.tb-menu')).toContainText('Load folder');
   await expect(page.locator('.tb-menu')).toContainText('Export mix');
+  await expect(page.locator('.tb-menu')).toContainText('Keyboard shortcuts');
   await page.keyboard.press('Escape');
   await expect(page.locator('.tb-menu')).toBeHidden();
+  // ? opens the shortcuts sheet; Esc closes it.
+  await page.keyboard.press('?');
+  await expect(page.getByTestId('shortcuts')).toBeVisible();
+  await expect(page.getByTestId('shortcuts')).toContainText('Play / pause');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('shortcuts')).toHaveCount(0);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await expect(page.getByTestId('export-mix')).toBeVisible();
-  await expect(page.getByTestId('import-mix')).toBeVisible();
   m = await fit();
   expect(m.docScroll, 'page width at 1366').toBeLessThanOrEqual(m.inner);
 });
