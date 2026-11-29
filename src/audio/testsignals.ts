@@ -3,6 +3,8 @@ import { dbToGain } from './dsp/math';
 
 /** Level every source is trimmed to before the preamp (see SPEC "Preamp"). */
 export const TARGET_PEAK_DB = -30;
+/** Peak of the loudest stem in a song after the group trim (see Engine.setSongTrim). */
+export const SONG_PEAK_DB = -24;
 
 /** Peak absolute sample value of a buffer (0 for silence). */
 export function peakOf(data: Float32Array): number {

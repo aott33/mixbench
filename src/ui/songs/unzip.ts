@@ -1,4 +1,4 @@
-// Local .zip files handed to ctx.loadFiles (file picker, Load folder, drag and
+// Local .zip files handed to ctx.loadFiles (file picker, drag and
 // drop) are unpacked here before the normal flow: progress in a toast with
 // Cancel, a folder chooser for zips of several songs, friendly errors.
 import { toast } from '../toast';

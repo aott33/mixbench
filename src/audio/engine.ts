@@ -1,13 +1,13 @@
 // Web Audio engine: 48 channel slots, Main LR, PAFL bus, transport and meters.
 // Subscribes to the store and applies state by diffing; the UI never touches AudioNodes.
 import type { Store } from '../state/store';
-import type { AppState, ChannelState, SourceKind } from '../state/model';
+import type { AppState, ChannelState, PeqBand, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';
 import { isGroupMuted } from '../state/mutegroups';
-import { faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
+import { dbToGain, faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
 import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
 import { hpfResponse } from './dsp/hpf';
-import { logSweep, peakOf, pinkNoise, sine, trimGainForPeak } from './testsignals';
+import { logSweep, peakOf, pinkNoise, sine, SONG_PEAK_DB, trimGainForPeak } from './testsignals';
 import { METER_PROCESSOR, SPECTRUM_BINS, SPECTRUM_FFT_SIZE } from './types';
 import { loadWorklets } from './worklets/index';
 import type { ChannelMeters, EngineApi, MeterSnapshot, MeterMessage, StemInfo } from './types';
@@ -472,6 +472,27 @@ export class Engine implements EngineApi {
 
   // ---- stems ----------------------------------------------------------------
 
+  /**
+   * Trim a song's stems as one group: the loudest stem peaks at SONG_PEAK_DB and
+   * the rest keep their level relative to it, like mics on a real stagebox.
+   */
+  setSongTrim(stemIds: string[]): void {
+    let peak = 0;
+    for (const id of stemIds) {
+      const st = this.stems.get(id);
+      if (st) peak = Math.max(peak, dbToGain(st.info.peakDb));
+    }
+    if (peak <= 0) return;
+    const trim = dbToGain(SONG_PEAK_DB) / peak;
+    for (const id of stemIds) {
+      const st = this.stems.get(id);
+      if (st) st.trim = trim;
+    }
+    for (const rt of this.channels) {
+      if (rt.strip && rt.stem && stemIds.includes(rt.stem.info.id)) rt.strip.setTrim(trim);
+    }
+  }
+
   async loadFiles(files: File[]): Promise<StemInfo[]> {
     const ctx = this.ensureContext();
     const infos: StemInfo[] = [];
@@ -676,6 +697,23 @@ export class Engine implements EngineApi {
     const ch = this.store.get().mix.channels[channel];
     outDb.fill(0);
     if (!ch || !ch.peq.on) return;
+    for (let i = 0; i < 4; i++) this.addBandDb(i, ch.peq.bands[i]!, freqs, outDb);
+    const n = Math.min(freqs.length, outDb.length);
+    for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
+  }
+
+  getBandResponse(channel: number, band: number, freqs: Float32Array, outDb: Float32Array): void {
+    const ch = this.store.get().mix.channels[channel];
+    outDb.fill(0);
+    const b = ch?.peq.bands[band];
+    if (!ch || !ch.peq.on || !b) return;
+    this.addBandDb(band, b, freqs, outDb);
+    const n = Math.min(freqs.length, outDb.length);
+    for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
+  }
+
+  /** Adds one band's magnitude (dB) to outDb, measured on the scratch BiquadFilterNode. */
+  private addBandDb(index: number, b: PeqBand, freqs: Float32Array, outDb: Float32Array): void {
     this.ensureEqScratch();
     const n = Math.min(freqs.length, outDb.length);
     if (this.eqMag.length < freqs.length) {
@@ -688,21 +726,16 @@ export class Engine implements EngineApi {
     f.set(freqs);
     const mag = this.eqMag.subarray(0, freqs.length);
     const phase = this.eqPhase.subarray(0, freqs.length);
-
-    for (let i = 0; i < 4; i++) {
-      const b = ch.peq.bands[i]!;
-      const node = this.eqBands[i]!;
-      node.type = peqBiquadType(i, b);
-      node.frequency.value = b.freq;
-      node.Q.value = peqBiquadQ(i, b);
-      node.gain.value = b.gainDb;
-      node.getFrequencyResponse(f, mag, phase);
-      for (let k = 0; k < n; k++) {
-        const m = mag[k]!;
-        outDb[k] = outDb[k]! + (m > 0 ? 20 * Math.log10(m) : MIN_DB);
-      }
+    const node = this.eqBands[index]!;
+    node.type = peqBiquadType(index, b);
+    node.frequency.value = b.freq;
+    node.Q.value = peqBiquadQ(index, b);
+    node.gain.value = b.gainDb;
+    node.getFrequencyResponse(f, mag, phase);
+    for (let k = 0; k < n; k++) {
+      const m = mag[k]!;
+      outDb[k] = outDb[k]! + (m > 0 ? 20 * Math.log10(m) : MIN_DB);
     }
-    for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
   }
 
   getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void {

@@ -70,8 +70,9 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   const chNum = el('span', 'scr-ch-num', chTab);
   const pageName = el('div', 'scr-page', title);
   pageName.dataset['testid'] = 'screen-page';
-  // Spacer. When scenes exist, show "Current" and "Next" in here.
-  el('div', 'scr-scenes', title);
+  // Shows the loaded file for now; "Current" and "Next" scene go here later.
+  const fileName = el('div', 'scr-scenes', title);
+  fileName.dataset['testid'] = 'screen-file';
   const mixTab = el('div', 'scr-mix', title);
   mixTab.title = 'Mix: Main LR';
   const mixKind = el('span', 'scr-mix-kind', mixTab);
@@ -92,6 +93,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     chNum.textContent = `${c.id + 1}${c.stereo ? ' ST' : ''}`;
     chTab.title = `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`;
     pageName.textContent = page;
+    fileName.textContent = c.stemId ? `File: ${c.stemId}` : '';
+    fileName.title = c.stemId ?? '';
   }
 
   // ---- Compact readouts (mix view: the screen is a one-line strip) ----------

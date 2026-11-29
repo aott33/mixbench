@@ -1,4 +1,5 @@
 // Soft keys: PFL Clear, one mute key per mute group, TAP and REC (disabled). Also the mute-group editor.
+import { createLearnKey } from '../learn/learn';
 import './softkeys.css';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
@@ -33,6 +34,9 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
 
   const label = div('softkeys-label', host);
   label.textContent = 'Soft keys';
+  const muteLearn = createLearnKey('mute');
+  muteLearn.title = 'Learn: Mute and mute groups';
+  host.appendChild(muteLearn);
 
   const pflClear = createButton('PFL Clear', {
     variant: 'pafl',
@@ -42,6 +46,9 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
   });
   pflClear.el.dataset['testid'] = 'softkey-pfl-clear';
   host.appendChild(pflClear.el);
+  const paflLearn = createLearnKey('pafl');
+  paflLearn.title = 'Learn: PAFL';
+  host.appendChild(paflLearn);
 
   const groupHost = div('softkeys-groups', host);
   const groupKeys: Button[] = [];

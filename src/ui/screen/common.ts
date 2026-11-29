@@ -2,6 +2,8 @@
 import { defaultChannel, type AppState, type ChannelState } from '../../state/model';
 import type { MeterSnapshot, ChannelMeters } from '../../audio/types';
 import type { UiContext } from '../context';
+import { createLearnKey } from '../learn/learn';
+import type { LearnCardId } from '../../learn/cards';
 import { SegmentedChoice, ToggleButton, ValueBox, type ChoiceDesc, type ParamDesc, type ToggleDesc } from '../widgets/valuebox';
 
 export interface TabView {
@@ -46,6 +48,13 @@ export function block(parent: HTMLElement, title: string, opts: { grow?: boolean
   const t = el('div', 'blk-title', head);
   t.textContent = title;
   return { el: root, head, title: t };
+}
+
+/** Small "?" key after a block title that opens its Learn card. */
+export function addLearnKey(b: Block, id: LearnCardId): HTMLButtonElement {
+  const k = createLearnKey(id);
+  b.title.appendChild(k);
+  return k;
 }
 
 /**

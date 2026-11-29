@@ -26,6 +26,7 @@ import { loadStripMeters, saveStripMeters } from './ui/stripmeters';
 import { clearStemChannels, placeSongStems, type LoadFilesOptions } from './songs/assign';
 import { expandZipFiles } from './ui/songs/unzip';
 import { mountSongs } from './ui/songs';
+import { mountCourse } from './ui/course';
 
 // The desk starts labelled like a typical worship band (names, colours, VOX and
 // BAND mute groups) so stems land on named channels. Not an undo step.
@@ -78,6 +79,8 @@ const ctx: UiContext = {
         failed.push(f.name);
       }
     }
+    // Files loaded together are one song: trim them as a group so each keeps its natural level.
+    if (stems.length > 0) engine.setSongTrim(stems.map((s) => s.id));
     const newIds = new Set(stems.map((s) => s.id));
     let replaced: string[] = [];
 
@@ -195,6 +198,7 @@ installHistoryKeys(ctx);
 mountHints(ctx);
 mountWelcome(root, ctx);
 mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
+mountCourse(root, ctx); // Learn panel: course levels and lessons (window.__mixbenchCourse for tests)
 
 // Handy for debugging and e2e tests.
 (window as unknown as { __foh: unknown }).__foh = { store, engine };

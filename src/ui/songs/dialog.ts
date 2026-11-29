@@ -185,26 +185,19 @@ export function openSongsDialog(ctx: UiContext): void {
   filesInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a,.zip';
   filesInput.hidden = true;
   filesInput.dataset['testid'] = 'songs-files';
-  const folderInput = el('input');
-  folderInput.type = 'file';
-  folderInput.multiple = true;
-  folderInput.hidden = true;
-  folderInput.setAttribute('webkitdirectory', '');
-  for (const inp of [filesInput, folderInput]) {
-    inp.addEventListener('change', () => {
-      const files = Array.from(inp.files ?? []);
-      inp.value = '';
-      modal.close();
-      void ctx.loadFiles(files);
-    });
-  }
+  // One picker for zips and audio files. Browsers can't pick files and folders
+  // in one dialog, so folders come in by drag and drop.
+  filesInput.addEventListener('change', () => {
+    const files = Array.from(filesInput.files ?? []);
+    filesInput.value = '';
+    modal.close();
+    void ctx.loadFiles(files);
+  });
   localRow.append(
-    key('Load stems…', { accent: true, testid: 'songs-load-files', title: 'Audio files or a zip', onClick: () => filesInput.click() }),
-    key('Load folder…', { testid: 'songs-load-folder', onClick: () => folderInput.click() }),
+    key('Load song…', { accent: true, testid: 'songs-load-files', title: 'A zip or audio files', onClick: () => filesInput.click() }),
     filesInput,
-    folderInput,
   );
-  local.append(localRow, el('p', 'songs-note', 'Or drop files, a folder or a zip anywhere on the page. Audio stays on your computer.'));
+  local.append(localRow, el('p', 'songs-note', 'Pick a zip or the audio files. To load a folder, drag it onto the page. Audio stays on your computer.'));
 
   // ---- From a link ----
   const linkSection = el('section', 'songs-section');

@@ -145,6 +145,17 @@ class FakeEngine implements EngineApi {
     }
   }
 
+  getBandResponse(channel: number, band: number, freqs: Float32Array, outDb: Float32Array): void {
+    const c = this.store.get().mix.channels[channel];
+    const b = c?.peq.bands[band];
+    if (!c || !c.peq.on || !b) {
+      outDb.fill(0);
+      return;
+    }
+    const k = bandCoeffs(b, band);
+    for (let i = 0; i < freqs.length; i++) outDb[i] = magDb(k, freqs[i] ?? 1000);
+  }
+
   getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void {
     const c = this.store.get().mix.channels[channel];
     if (!c) {

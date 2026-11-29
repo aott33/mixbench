@@ -167,6 +167,7 @@ export function createChain(ctx: UiContext): Chain {
   for (let i = 0; i < N_CURVE; i++) freqs[i] = 20 * Math.pow(1000, i / (N_CURVE - 1));
   const eqDb = new Float32Array(N_CURVE);
   const hpfDb = new Float32Array(N_CURVE);
+  const bandDb = [0, 1, 2, 3].map(() => new Float32Array(N_CURVE));
   let eqKey = '';
   let hpfKey = '';
   let ch: ChannelState | null = null;
@@ -250,11 +251,14 @@ export function createChain(ctx: UiContext): Chain {
     g.strokeStyle = ch.hpf.on ? curveCol : dim;
     g.stroke();
     if (ch.hpf.on) {
-      g.lineTo(w, h);
-      g.lineTo(0, h);
+      const z = valToY(0, -30, 6, 2, h - 2);
+      g.lineTo(w, z);
+      g.lineTo(0, z);
       g.closePath();
-      g.fillStyle = cssVar('--scr-curve-fill', 'rgba(233,200,74,0.18)');
+      g.fillStyle = cssVar('--scr-hpf', '#3fb950');
+      g.globalAlpha = 0.6;
       g.fill();
+      g.globalAlpha = 1;
     }
   });
 
@@ -294,17 +298,22 @@ export function createChain(ctx: UiContext): Chain {
     if (!ch) return;
     const zy = valToY(0, -15, 15, 2, h - 2);
     zeroLine(g, w, zy);
+    if (ch.peq.on) {
+      g.globalAlpha = 0.45;
+      bandDb.forEach((db, i) => {
+        curvePath(g, db, w, h, -15, 15);
+        g.lineTo(w, zy);
+        g.lineTo(0, zy);
+        g.closePath();
+        g.fillStyle = cssVar(`--band-${i + 1}`, '#fff');
+        g.fill();
+      });
+      g.globalAlpha = 1;
+    }
     curvePath(g, eqDb, w, h, -15, 15);
     g.lineWidth = 1.5;
     g.strokeStyle = ch.peq.on ? curveCol : dim;
     g.stroke();
-    if (ch.peq.on) {
-      g.lineTo(w, zy);
-      g.lineTo(0, zy);
-      g.closePath();
-      g.fillStyle = cssVar('--scr-curve-fill', 'rgba(233,200,74,0.18)');
-      g.fill();
-    }
     // Band squares
     ch.peq.bands.forEach((band, i) => {
       const x = freqToX(band.freq, 0, w);
@@ -423,8 +432,10 @@ export function createChain(ctx: UiContext): Chain {
       eqKey = ek;
       try {
         ctx.engine.getEqResponse(c.id, freqs, eqDb);
+        bandDb.forEach((arr, i) => ctx.engine.getBandResponse(c.id, i, freqs, arr));
       } catch {
         eqDb.fill(0);
+        for (const arr of bandDb) arr.fill(0);
       }
       b('peq').thumb?.invalidate();
     }

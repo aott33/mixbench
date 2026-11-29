@@ -265,3 +265,27 @@ describe('assignStemsToDesk', () => {
     expect(r.dropped).toBe(1);
   });
 });
+
+describe('real song layout: Cambridge MT "Nowhere" excerpt', () => {
+  it('lands each stem on a sensible worship-band channel', () => {
+    const st = defaultAppState();
+    applyPreset(st, WORSHIP_24);
+    const files: [string, 1 | 2][] = [
+      ['01_Kick.wav', 1], ['02_Snare.wav', 1], ['03_HiHat.wav', 1], ['04_Overheads.wav', 2],
+      ['05_DrumsRoom.wav', 2], ['06_Bass.wav', 1], ['07_ElecGtr.wav', 2], ['08_ElecGtrDT.wav', 2],
+      ['09_Synths.wav', 2], ['10_LeadVox.wav', 1], ['11_BackingVox.wav', 2],
+    ];
+    assignStemsToDesk(st, files.map(([f, c]) => ({ id: f, fileName: f, channels: c, duration: 30, peakDb: -6 })));
+    const at = (ch: number): string => `${st.mix.channels[ch - 1]!.name}=${st.mix.channels[ch - 1]!.stemId}`;
+    expect(at(1)).toBe('Kick=01_Kick.wav');
+    expect(at(2)).toBe('Snare=02_Snare.wav');
+    expect(at(4)).toBe('OH L=04_Overheads.wav');
+    expect(at(6)).toBe('Bass=06_Bass.wav');
+    expect(at(9)).toBe('Gtr 1=07_ElecGtr.wav');
+    expect(at(10)).toBe('Gtr 2=08_ElecGtrDT.wav');
+    expect(at(14)).toBe('Synth=09_Synths.wav');
+    expect(at(16)).toBe('VOX 1=10_LeadVox.wav');
+    expect(at(17)).toBe('VOX 2=11_BackingVox.wav');
+    expect(st.mix.channels.filter((c) => c.source === 'stem')).toHaveLength(11);
+  });
+});

@@ -711,3 +711,8 @@ body.is-dragging .drop-overlay { display: grid; }
 /* Short throw: only the unity mark fits legibly beside the track. */
 .mode-process .fader-mark:not(.is-unity) { display: none; }
 .mode-process .fader-scale { width: 18px; }
+
+/* Learn keys: none of these take layout space or change a row height. */
+.layer-col { position: relative; }
+.layer-learn { bottom: 2px; left: 50%; margin-left: -8.5px; }
+.master-title .learn-key { margin-left: 6px; vertical-align: middle; }

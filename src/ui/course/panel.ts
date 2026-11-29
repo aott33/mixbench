@@ -1,0 +1,276 @@
+// Course panel view: levels, the current lesson, its live check, Learn card links.
+// Pure DOM; the controller in index.ts feeds it a model.
+import './course.css';
+import type { Lesson, LevelDef } from '../../course/levels';
+import { getLearnCard, type LearnCardId } from '../learn/learn';
+
+export interface LessonRow {
+  id: string;
+  title: string;
+  done: boolean;
+  current: boolean;
+}
+
+export interface LevelRow {
+  level: number;
+  title: string;
+  done: number;
+  total: number;
+  unlocked: boolean;
+  shown: boolean;
+}
+
+export interface PanelModel {
+  levels: LevelRow[];
+  level: LevelDef;
+  unlocked: boolean;
+  rows: LessonRow[];
+  lesson: Lesson | null;
+  /** Lesson number inside its level, 1-based. */
+  index: number;
+  task: string;
+  /** 'song' needs stems, 'source' needs any source, null when the lesson can run. */
+  missing: 'song' | 'source' | null;
+  canBack: boolean;
+  canNext: boolean;
+}
+
+export interface PanelHandlers {
+  onCollapse(collapsed: boolean): void;
+  onClose(): void;
+  onLevel(level: number): void;
+  onLesson(id: string): void;
+  onBack(): void;
+  onNext(): void;
+  onResetLesson(): void;
+  onSongs(): void;
+  onTestSignals(): void;
+  onCard(id: LearnCardId, anchor: HTMLElement): void;
+  onExport(): void;
+  onResetProgress(): void;
+}
+
+export interface PanelView {
+  el: HTMLElement;
+  render(m: PanelModel): void;
+  setStatus(done: boolean, hint: string): void;
+  setCollapsed(collapsed: boolean): void;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function key(label: string, cls: string, onClick: () => void, opts: { title?: string; testid?: string } = {}): HTMLButtonElement {
+  const b = el('button', `cbtn cbtn-plain ${cls}`, label);
+  b.type = 'button';
+  if (opts.title) b.title = opts.title;
+  if (opts.testid) b.dataset['testid'] = opts.testid;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+export function createPanel(h: PanelHandlers): PanelView {
+  const root = el('aside', 'course');
+  root.dataset['testid'] = 'course';
+  root.setAttribute('aria-label', 'Learn');
+
+  // Slim tab shown while collapsed.
+  const tab = el('button', 'course-tab');
+  tab.type = 'button';
+  tab.dataset['testid'] = 'course-tab';
+  tab.title = 'Open the lesson (L)';
+  const tabText = el('span', 'course-tab-text', 'Learn');
+  const tabState = el('span', 'course-tab-state', '');
+  tab.append(tabText, tabState);
+  tab.addEventListener('click', () => h.onCollapse(false));
+
+  const head = el('div', 'course-head');
+  const title = el('span', 'course-title', 'Learn');
+  const collapse = key('‹', 'course-iconkey', () => h.onCollapse(true), { title: 'Collapse (Esc)', testid: 'course-collapse' });
+  collapse.setAttribute('aria-label', 'Collapse');
+  const close = key('×', 'course-iconkey', () => h.onClose(), { title: 'Close (L)', testid: 'course-close' });
+  close.setAttribute('aria-label', 'Close');
+  head.append(title, collapse, close);
+
+  const body = el('div', 'course-body');
+  const levelRow = el('div', 'course-levelrow');
+  const levels = el('div', 'course-levels');
+  levels.setAttribute('role', 'tablist');
+  levels.setAttribute('aria-label', 'Levels');
+  const levelName = el('span', 'course-levelname');
+  levelName.dataset['testid'] = 'course-level-name';
+  levelRow.append(levels, levelName);
+  const steps = el('div', 'course-steps');
+  steps.setAttribute('role', 'tablist');
+  steps.setAttribute('aria-label', 'Lessons');
+
+  const lessonBox = el('div', 'course-lesson');
+  const lessonTitle = el('h3', 'course-lesson-title');
+  lessonTitle.dataset['testid'] = 'course-lesson-title';
+  const intro = el('p', 'course-intro');
+  const taskP = el('p', 'course-task');
+  const taskLabel = el('b', '', 'Task');
+  const taskText = el('span', '');
+  taskText.dataset['testid'] = 'course-task';
+  taskP.append(taskLabel, ' ', taskText);
+
+  const missingBox = el('div', 'course-missing');
+  missingBox.dataset['testid'] = 'course-missing';
+  const missingText = el('span', 'course-missing-text');
+  const songsKey = key('Songs', 'course-key', () => h.onSongs(), { testid: 'course-songs' });
+  const testKey = key('Use test signals', 'course-key', () => h.onTestSignals(), { testid: 'course-test-signals' });
+  missingBox.append(missingText, songsKey, testKey);
+
+  const status = el('div', 'course-status');
+  const state = el('span', 'course-state', 'Not yet');
+  state.dataset['testid'] = 'course-state';
+  const hint = el('span', 'course-hint', '');
+  hint.dataset['testid'] = 'course-hint';
+  status.append(state, hint);
+
+  const actions = el('div', 'course-actions');
+  const back = key('Back', 'course-key', () => h.onBack(), { testid: 'course-back' });
+  const next = key('Next', 'course-key course-key-next', () => h.onNext(), { testid: 'course-next' });
+  const cards = el('span', 'course-cards');
+  const cardsLabel = el('span', 'course-cards-label', 'Card');
+  const cardKeys = el('span', 'course-cards-keys');
+  cards.append(cardsLabel, cardKeys);
+  actions.append(back, next, cards);
+
+  // Status and keys stay in view under the scrolling text.
+  const live = el('div', 'course-live');
+  live.append(status, actions);
+
+  lessonBox.append(lessonTitle, intro, taskP, missingBox);
+
+  const locked = el('div', 'course-locked');
+  locked.dataset['testid'] = 'course-locked';
+  const lockedNote = el('p', 'course-locked-note');
+  const lockedList = el('ul', 'course-locked-list');
+  locked.append(lockedNote, lockedList);
+
+  body.append(levelRow, steps, lessonBox, locked);
+
+  const foot = el('div', 'course-foot');
+  const reset = key('Reset lesson', 'course-key course-key-quiet', () => h.onResetLesson(), {
+    title: 'Clear this lesson and start it again',
+    testid: 'course-reset-lesson',
+  });
+  const spacer = el('span', 'course-foot-spacer');
+  const exp = key('Export progress', 'course-key course-key-quiet', () => h.onExport(), { testid: 'course-export' });
+  const resetAll = key('Reset progress', 'course-key course-key-quiet', () => h.onResetProgress(), { testid: 'course-reset-progress' });
+  foot.append(reset, spacer, exp, resetAll);
+
+  root.append(tab, head, body, live, foot);
+
+  let shownDone: boolean | null = null;
+  let shownHint = '';
+
+  return {
+    el: root,
+    render(m) {
+      levels.innerHTML = '';
+      for (const lv of m.levels) {
+        const b = el('button', 'course-level');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(lv.shown));
+        b.classList.toggle('is-shown', lv.shown);
+        b.classList.toggle('is-locked', !lv.unlocked);
+        b.classList.toggle('is-complete', lv.total > 0 && lv.done === lv.total);
+        b.dataset['testid'] = `course-level-${lv.level}`;
+        b.title = `Level ${lv.level} ${lv.title}${lv.total ? ` (${lv.done} of ${lv.total} done)` : ''}${lv.unlocked ? '' : ' (locked)'}`;
+        b.textContent = String(lv.level);
+        b.addEventListener('click', () => h.onLevel(lv.level));
+        levels.appendChild(b);
+      }
+      const shown = m.levels.find((l) => l.shown);
+      levelName.textContent = shown && shown.total > 0 ? `${m.level.title} ${shown.done}/${shown.total}` : m.level.title;
+      levelName.title = `Level ${m.level.level} ${m.level.title}`;
+
+      lessonBox.hidden = !m.unlocked || !m.lesson;
+      live.hidden = lessonBox.hidden;
+      reset.hidden = lessonBox.hidden;
+      locked.hidden = m.unlocked && !!m.lesson;
+      steps.hidden = !m.unlocked || m.rows.length === 0;
+
+      if (!m.unlocked || !m.lesson) {
+        lockedNote.textContent = m.unlocked ? m.level.summary : m.rows.length > 0 ? `Finish level ${m.level.level - 1} first.` : m.level.summary;
+        lockedList.innerHTML = '';
+        for (const r of m.rows) lockedList.appendChild(el('li', '', r.title));
+        return;
+      }
+
+      steps.innerHTML = '';
+      for (const r of m.rows) {
+        const b = el('button', 'course-step');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.setAttribute('aria-selected', String(r.current));
+        b.classList.toggle('is-current', r.current);
+        b.classList.toggle('is-done', r.done);
+        b.dataset['testid'] = `course-step-${r.id}`;
+        b.title = `${r.title}${r.done ? ' (done)' : ''}`;
+        b.textContent = r.done ? '✓' : String(m.rows.indexOf(r) + 1);
+        b.addEventListener('click', () => h.onLesson(r.id));
+        steps.appendChild(b);
+      }
+
+      const lesson = m.lesson;
+      lessonTitle.textContent = `${m.index}. ${lesson.title}`;
+      intro.innerHTML = '';
+      lesson.intro.split('\n').forEach((line, i) => {
+        if (i > 0) intro.appendChild(el('br'));
+        intro.appendChild(document.createTextNode(line));
+      });
+      taskText.textContent = m.task;
+
+      missingBox.hidden = m.missing === null;
+      status.hidden = m.missing !== null;
+      if (m.missing) {
+        missingText.textContent = m.missing === 'song' ? 'Load a song first.' : 'Load a song or use test signals.';
+        testKey.hidden = m.missing === 'song';
+      }
+      back.disabled = !m.canBack;
+      next.disabled = !m.canNext;
+
+      cardKeys.innerHTML = '';
+      cards.hidden = lesson.learnCards.length === 0;
+      for (const id of lesson.learnCards) {
+        const b = key(getLearnCard(id).title, 'course-key course-key-card', () => h.onCard(id, b), { testid: `course-card-${id}` });
+        b.setAttribute('aria-haspopup', 'dialog');
+        cardKeys.appendChild(b);
+      }
+      shownDone = null;
+      shownHint = '';
+      hint.textContent = '';
+      hint.hidden = true;
+    },
+    setStatus(done, hintText) {
+      if (done !== shownDone) {
+        shownDone = done;
+        state.textContent = done ? 'Done' : 'Not yet';
+        state.classList.toggle('is-done', done);
+        tabState.textContent = done ? 'Done' : 'Not yet';
+        tabState.classList.toggle('is-done', done);
+      }
+      if (hintText !== shownHint) {
+        shownHint = hintText;
+        hint.textContent = hintText;
+        hint.hidden = hintText === '';
+      }
+    },
+    setCollapsed(collapsed) {
+      root.classList.toggle('is-collapsed', collapsed);
+      head.hidden = collapsed;
+      body.hidden = collapsed;
+      live.hidden = collapsed || lessonBox.hidden;
+      foot.hidden = collapsed;
+      tab.hidden = !collapsed;
+    },
+  };
+}

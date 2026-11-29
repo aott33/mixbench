@@ -66,7 +66,7 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 - Gate and compressor thresholds are stored in the same console units; `ChannelStrip` converts to dBFS before posting to the worklets. Engine meters stay in dBFS.
 
 ### Preamp
-- Gain: 0 to +60 dB in 1 dB steps (0.5 dB fine with the mouse), default 0 dB. On load, scale each stem so its peaks land around -30 dBFS (-12 on the meter), so the tech has to set gain like on a real console.
+- Gain: 0 to +60 dB in 1 dB steps (0.5 dB fine with the mouse), default 0 dB. On load, the files loaded together are trimmed as one song: the loudest stem peaks at -24 dBFS (-6 on the meter) and the others keep their natural level below it, so each channel needs its own gain, like mics on a real console. A single file or test signal peaks at -30 dBFS.
 - Trim: -24 to +24 dB digital trim after the preamp, default 0. Applied in the same ramped gain stage.
 - "Pad" toggle (-20 dB) and "Pol" (polarity invert) buttons.
 - Input meter shows peak with hold on the console scale above.

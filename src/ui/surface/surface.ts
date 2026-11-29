@@ -1,5 +1,6 @@
 // Fader surface: layer keys, 24 strips of the current layer (scroll sideways, minimap above) and Main LR.
 // Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
+import { createLearnKey } from '../learn/learn';
 import './surface.css';
 import type { UiContext } from '../context';
 import type { AppState, ArmedKey, ChannelState, SourceKind, StripMeters } from '../../state/model';
@@ -84,6 +85,7 @@ class Strip {
   private readonly head: HTMLDivElement;
   private readonly numEl: HTMLDivElement;
   private readonly nameEl: HTMLDivElement;
+  private lastStem: string | null = null;
   private readonly srcEl: HTMLSpanElement;
   private readonly mute: Button;
   private readonly sel: Button;
@@ -281,9 +283,11 @@ class Strip {
       this.numEl.textContent = String(ch.id + 1);
       this.meterIn.resetPk();
     }
-    if (ch.name !== this.lastName) {
+    if (ch.name !== this.lastName || ch.stemId !== this.lastStem) {
       this.lastName = ch.name;
+      this.lastStem = ch.stemId;
       this.nameEl.textContent = ch.name;
+      this.nameEl.title = `${ch.stemId ? `File: ${ch.stemId}. ` : ''}Double-click to rename`;
     }
     if (ch.color !== this.lastColor) {
       this.lastColor = ch.color;
@@ -503,8 +507,13 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   // Soft keys: PFL Clear, mute groups, TAP / REC.
   const softHost = div('surface-softkeys', topRow);
   mountSoftkeys(softHost, ctx);
+  // One key for the strip controls (fader, Mute, PAFL), beside the Copy row.
+  const stripLearn = createLearnKey('fader', { className: 'strip-learn' });
+  stripLearn.title = 'Learn: fader, Mute and PAFL';
+  topRow.insertBefore(stripLearn, softHost);
 
   const layerCol = div('layer-col', main);
+  layerCol.appendChild(createLearnKey('layers', { className: 'is-corner layer-learn' }));
   const layerKeys = div('layer-keys', layerCol);
   layerKeys.setAttribute('role', 'group');
   layerKeys.setAttribute('aria-label', 'Fader layers');
@@ -550,6 +559,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const master = div('master', regions.master);
   const title = div('master-title', master);
   title.textContent = 'Main LR';
+  title.appendChild(createLearnKey('mainlr'));
   const paflRow = div('master-pafl-row', master);
   const paflInd = document.createElement('div');
   paflInd.className = 'master-pafl';

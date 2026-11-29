@@ -52,7 +52,7 @@
 .songs-attrib b { color: var(--text); }
 .songs-attrib span { color: var(--text-dim); }
 
-/* Key rows: Load stems / Load folder, test signals */
+/* Key rows: Load song, test signals */
 .songs-keyrow { --ctl-h: var(--ctl-h-scr); display: flex; gap: 8px; flex-wrap: wrap; }
 .songs-keyrow .cbtn { padding: 0 14px; }
 

@@ -18,6 +18,7 @@ import { STRIP_METERS_LABEL } from '../stripmeters';
 import { mountNowLoaded, mountSongsButton } from '../songs';
 import { isZipFile } from '../../songs/zip';
 import { openShortcuts } from '../shortcuts';
+import { isCourseOpen, onCourseOpen, toggleCoursePanel } from '../course';
 
 export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.';
 
@@ -298,6 +299,18 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const songsBtn = mountSongsButton(songsGroup, ctx, 'tb-btn tb-songs');
   songsBtn.el.addEventListener('click', () => void ensureStarted());
 
+  // ---- Learn: the course panel (lessons checked by the app) ----
+  const learnBtn = createButton('Learn', {
+    className: 'tb-btn tb-learn',
+    toggle: true,
+    title: 'Short lessons checked by the app (L)',
+    onClick: () => toggleCoursePanel(),
+  });
+  learnBtn.el.dataset['testid'] = 'learn-open';
+  learnBtn.setActive(isCourseOpen());
+  onCourseOpen((on) => learnBtn.setActive(on));
+  songsGroup.appendChild(learnBtn.el);
+
   // ---- view mode ----
   const viewSeg = document.createElement('div');
   viewSeg.className = 'tb-seg';
@@ -487,7 +500,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
             toast(`Load these stems to hear them: ${res.missingStems.join(', ')}`, {
               variant: 'info',
               duration: null,
-              action: { label: 'Load stems', onClick: () => fileInput.click() },
+              action: { label: 'Load song', onClick: () => fileInput.click() },
             });
           }
         } catch (err) {

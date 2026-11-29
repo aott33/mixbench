@@ -39,7 +39,6 @@ const ROWS: Array<[string, string]> = [
   ['.topbar', '.tb-btn, .tb-seg, .tb-pafl'],
   ['.surface-row', '.arm-key, .softkey'],
   ['.screenkeys', '.skey'],
-  ['.ep-bands', '.ep-band'],
   ['.peq-types', '.peq-type'],
   ['.blk-head', '.tg, .blk-reset'],
   ['.master-pafl-row', '.master-pafl, .master-additive'],
@@ -136,7 +135,7 @@ for (const size of SIZES) {
         await page.waitForTimeout(50);
         const reports = await page.evaluate(measureRows, ROWS);
         const rows = reports.map((r) => r.row);
-        for (const must of ['.topbar', '.surface-row', '.screenkeys', '.ep-bands', '.master-pafl-row']) expect(rows, `${mode}/${tab}`).toContain(must);
+        for (const must of ['.topbar', '.surface-row', '.screenkeys', '.master-pafl-row']) expect(rows, `${mode}/${tab}`).toContain(must);
         if (tab === 'peq') expect(rows).toContain('.peq-types');
         if (tab === 'comp') expect(rows).toContain('.blk-head');
         for (const r of reports) {
