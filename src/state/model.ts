@@ -4,6 +4,7 @@
 // (dBu-style, where 0 = -18 dBFS and +18 = full scale), the same scale the
 // meters display. The model stores them that way; the engine converts to dBFS
 // when it talks to the worklets (see CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
+import type { MuteGroup } from './mutegroups';
 import { defaultLayers, type Layers } from './layers';
 
 /** LF band: shelf | bell | hpf. HF band: shelf | bell | lpf. LM/HM: bell only. */
@@ -122,6 +123,8 @@ export interface MixState {
   main: MainState;
   /** Which channel each strip slot of each layer shows; part of the mix so presets can set it. */
   layers: Layers;
+  /** Mute groups (soft keys on the console). Empty by default. */
+  muteGroups: MuteGroup[];
 }
 
 export interface AppState {
@@ -186,6 +189,7 @@ export function defaultAppState(): AppState {
       channels: Array.from({ length: NUM_CHANNELS }, (_, i) => defaultChannel(i)),
       main: { fader: 0.75, mute: false },
       layers: defaultLayers(NUM_CHANNELS),
+      muteGroups: [],
     },
     transport: { playing: false, loop: true, duration: 0 },
     ui: { selected: 0, layer: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },

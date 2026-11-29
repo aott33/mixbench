@@ -25,6 +25,7 @@ import {
   type SourceKind,
 } from './model';
 import { defaultLayers, isValidLayers, type Layers } from './layers';
+import type { MuteGroup } from './mutegroups';
 
 export const MIX_FILE_APP = 'mixbench';
 export const MIX_FILE_KIND = 'mix';
@@ -43,6 +44,8 @@ export interface MixFile {
     main: MainState;
     /** Fader layers: which channel each strip slot shows (see state/layers.ts). */
     layers?: Layers;
+    /** Mute groups (soft keys). Optional; older files have none. */
+    muteGroups?: MuteGroup[];
   };
   /** Channel index (as a string key) -> stem file name, for channels playing a stem. */
   stems: Record<string, string>;
@@ -79,7 +82,7 @@ export function exportMix(state: Readonly<AppState>, opts: ExportOptions = {}): 
     }
     return structuredClone(rest);
   });
-  const mix: MixFile['mix'] = { channels, main: structuredClone(state.mix.main), layers: structuredClone(state.mix.layers) };
+  const mix: MixFile['mix'] = { channels, main: structuredClone(state.mix.main), layers: structuredClone(state.mix.layers), muteGroups: structuredClone(state.mix.muteGroups) };
   return {
     app: MIX_FILE_APP,
     kind: MIX_FILE_KIND,
@@ -321,7 +324,8 @@ export function importMix(json: unknown, current: Readonly<AppState>, loadedStem
     layers = defaultLayers(n);
     if (mixIn['layers'] !== undefined) warnings.push('Layer assignments in the file were not valid; the factory layout was used.');
   }
-  const mix: MixState = { channels, main, layers };
+  const muteGroups = readMuteGroups(mixIn['muteGroups'], n, warnings);
+  const mix: MixState = { channels, main, layers, muteGroups };
   state.mix = mix;
   if (state.ui.selected >= n) state.ui.selected = 0;
   return { state, warnings, missingStems: missing };
@@ -336,4 +340,24 @@ export function importMixText(text: string, current: Readonly<AppState>, loadedS
     throw new Error('Could not read this file: it is not valid JSON.');
   }
   return importMix(json, current, loadedStems);
+}
+
+/** Validate mute groups from a file: max 16 groups, names trimmed to 12 chars, channel ids in range. */
+function readMuteGroups(v: unknown, numChannels: number, warnings: string[]): MuteGroup[] {
+  if (v === undefined) return [];
+  if (!Array.isArray(v)) {
+    warnings.push('Mute groups in the file were not valid and were skipped.');
+    return [];
+  }
+  const out: MuteGroup[] = [];
+  for (const g of v.slice(0, 16)) {
+    if (typeof g !== 'object' || g === null) continue;
+    const r = g as Record<string, unknown>;
+    const name = typeof r['name'] === 'string' ? r['name'].slice(0, 12) : `Group ${out.length + 1}`;
+    const chans = Array.isArray(r['channels'])
+      ? [...new Set(r['channels'].filter((c): c is number => Number.isInteger(c) && c >= 0 && c < numChannels))]
+      : [];
+    out.push({ name, channels: chans, on: r['on'] === true });
+  }
+  return out;
 }
