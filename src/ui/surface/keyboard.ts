@@ -1,7 +1,9 @@
 // Global keyboard shortcuts (see SPEC "Accessibility and input").
-// 1-8 select strip in bank, Q/W/E/R/T tabs, M mute, S PAFL, Space play/pause, [ ] bank.
+// 1-8 select strip in bank, Q/W/E/R/T tabs, M mute, S PAFL, Space play/pause, [ ] bank,
+// V cycles view modes, F expands the PEQ/Comp graph, Esc collapses it.
 import type { UiContext } from '../context';
 import type { ScreenTab } from '../../state/model';
+import { canExpandGraph, nextViewMode } from '../viewmode';
 
 const TAB_KEYS: Record<string, ScreenTab> = {
   q: 'preamp',
@@ -29,6 +31,13 @@ export function installKeyboard(ctx: UiContext): () => void {
     if (key >= '1' && key <= '8' && !ev.shiftKey) {
       const i = key.charCodeAt(0) - '1'.charCodeAt(0);
       store.update((d) => (d.ui.selected = d.ui.bank * 8 + i));
+      ev.preventDefault();
+      return;
+    }
+
+    if (key === 'Escape') {
+      if (!store.get().ui.graphExpanded) return;
+      store.update((d) => (d.ui.graphExpanded = false));
       ev.preventDefault();
       return;
     }
@@ -66,6 +75,13 @@ export function installKeyboard(ctx: UiContext): () => void {
           }
           store.update((d) => (d.transport.playing = !d.transport.playing));
         })();
+        break;
+      case 'v':
+        store.update((d) => (d.ui.viewMode = nextViewMode(d.ui.viewMode)));
+        break;
+      case 'f':
+        if (!canExpandGraph(store.get().ui.tab)) return;
+        store.update((d) => (d.ui.graphExpanded = !d.ui.graphExpanded));
         break;
       case '[':
         store.update((d) => (d.ui.bank = 0));

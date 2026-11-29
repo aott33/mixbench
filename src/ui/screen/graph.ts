@@ -46,9 +46,10 @@ export class Canvas2D {
 
   /** Re-check the CSS size and DPR; returns true if the backing store changed. */
   resize(): boolean {
-    const rect = this.el.parentElement?.getBoundingClientRect();
-    const w = Math.max(1, Math.round(rect?.width ?? this.el.clientWidth));
-    const h = Math.max(1, Math.round(rect?.height ?? this.el.clientHeight));
+    // Content box of the wrapper (excludes its border), which is the canvas's CSS size.
+    const parent = this.el.parentElement;
+    const w = Math.max(1, Math.round(parent?.clientWidth ?? this.el.clientWidth));
+    const h = Math.max(1, Math.round(parent?.clientHeight ?? this.el.clientHeight));
     const dpr = window.devicePixelRatio || 1;
     if (w === this.width && h === this.height && dpr === this.dpr) return false;
     this.width = w;

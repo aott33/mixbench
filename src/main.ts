@@ -10,6 +10,7 @@ import { installKeyboard } from './ui/surface/keyboard';
 import { mountScreen } from './ui/screen/screen';
 import { mountRotary } from './ui/widgets/rotary';
 import { mountWelcome } from './ui/welcome';
+import { loadViewMode, saveViewMode, VIEW_MODES, viewModeClass } from './ui/viewmode';
 
 const engine = new Engine(store);
 
@@ -46,6 +47,21 @@ const ctx: UiContext = {
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app missing');
 const regions = createLayout(root);
+
+// View mode: remembered per viewer; mirrored as a class on the root for CSS.
+const remembered = loadViewMode();
+if (remembered) store.update((d) => (d.ui.viewMode = remembered));
+let shownMode = '';
+const applyMode = (): void => {
+  const mode = store.get().ui.viewMode;
+  if (mode === shownMode) return;
+  shownMode = mode;
+  for (const m of VIEW_MODES) root.classList.toggle(viewModeClass(m), m === mode);
+  saveViewMode(mode);
+};
+applyMode();
+store.subscribe(applyMode);
+
 mountTopbar(regions.topbar, ctx);
 mountScreen(regions.screen, ctx);
 mountRotary(regions.rotary, ctx);

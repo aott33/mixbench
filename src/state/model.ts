@@ -74,6 +74,14 @@ export interface MainState {
 
 export type ScreenTab = 'preamp' | 'gate' | 'peq' | 'comp' | 'library';
 
+/**
+ * How the page splits between the touchscreen and the fader surface.
+ * balanced: roughly even. mix: tall faders, screen collapses to a readout strip.
+ * process: tall screen, compact strips.
+ */
+export type ViewMode = 'balanced' | 'mix' | 'process';
+export const VIEW_MODES: readonly ViewMode[] = ['balanced', 'mix', 'process'];
+
 export interface TransportState {
   playing: boolean;
   loop: boolean;
@@ -84,6 +92,9 @@ export interface UiState {
   selected: number; // selected channel id
   bank: 0 | 1; // 0 = ch 1-8, 1 = ch 9-16
   tab: ScreenTab;
+  viewMode: ViewMode;
+  /** PEQ / Comp graph fills the screen region (F, double-click on empty graph). */
+  graphExpanded: boolean;
 }
 
 export interface MixState {
@@ -148,6 +159,6 @@ export function defaultAppState(): AppState {
       main: { fader: 0.75, mute: false },
     },
     transport: { playing: false, loop: true, duration: 0 },
-    ui: { selected: 0, bank: 0, tab: 'preamp' },
+    ui: { selected: 0, bank: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false },
   };
 }

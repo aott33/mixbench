@@ -5,6 +5,8 @@ import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
 import { clamp } from '../../audio/dsp/math';
+import { VIEW_MODES, VIEW_MODE_LABEL } from '../viewmode';
+import type { ViewMode } from '../../state/model';
 
 /** App name shown in the top bar (PRD: "Name: Mixbench (decided)"). */
 export const APP_NAME = 'Mixbench';
@@ -303,6 +305,32 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   scene.title = 'Scenes arrive in a later milestone';
   bar.appendChild(scene);
 
+  // ---- view mode (balanced / mix / process) ----
+  sep();
+  const viewSeg = document.createElement('div');
+  viewSeg.className = 'tb-seg';
+  viewSeg.setAttribute('role', 'group');
+  viewSeg.setAttribute('aria-label', 'View mode');
+  viewSeg.dataset['testid'] = 'view-mode';
+  const viewButtons = new Map<ViewMode, HTMLButtonElement>();
+  const VIEW_TITLE: Record<ViewMode, string> = {
+    balanced: 'Screen and faders share the window',
+    mix: 'Tall faders, screen collapsed to a readout strip',
+    process: 'Tall screen, compact fader strips',
+  };
+  for (const m of VIEW_MODES) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = VIEW_MODE_LABEL[m];
+    b.title = `${VIEW_TITLE[m]} (V cycles)`;
+    b.dataset['mode'] = m;
+    b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => store.update((d) => (d.ui.viewMode = m)));
+    viewSeg.appendChild(b);
+    viewButtons.set(m, b);
+  }
+  bar.appendChild(viewSeg);
+
   // ---- drag and drop anywhere ----
   const overlay = document.createElement('div');
   overlay.className = 'drop-overlay';
@@ -343,6 +371,11 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   // ---- state -> DOM ----
   let shownDur = -1;
   const render = (st: Readonly<AppState>): void => {
+    for (const [m, b] of viewButtons) {
+      const on = st.ui.viewMode === m;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
     play.setActive(st.transport.playing);
     play.setLabel(st.transport.playing ? '❚❚' : '▶︎');
     loop.setActive(st.transport.loop);

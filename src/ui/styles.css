@@ -24,21 +24,42 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 13px; }
 button { font: inherit; color: inherit; }
 
+/* ---- page grid ----
+   Rows: topbar / screen (+ rotary) / surface (+ master). Row heights are set per
+   view mode (class on .app, see ui/viewmode.ts) and always sum to the viewport so
+   the page never scrolls: faders and screen share whatever height is left. */
 .app {
+  --gap: 8px;
+  --pad: 8px;
   height: 100vh;
+  height: 100dvh;
   min-width: 1100px;
   display: grid;
-  grid-template-rows: auto minmax(300px, 1fr) auto;
-  gap: 8px;
-  padding: 8px;
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--gap);
+  padding: var(--pad);
+  overflow: hidden;
 }
+/* mix: faders take everything; the screen is a one-line readout strip. */
+.app.mode-mix { grid-template-rows: auto auto minmax(0, 1fr); }
+/* process: tall screen, compact strips with a short fader throw. */
+.app.mode-process { grid-template-rows: auto minmax(0, 1fr) clamp(216px, 30vh, 360px); }
+
 .region-topbar { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 48px; }
-.region-middle { display: grid; grid-template-columns: 1fr 140px; gap: 8px; min-height: 0; }
-.region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; overflow: hidden; }
-.region-rotary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
-.region-bottom { display: grid; grid-template-columns: 1fr 120px; gap: 8px; height: 400px; }
-.region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; }
-.region-master { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.region-middle { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: var(--gap); min-height: 0; }
+.app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
+.app.mode-mix .region-rotary { display: none; }
+.region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
+.region-rotary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; overflow: hidden; }
+.region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
+.region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
+.region-master { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; }
+
+/* Short windows: trim the chrome so both halves still fit. */
+@media (max-height: 820px) {
+  .app { --gap: 6px; --pad: 6px; }
+  .region-topbar { min-height: 42px; }
+}
 
 /* ---- welcome ---- */
 .welcome { position: fixed; inset: 0; background: rgba(8, 10, 12, 0.72); display: grid; place-items: center; z-index: 100; }
