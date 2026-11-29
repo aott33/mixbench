@@ -9,6 +9,7 @@ import { mountTopbar } from './ui/surface/topbar';
 import { installKeyboard } from './ui/surface/keyboard';
 import { mountScreen } from './ui/screen/screen';
 import { mountRotary } from './ui/widgets/rotary';
+import { mountChanPanel, mountEqPanel } from './ui/chanpanel/chanpanel';
 import { mountWelcome } from './ui/welcome';
 import { loadViewMode, saveViewMode, VIEW_MODES, viewModeClass } from './ui/viewmode';
 
@@ -65,6 +66,8 @@ store.subscribe(applyMode);
 mountTopbar(regions.topbar, ctx);
 mountScreen(regions.screen, ctx);
 mountRotary(regions.rotary, ctx);
+mountChanPanel(regions.chanStrip, ctx);
+mountEqPanel(regions.eqStrip, ctx);
 mountSurface(regions, ctx);
 installKeyboard(ctx);
 mountWelcome(root, ctx);

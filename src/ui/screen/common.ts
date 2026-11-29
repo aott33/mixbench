@@ -2,7 +2,7 @@
 import type { AppState, ChannelState } from '../../state/model';
 import type { MeterSnapshot, ChannelMeters } from '../../audio/types';
 import type { UiContext } from '../context';
-import { ToggleButton, ValueBox, type ParamDesc, type ToggleDesc } from '../widgets/valuebox';
+import { SegmentedChoice, ToggleButton, ValueBox, type ChoiceDesc, type ParamDesc, type ToggleDesc } from '../widgets/valuebox';
 
 export interface TabView {
   readonly el: HTMLElement;
@@ -99,6 +99,7 @@ export function metersOf(m: MeterSnapshot, i: number): ChannelMeters | undefined
 export class Widgets {
   readonly boxes: ValueBox[] = [];
   readonly toggles: ToggleButton[] = [];
+  readonly choices: SegmentedChoice[] = [];
   constructor(private readonly ctx: UiContext) {}
 
   box(desc: ParamDesc, parent?: HTMLElement, className?: string): ValueBox {
@@ -115,16 +116,26 @@ export class Widgets {
     return t;
   }
 
+  choice<T extends string>(desc: ChoiceDesc<T>, parent?: HTMLElement, className?: string): SegmentedChoice<T> {
+    const c = new SegmentedChoice<T>(desc, this.ctx, className);
+    parent?.appendChild(c.el);
+    this.choices.push(c as unknown as SegmentedChoice);
+    return c;
+  }
+
   refresh(state: Readonly<AppState>): void {
     for (const b of this.boxes) b.refresh(state);
     for (const t of this.toggles) t.refresh(state);
+    for (const c of this.choices) c.refresh(state);
   }
 
   destroy(): void {
     for (const b of this.boxes) b.destroy();
     for (const t of this.toggles) t.destroy();
+    for (const c of this.choices) c.destroy();
     this.boxes.length = 0;
     this.toggles.length = 0;
+    this.choices.length = 0;
   }
 }
 

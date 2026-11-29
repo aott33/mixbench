@@ -5,7 +5,8 @@ import type { Store } from '../state/store';
 import type { AppState, ChannelState, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';
 import { faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
-import { ChannelStrip, HPF_BYPASS_HZ, HPF_Q, makeWorkletNode, peqBiquadType, RAMP_TC } from './channel';
+import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
+import { hpfResponse } from './dsp/hpf';
 import { logSweep, peakOf, pinkNoise, sine, trimGainForPeak } from './testsignals';
 import { METER_PROCESSOR } from './types';
 import { loadWorklets } from './worklets/index';
@@ -118,7 +119,6 @@ export class Engine implements EngineApi {
 
   // EQ response scratch context (works before start()).
   private eqCtx: OfflineAudioContext | null = null;
-  private eqHpf: BiquadFilterNode | null = null;
   private eqBands: BiquadFilterNode[] = [];
   private eqFreqs = new Float32Array(0);
   private eqMag = new Float32Array(0);
@@ -613,12 +613,12 @@ export class Engine implements EngineApi {
     }
   }
 
-  // ---- EQ response ----------------------------------------------------------
+  // ---- EQ / HPF response ------------------------------------------------------
 
   getEqResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void {
     const ch = this.store.get().mix.channels[channel];
     outDb.fill(0);
-    if (!ch) return;
+    if (!ch || !ch.peq.on) return;
     this.ensureEqScratch();
     const n = Math.min(freqs.length, outDb.length);
     if (this.eqMag.length < freqs.length) {
@@ -632,29 +632,30 @@ export class Engine implements EngineApi {
     const mag = this.eqMag.subarray(0, freqs.length);
     const phase = this.eqPhase.subarray(0, freqs.length);
 
-    const accumulate = (node: BiquadFilterNode) => {
+    for (let i = 0; i < 4; i++) {
+      const b = ch.peq.bands[i]!;
+      const node = this.eqBands[i]!;
+      node.type = peqBiquadType(i, b);
+      node.frequency.value = b.freq;
+      node.Q.value = peqBiquadQ(i, b);
+      node.gain.value = b.gainDb;
       node.getFrequencyResponse(f, mag, phase);
-      for (let i = 0; i < n; i++) {
-        const m = mag[i]!;
-        outDb[i] = outDb[i]! + (m > 0 ? 20 * Math.log10(m) : MIN_DB);
+      for (let k = 0; k < n; k++) {
+        const m = mag[k]!;
+        outDb[k] = outDb[k]! + (m > 0 ? 20 * Math.log10(m) : MIN_DB);
       }
-    };
+    }
+    for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
+  }
 
-    if (ch.hpf.on && this.eqHpf) {
-      this.eqHpf.frequency.value = ch.hpf.freq;
-      accumulate(this.eqHpf);
+  getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void {
+    const ch = this.store.get().mix.channels[channel];
+    if (!ch) {
+      outDb.fill(0);
+      return;
     }
-    if (ch.peq.on) {
-      for (let i = 0; i < 4; i++) {
-        const b = ch.peq.bands[i]!;
-        const node = this.eqBands[i]!;
-        node.type = peqBiquadType(i, b);
-        node.frequency.value = b.freq;
-        node.Q.value = b.q;
-        node.gain.value = b.gainDb;
-        accumulate(node);
-      }
-    }
+    hpfResponse(ch.hpf.on, ch.hpf.freq, ch.hpf.slope, freqs, outDb, this.sampleRate);
+    const n = Math.min(freqs.length, outDb.length);
     for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
   }
 
@@ -662,7 +663,6 @@ export class Engine implements EngineApi {
     if (this.eqCtx && this.eqCtx.sampleRate === this.sampleRate) return;
     const ctx = new OfflineAudioContext(1, 128, this.sampleRate);
     this.eqCtx = ctx;
-    this.eqHpf = new BiquadFilterNode(ctx, { type: 'highpass', frequency: HPF_BYPASS_HZ, Q: HPF_Q });
     this.eqBands = Array.from(
       { length: 4 },
       () => new BiquadFilterNode(ctx, { type: 'peaking', frequency: 1000, gain: 0, Q: 1 }),

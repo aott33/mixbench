@@ -72,6 +72,9 @@ class FakeEngine implements EngineApi {
   getEqResponse(_channel: number, _freqs: Float32Array, outDb: Float32Array): void {
     outDb.fill(0);
   }
+  getHpfResponse(_channel: number, _freqs: Float32Array, outDb: Float32Array): void {
+    outDb.fill(0);
+  }
 
   private step(): void {
     const now = performance.now();

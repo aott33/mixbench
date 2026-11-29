@@ -25,6 +25,11 @@ export interface ParamDesc {
    * Shift divides it by 10. Ignored when `values` is set.
    */
   step: number;
+  /**
+   * Fine nudge (Shift) for 'lin' params, in value units. Defaults to step / 10.
+   * The console's preamp gain moves in 1 dB steps; 0.5 dB is allowed for the mouse.
+   */
+  fineStep?: number;
   /** Optional stepped list (compressor ratio). Snaps to the nearest entry. */
   values?: readonly number[];
   format(v: number): string;
@@ -222,7 +227,7 @@ export class ValueBox {
       const n = clamp(idx + Math.sign(dir), 0, d.values.length - 1);
       next = d.values[n] ?? cur;
     } else if (d.scale === 'lin') {
-      const step = d.step * (fine ? FINE_FACTOR : 1);
+      const step = fine ? this.fineStep() : d.step;
       next = this.quantize(cur + Math.sign(dir) * step, step);
     } else {
       const frac = d.step * (fine ? FINE_FACTOR : 1);
@@ -238,10 +243,14 @@ export class ValueBox {
     const d = this.desc;
     let v = this.fromNorm(clamp(t, 0, 1));
     if (!d.values) {
-      if (d.scale === 'lin') v = this.quantize(v, d.step * (fine ? FINE_FACTOR : 1));
+      if (d.scale === 'lin') v = this.quantize(v, fine ? this.fineStep() : d.step);
       else v = this.roundLog(v);
     }
     this.commit(v);
+  }
+
+  private fineStep(): number {
+    return this.desc.fineStep ?? this.desc.step * FINE_FACTOR;
   }
 
   setValue(v: number): void {
@@ -537,6 +546,95 @@ export class ToggleButton {
       this.segButtons[0]?.classList.toggle('is-on', !on);
       this.segButtons[1]?.classList.toggle('is-on', on);
     }
+  }
+
+  destroy(): void {
+    this.el.remove();
+  }
+}
+
+// ---- Multi-way choice (segmented) --------------------------------------------
+
+export interface ChoiceOption<T extends string = string> {
+  value: T;
+  label: string;
+}
+
+/** A 2+ way exclusive choice (band type, HPF slope) stored as a string. */
+export interface ChoiceDesc<T extends string = string> {
+  id: string;
+  label: string;
+  options: readonly ChoiceOption<T>[];
+  /** Show the label as a caption above the buttons. */
+  caption?: boolean;
+  title?: string;
+  get(state: Readonly<AppState>): T;
+  set(draft: AppState, v: T): void;
+}
+
+export class SegmentedChoice<T extends string = string> {
+  readonly el: HTMLElement;
+  readonly desc: ChoiceDesc<T>;
+  private readonly ctx: UiContext;
+  private readonly buttons: HTMLButtonElement[] = [];
+  private last: T | null = null;
+  private disabled = false;
+
+  constructor(desc: ChoiceDesc<T>, ctx: UiContext, className = '') {
+    this.desc = desc;
+    this.ctx = ctx;
+    const wrap = document.createElement('div');
+    wrap.className = 'tg-seg' + (className ? ' ' + className : '');
+    wrap.dataset['param'] = desc.id;
+    wrap.setAttribute('role', 'radiogroup');
+    wrap.setAttribute('aria-label', desc.label);
+    for (const o of desc.options) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = o.label;
+      b.dataset['value'] = o.value;
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => this.select(o.value));
+      wrap.appendChild(b);
+      this.buttons.push(b);
+    }
+    if (desc.caption) {
+      const outer = document.createElement('div');
+      outer.className = 'tg-labelled';
+      const cap = document.createElement('div');
+      cap.className = 'vb-label';
+      cap.textContent = desc.label;
+      outer.appendChild(cap);
+      outer.appendChild(wrap);
+      this.el = outer;
+    } else {
+      this.el = wrap;
+    }
+    if (desc.title) this.el.title = desc.title;
+    this.refresh(ctx.store.get());
+  }
+
+  select(v: T): void {
+    if (this.disabled) return;
+    if (this.desc.get(this.ctx.store.get()) === v) return;
+    this.ctx.store.update((d) => this.desc.set(d, v));
+  }
+
+  setDisabled(d: boolean): void {
+    if (this.disabled === d) return;
+    this.disabled = d;
+    this.el.classList.toggle('is-disabled', d);
+  }
+
+  refresh(state: Readonly<AppState>): void {
+    const v = this.desc.get(state);
+    if (v === this.last) return;
+    this.last = v;
+    this.desc.options.forEach((o, i) => {
+      const on = o.value === v;
+      this.buttons[i]?.classList.toggle('is-on', on);
+      this.buttons[i]?.setAttribute('aria-checked', String(on));
+    });
   }
 
   destroy(): void {
