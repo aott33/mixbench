@@ -167,7 +167,7 @@ for (const size of SIZES) {
     // The load result and the persistent quiet-play tip (first Play) are both showing.
     await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 24 stems' })).toBeVisible();
     await page.keyboard.press(' ');
-    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toBeVisible();
     for (const mode of ['balanced', 'process', 'mix'] as const) {
       await setUi(page, mode, 'peq');
       await page.waitForTimeout(300); // slide-in done
@@ -181,8 +181,8 @@ for (const size of SIZES) {
     }
     // The tip's action still works from where the toast sits.
     await setUi(page, 'balanced', 'peq');
-    await page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' }).getByRole('button', { name: 'Show me' }).click();
-    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toHaveCount(0);
+    await page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' }).getByRole('button', { name: 'Show me' }).click();
+    await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
   });
 }
 

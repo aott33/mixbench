@@ -70,15 +70,10 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   const chNum = el('span', 'scr-ch-num', chTab);
   const pageName = el('div', 'scr-page', title);
   pageName.dataset['testid'] = 'screen-page';
-  const scenes = el('div', 'scr-scenes', title);
-  const cur = el('span', 'scr-scene', scenes);
-  cur.innerHTML = '<span class="scr-scene-k">Current:</span> none';
-  cur.title = 'Scenes are not in Mixbench yet';
-  const next = el('span', 'scr-scene', scenes);
-  next.innerHTML = '<span class="scr-scene-k">Next:</span> none';
-  next.title = cur.title;
+  // Spacer. When scenes exist, show "Current" and "Next" in here.
+  el('div', 'scr-scenes', title);
   const mixTab = el('div', 'scr-mix', title);
-  mixTab.title = 'The mix being edited: Main LR (the only mix in Mixbench)';
+  mixTab.title = 'Mix: Main LR';
   const mixKind = el('span', 'scr-mix-kind', mixTab);
   mixKind.textContent = 'Main';
   const mixName = el('span', 'scr-mix-name', mixTab);

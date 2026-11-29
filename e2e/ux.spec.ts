@@ -320,12 +320,12 @@ test('quiet first play hint shows once, library placeholder, top bar fits at 110
   await page.getByTestId('load-files').setInputFiles([{ name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) }]);
   await expect.poll(async () => (await ch(page, 0)).stemId).toBe('01_Kick.wav');
   await page.keyboard.press(' ');
-  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
-  await page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' }).locator('.toast-close').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toBeVisible();
+  await page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' }).locator('.toast-close').click();
   await page.keyboard.press(' ');
   await page.keyboard.press(' ');
   await page.waitForTimeout(100);
-  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toHaveCount(0);
+  await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
 
   await page.keyboard.press('y');
   await expect(page.locator('.region-screen')).toContainText('Channel libraries are coming soon.');
