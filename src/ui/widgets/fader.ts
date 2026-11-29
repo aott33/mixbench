@@ -2,6 +2,7 @@
 // Mouse/pointer drag (Shift = fine), wheel, keyboard, double-click / Alt-click reset.
 import './controls.css';
 import { clamp, dbToFaderPos, faderPosToDb } from '../../audio/dsp/math';
+import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
 
 export const UNITY_POS = dbToFaderPos(0); // 0.75
 
@@ -35,6 +36,7 @@ const SCALE_DB: readonly number[] = [10, 5, 0, -5, -10, -20, -30, -40, -Infinity
 export function createFader(opts: FaderOptions): Fader {
   const el = document.createElement('div');
   el.className = 'fader';
+  el.title = WHEEL_HINT;
 
   const body = document.createElement('div');
   body.className = 'fader-body';
@@ -157,13 +159,15 @@ export function createFader(opts: FaderOptions): Fader {
     commit(resetValue);
   });
 
-  track.addEventListener(
+  // Hover-to-adjust anywhere on the fader (track, scale or readout).
+  // 0.025 of travel is 1 dB between -10 and +10; Shift is 0.1 dB.
+  const wheelAcc: WheelAcc = { v: 0 };
+  el.addEventListener(
     'wheel',
     (ev: WheelEvent) => {
       ev.preventDefault();
-      const step = ev.shiftKey ? 0.0025 : 0.01;
-      const dir = ev.deltaY > 0 ? -1 : ev.deltaY < 0 ? 1 : 0;
-      if (dir) commit(pos + dir * step);
+      const dir = wheelDir(ev, wheelAcc);
+      if (dir) commit(pos + dir * (ev.shiftKey ? 0.0025 : 0.025));
     },
     { passive: false },
   );

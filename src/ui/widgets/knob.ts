@@ -2,6 +2,7 @@
 // double-click / Alt-click resets. Draws on a tiny canvas.
 import './controls.css';
 import { clamp } from '../../audio/dsp/math';
+import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
 
 export interface KnobOptions {
   value?: number;
@@ -47,6 +48,7 @@ export function createKnob(opts: KnobOptions): Knob {
 
   const el = document.createElement('div');
   el.className = 'knob';
+  el.title = WHEEL_HINT;
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
   el.setAttribute('aria-valuemin', String(min));
@@ -166,13 +168,14 @@ export function createKnob(opts: KnobOptions): Knob {
     ev.preventDefault();
     commit(reset);
   });
+  // Hover-to-adjust: 5% of range per notch (pan L5, L10...), Shift 1%.
+  const wheelAcc: WheelAcc = { v: 0 };
   el.addEventListener(
     'wheel',
     (ev: WheelEvent) => {
       ev.preventDefault();
-      const step = (max - min) * (ev.shiftKey ? 0.0025 : 0.01);
-      const dir = ev.deltaY > 0 ? -1 : ev.deltaY < 0 ? 1 : 0;
-      if (dir) commit(value + dir * step);
+      const dir = wheelDir(ev, wheelAcc);
+      if (dir) commit(value + dir * (max - min) * (ev.shiftKey ? 0.005 : 0.025));
     },
     { passive: false },
   );

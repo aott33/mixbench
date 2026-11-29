@@ -7,6 +7,7 @@
 import type { AppState } from '../../state/model';
 import type { UiContext } from '../context';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
+import { wheelSteps, type WheelAcc } from './wheel';
 
 export interface ParamDesc {
   /** Stable id such as 'comp.threshold'. Used to keep focus across re-renders. */
@@ -81,31 +82,7 @@ export function valueBoxOf(el: HTMLElement): ValueBox | undefined {
 /** Pixels of vertical drag for the full range of a parameter (coarse). */
 const DRAG_PIXELS_FULL_RANGE = 260;
 const FINE_FACTOR = 0.1;
-const WHEEL_NOTCH = 50; // accumulated deltaY (trackpad) per nudge
-
-export interface WheelAcc {
-  v: number;
-}
-
-/**
- * Number of nudges for a wheel event. A mouse notch (large delta) is exactly
- * one step; small trackpad deltas accumulate until they reach WHEEL_NOTCH.
- */
-export function wheelSteps(e: WheelEvent, acc: WheelAcc): number {
-  const dy = e.deltaMode === 0 ? e.deltaY : e.deltaY * 100;
-  if (dy === 0) return 0;
-  if (Math.abs(dy) >= WHEEL_NOTCH) {
-    acc.v = 0;
-    return 1;
-  }
-  if (Math.sign(acc.v) !== Math.sign(dy)) acc.v = 0;
-  acc.v += dy;
-  if (Math.abs(acc.v) >= WHEEL_NOTCH) {
-    acc.v = 0;
-    return 1;
-  }
-  return 0;
-}
+export { wheelSteps, type WheelAcc } from './wheel';
 
 function defaultParse(text: string): number | null {
   const t = text.trim().toLowerCase().replace(/,/g, '.');

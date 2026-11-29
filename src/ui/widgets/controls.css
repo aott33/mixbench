@@ -181,3 +181,10 @@
   letter-spacing: 0.06em;
   color: var(--text-dim);
 }
+
+/* ---- hover-to-adjust feedback: show which control the scroll wheel will move ---- */
+.fader:hover .fader-cap {
+  border-color: var(--accent);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6), 0 0 0 1px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.knob:hover { background: rgba(62, 199, 193, 0.10); box-shadow: 0 0 0 1px rgba(62, 199, 193, 0.45); }
