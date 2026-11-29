@@ -777,5 +777,3 @@
 }
 
 /* ---- Preamp page: gain staging guide ------------------------------------ */
-.preamp-target { font-size: 12px; color: var(--text); font-weight: 600; }
-.preamp-steps { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }

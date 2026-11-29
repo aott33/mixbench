@@ -243,13 +243,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .welcome { position: fixed; inset: 0; background: rgba(8, 10, 12, 0.72); display: grid; place-items: center; z-index: 100; }
 .welcome-card { position: relative; width: min(560px, 92vw); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 28px 32px; box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
 .welcome-card h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: 0.02em; }
-.welcome-card p { color: var(--text-dim); margin: 0 0 14px; line-height: 1.5; }
-.welcome-card ol { margin: 0 0 20px; padding-left: 20px; line-height: 1.7; }
-.welcome-actions { --ctl-h: 34px; display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-/* Buttons and file-input labels share the control look; a little larger in the card. */
+.welcome-card p { color: var(--text-dim); margin: 0 0 18px; line-height: 1.5; }
+.welcome-actions { --ctl-h: 34px; display: flex; gap: 8px; flex-wrap: wrap; }
 .welcome-btn { padding: 0 16px; font-size: 12px; }
 .welcome-btn.primary { background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; }
 .welcome-btn.primary:hover { background: #55d3cd; color: var(--lit-sel-fg); border-color: transparent; }
-.welcome-foot { font-size: 12px; margin: 0 !important; }
 .welcome-close { --ctl-h: 28px; position: absolute; top: 10px; right: 10px; width: 28px; padding: 0; background: none; border-color: transparent; box-shadow: none; font-size: 20px; font-weight: 400; }
 .welcome-close:hover { background: var(--panel-3); border-color: transparent; }

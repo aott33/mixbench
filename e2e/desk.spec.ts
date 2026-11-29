@@ -51,8 +51,9 @@ async function openEmpty(page: Page, size = { width: 1366, height: 768 }): Promi
 async function openWithBand(page: Page, size = { width: 1366, height: 768 }): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
+  await page.locator('.welcome-close').click();
   const files = WORSHIP_FILES.map((name, i) => ({ name, mimeType: 'audio/wav', buffer: sineWav(100 + i * 23, 0.5, 0.5) }));
-  await page.getByTestId('welcome-files').setInputFiles(files);
+  await page.getByTestId('load-files').setInputFiles(files);
   await expect.poll(async () => (await state(page)).mix.channels.filter((c) => c.source === 'stem').length).toBe(24);
 }
 
@@ -292,16 +293,19 @@ test('Reset + Sel resets a channel\'s processing to defaults with a toast; undo 
   expect((await ch(page, 5)).hpf.freq).toBe(90);
 });
 
-test('desk-lights meter style hides the bars, enlarges the LEDs, colours the signal LED by level and is remembered', async ({ page }) => {
+test('desk-lights meter style hides the bars, colours the signal LED by level and is remembered', async ({ page }) => {
   await openEmpty(page);
-  await page.getByTestId('add-test-signal').selectOption('pink');
+  await page.getByTestId('songs-open').click();
+  await page.getByTestId('test-signal-pink').click();
+  await expect(page.getByTestId('songs-dialog')).toHaveCount(0);
   await page.keyboard.press(' ');
-  const seg = page.getByTestId('strip-meters');
-  await expect(seg.locator('[data-meters=bars]')).toHaveAttribute('aria-pressed', 'true');
+  expect((await state(page)).ui.stripMeters).toBe('bars');
   await expect(page.locator('.strip[data-strip="0"] .strip-meters')).toBeVisible();
   const lampBefore = await page.locator('.strip[data-strip="0"] .strip-led-sig .strip-led-lamp').evaluate((el) => el.getBoundingClientRect().width);
 
-  await seg.locator('[data-meters=desk]').click();
+  await page.getByTestId('more-menu').click();
+  await expect(page.getByTestId('toggle-strip-meters')).toContainText('Bars now');
+  await page.getByTestId('toggle-strip-meters').click();
   expect((await state(page)).ui.stripMeters).toBe('desk');
   await expect(page.locator('.surface')).toHaveClass(/meters-desk/);
   await expect(page.locator('.strip[data-strip="0"] .strip-meters')).toBeHidden();
@@ -333,7 +337,7 @@ test('desk-lights meter style hides the bars, enlarges the LEDs, colours the sig
   await page.getByTestId('toggle-strip-meters').click();
   await expect(page.locator('.surface')).not.toHaveClass(/meters-desk/);
   await expect(page.locator('.strip[data-strip="0"] .strip-meters')).toBeVisible();
-  await expect(seg.locator('[data-meters=bars]')).toHaveAttribute('aria-pressed', 'true');
+  expect((await state(page)).ui.stripMeters).toBe('bars');
 });
 
 test('mute-group editor: add, name, tick channels, remove (each an undo step); desk preset menu shows the current desk', async ({ page }) => {
@@ -415,11 +419,10 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]
           stripsInside: strips.bottom <= surface.bottom + 1,
           softVisible: !!document.querySelector('[data-testid=softkey-pfl-clear]')?.checkVisibility(),
           armVisible: !!document.querySelector('[data-testid=key-reset]')?.checkVisibility(),
-          metersVisible: !!document.querySelector('[data-testid=strip-meters]')?.checkVisibility(),
         };
       });
       expect(r, `${m} ${size.width}x${size.height}`).toEqual({
-        pageFits: true, rowFits: true, rowRight: true, keysInside: true, stripsInside: true, softVisible: true, armVisible: true, metersVisible: true,
+        pageFits: true, rowFits: true, rowRight: true, keysInside: true, stripsInside: true, softVisible: true, armVisible: true,
       });
     }
   });

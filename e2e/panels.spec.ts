@@ -11,7 +11,7 @@ const pafls = async (page: Page): Promise<number[]> => (await state(page)).mix.c
 async function open(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 

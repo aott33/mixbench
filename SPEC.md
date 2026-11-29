@@ -4,7 +4,7 @@ Read alongside PRD.md.
 
 ## Stack
 
-- Vite + TypeScript (strict). No UI framework required; Preact or Svelte acceptable if it keeps the code smaller.
+- Vite + TypeScript (strict), plain DOM and CSS.
 - Web Audio API. AudioWorklet for gate and compressor DSP.
 - Canvas 2D for meters, EQ curve and compressor transfer curve.
 - IndexedDB (via `idb-keyval`) for libraries, scenes and practice progress. Audio files are never stored; the user reloads them.
@@ -86,7 +86,7 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 - Tap/drag a band point on the graph to adjust freq and gain.
 
 ### Compressor (worklet)
-Custom worklet rather than DynamicsCompressorNode because we need SQ-style controls and an accurate gain reduction readout.
+A custom worklet rather than DynamicsCompressorNode: SQ-style controls and an accurate gain reduction readout.
 - Threshold -46 to +18 dB (console units), ratio 1:1 to inf:1, attack 30 µs to 300 ms, release 50 ms to 2 s, make-up gain ("Gain") 0 to +18 dB.
 - Detector: Peak or RMS (RMS window ~10 ms).
 - Soft knee toggle (6 dB knee width).
@@ -126,12 +126,12 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 ```
 
 - Pressing Sel on a strip makes it the selected channel; the screen header shows its name and colour.
-- Value boxes: click to focus, then scroll/drag to change, double-click to type, Alt-click to reset to default. A single "rotary" knob next to the screen edits the focused value (mirrors the console touch-and-turn).
+- Value boxes: click to focus, scroll or drag to change, double-click to type, Alt-click to reset. The rotary at the right end of the screen keys edits the focused value (the console's touch-and-turn).
 - Dark theme, own colour palette. Channel colours user-selectable.
 
 ## Stems and channels
 
-- Drag-and-drop a folder or multiple files (WAV, FLAC, MP3, OGG via `decodeAudioData`).
+- Drag-and-drop a folder, files or a zip (WAV, FLAC, MP3, OGG via `decodeAudioData`), or use the Songs dialog (local files, links to song packs, test signals).
 - Auto-assign in filename order; guess names from filenames (Kick, Snare, Bass, Vox...). User can rename, recolour and reassign.
 - 16 input channels in v1, mono or stereo per stem.
 - Transport: play, pause, stop, loop region, position scrubber. All sources start on the same `AudioContext.currentTime` for sample-accurate sync.
@@ -182,7 +182,7 @@ Room simulation: a chain of peaking biquads (and optional short ConvolverNode wi
 
 ## Accessibility and input
 
-- Full keyboard: 1 to 8 select strip in bank, Q/W/E/R/T/Y switch tabs (Preamp, HPF, Gate, PEQ, Comp, Library), M mute, S PAFL, arrow keys nudge focused value, Shift for fine.
+- Full keyboard: 1 to 8 select a strip, Q/W/E/R/T/Y switch tabs, M mute, S PAFL, arrow keys nudge the focused value (Shift = fine). `?` opens the shortcuts sheet.
 - Touch: drag faders and knobs; works on iPad Safari.
 
 ## Testing

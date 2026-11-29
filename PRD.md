@@ -1,17 +1,17 @@
 # PRD: Mixbench
 
-A free, open-source, browser-based practice mixer for volunteer church and small-venue sound techs. It works like an Allen & Heath SQ-series console so skills transfer directly to the real board, and it plays real multitrack audio so you can train your ears at home.
+A free, browser-based practice mixer for volunteer church and small-venue sound techs. It follows the workflow of an Allen & Heath SQ-series console so skills transfer to the real board, and plays real multitrack audio so you can train your ears at home.
 
 ## Problem
 
-Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and no other time on the console. Many churches (especially portable ones in schools) can't record multitracks or leave gear set up. The official SQ MixPad app has an offline mode, but it makes no sound, so you can learn the menus but not what compression, EQ or a high-pass filter actually do.
+Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no other time on the console. Many churches cannot record multitracks or leave gear set up. The official SQ MixPad app has an offline mode but makes no sound: you can learn the menus, not what compression, EQ or a high-pass filter do.
 
 ## Goals
 
-1. Let a tech practice gain staging, HPF, EQ, gating and compression on real audio, anywhere, with only a laptop and headphones.
-2. Mirror the SQ workflow (Sel key, processing tabs on a touchscreen, libraries, scenes) so practice transfers to the real console.
-3. Teach by doing: built-in practice scenarios with common Sunday problems (boomy bass, hot gains, quiet lead vocal, harsh singer).
-4. Zero install, zero backend. Static site, works offline once loaded.
+1. Practice gain staging, HPF, EQ, gating and compression on real audio with a laptop and headphones.
+2. Mirror the SQ workflow (Sel key, processing tabs, libraries, scenes) so practice transfers to the console.
+3. Teach by doing: practice scenarios with common Sunday problems (boomy bass, hot gains, quiet lead vocal, harsh singer).
+4. No install, no backend. A static site that works offline once loaded.
 
 ## Non-goals (v1)
 
@@ -52,7 +52,7 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 - Processing order and names follow the console: Preamp (Gain 0 to +60, Trim, Pad, Pol), HPF (own block, 12/18/24 dB/oct), Gate, PEQ (LF/LM/HM/HF, width in octaves), Comp.
 - Strip keys top to bottom: Mute, Sel, PAFL. Pan lives on the selected-channel knobs, not the strips. PAFL is one channel at a time by default, additive as an option.
 - Surface mirrors the console: 48 input channels, 24 fader strips per layer, 6 layer keys A-F (factory layout: A = 1-24, B = 25-48, C-F unassigned). When 24 strips don't fit the window the strip area scrolls sideways (scrollbar, trackpad, wheel over a strip, minimap over the strips); the layer keys and Main LR stay put.
-- Deliberate differences: own look and name (legal), bar meters beside the Pk/signal LEDs, typed values, mouse wheel, keyboard shortcuts, on-screen hints, a minimap over the strips.
+- Deliberate differences: own look and name (legal), bar meters beside the Pk/signal LEDs, typed values, mouse wheel, keyboard shortcuts, a minimap over the strips.
 
 ## Success criteria
 
@@ -72,14 +72,14 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 
 ## Backlog
 
-- **Learn panel and tutorials (user story 11).** Every processing tab and surface control gets a "?" that opens a plain-language explanation: what the component is, its purpose in the signal chain, what each control does, typical starting values, and common mistakes. Topics: signal flow overview, preamp gain and gain staging, pad and polarity, HPF, gate, PEQ (bands, Q, shelf vs bell), compressor (threshold, ratio, attack, release, knee, makeup, reading GR), fader vs gain, pan, mute, PAFL, Main LR, metering. Guided tutorials walk through one task step by step on the user's stems or test signals, highlighting the control to touch and checking the result (e.g. "Set gain on the kick", "Tame a dynamic vocal with the compressor"). Content lives in data files so it can be edited without touching UI code.
-- **Reopen last stems folder (soon after MVP).** In Chrome and Edge, remember the last loaded folder via the File System Access API (directory handle kept in IndexedDB) so the user can reload it with one click plus a permission prompt. Safari and Firefox fall back to the normal Load buttons.
-- **Built-in song library (planned feature).** A "Songs" menu backed by a JSON manifest (song title, stem URLs, suggested channel order and names, licence and credit). Picking a song downloads the stems, caches them (Cache Storage) for offline use, and assigns channels. Stems hosted on static object storage with CORS (e.g. Cloudflare R2), never in this repo, compressed to Opus/MP3 (~60-90 MB per 16-track song). Only licence-clean content: start with 2-3 songs whose licence allows redistribution (Creative Commons sources such as ccMixter, or recordings the user's church band agrees to share). Cambridge MT redistribution terms are unverified; do not host their stems without confirming. Still zero backend: static manifest plus static files.
-- **Training course with levels.** Organise Learn topics, guided tutorials and practice scenarios into a course with levels a volunteer works through in order. Proposed levels: 1 Newcomer (what the desk does, signal flow, faders, mute, safe volume), 2 Beginner (gain staging, meters, HPF, PAFL), 3 Intermediate (EQ, compression, gate, building a balanced mix), 4 Advanced (problem songs, room issues, vocal clarity, quick fixes during a service), 5 Master (full Sunday run-through under time pressure, scenes, libraries, training others). Each level has short lessons, hands-on tasks checked by the app (same check functions as practice scenarios), and a level check to unlock the next. Progress is saved locally (IndexedDB `practiceProgress`) and can be exported, so a tech lead can see where a volunteer is. Level names and content live in data files so the team can rename or reorder them. Builds on the Learn panel (M4) and guided tutorials (M5).
+- **Learn panel and tutorials (user story 11).** Every processing tab and surface control gets a help entry: what the component is, its purpose in the chain, what each control does, typical starting values, common mistakes. Topics: signal flow, gain staging, pad and polarity, HPF, gate, PEQ, compressor, fader vs gain, pan, mute, PAFL, Main LR, metering. Guided tutorials walk through one task on the user's stems or test signals, highlighting the control to touch and checking the result ("Set gain on the kick", "Tame a dynamic vocal"). Content lives in data files.
+- **Reopen last stems folder.** In Chrome and Edge, remember the last loaded folder via the File System Access API (directory handle in IndexedDB) so one click plus a permission prompt reloads it. Safari and Firefox keep the normal Load buttons.
+- **Hosted song library.** Song packs backed by a JSON manifest (title, stem URLs, suggested channel order and names, licence and credit), downloaded and cached (Cache Storage) for offline use. Stems on static object storage with CORS (e.g. Cloudflare R2), never in this repo, compressed to Opus/MP3 (~60-90 MB per 16-track song). Licence-clean content only (Creative Commons sources, or recordings the church band agrees to share). Cambridge MT redistribution terms are unverified; do not host their stems without confirming. Still no backend.
+- **Training course with levels.** Learn topics, tutorials and scenarios organised into levels: 1 Newcomer (what the desk does, signal flow, faders, mute, safe volume), 2 Beginner (gain staging, meters, HPF, PAFL), 3 Intermediate (EQ, compression, gate, a balanced mix), 4 Advanced (problem songs, room issues, vocal clarity, quick fixes), 5 Master (full Sunday run-through, scenes, libraries, training others). Each level has short lessons, tasks checked by the app and a level check. Progress is saved locally (IndexedDB `practiceProgress`) and can be exported. Content lives in data files.
 - **Church layout preset.** Recreate the user's real console layers (channel names, order, colours, layer split) and typical processing as a loadable preset, from photos of the board.
 
 ## Open questions
 
 - Name: Mixbench (decided). Repo to be renamed to `mixbench`.
 - Licence: MIT.
-- Stem source: decided to keep bring-your-own-audio and add a built-in song library of licence-clean stems (see Backlog). Open: which songs, and whether the church band can record multitracks to share.
+- Stem source: bring your own audio, plus a hosted library of licence-clean stems later (see Backlog). Open: which songs, and whether the church band can record multitracks to share.

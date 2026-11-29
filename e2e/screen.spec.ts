@@ -13,7 +13,7 @@ type Rta = { bandsHz: number[]; levels: number[]; loudest: number; active: boole
 
 async function open(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 const ui = (page: Page) => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui);
@@ -127,14 +127,14 @@ test('screen keys: Meters page, disabled keys, and Q returns to Processing', asy
   await expect(page.getByTestId('meters-page')).toBeVisible();
   await expect(page.getByTestId('chain')).toBeHidden();
   await expect(page.getByTestId('screen-page')).toHaveText('Meters');
-  // One canvas pair, sized to its box.
-  const sizes = await page.evaluate(() => {
-    const dpr = window.devicePixelRatio || 1;
-    return [...document.querySelectorAll<HTMLCanvasElement>('.meters-wrap canvas')].map((c) => [c.width, Math.round(c.getBoundingClientRect().width * dpr)]);
-  });
-  expect(sizes).toHaveLength(2);
-  for (const [w, cssW] of sizes) expect(w).toBe(cssW);
-  expect(sizes[0]![0]).toBeGreaterThan(400);
+  // One canvas pair, sized to its box (the resize lands a frame after the page mounts).
+  const sizes = () =>
+    page.evaluate(() => {
+      const dpr = window.devicePixelRatio || 1;
+      return [...document.querySelectorAll<HTMLCanvasElement>('.meters-wrap canvas')].map((c) => [c.width, Math.round(c.getBoundingClientRect().width * dpr)]);
+    });
+  await expect.poll(async () => (await sizes()).every(([w, cssW]) => w === cssW && w! > 400)).toBe(true);
+  expect(await sizes()).toHaveLength(2);
 
   await page.keyboard.press('q');
   expect((await ui(page)).screen).toBe('processing');

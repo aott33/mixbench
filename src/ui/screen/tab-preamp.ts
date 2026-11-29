@@ -18,6 +18,8 @@ export function createPreampTab(tc: TabContext): TabView {
   w.box(P.preampTrim(channel), grid);
   w.toggle(P.preampPad(channel), grid, 'tg-tall');
   w.toggle(P.preampPolarity(channel), grid, 'tg-tall');
+  const hint = el('div', 'blk-hint', pre.el);
+  hint.textContent = TARGET_TEXT;
 
   const inBlk = block(root, 'Input', { width: 118 });
   const meterWrap = el('div', 'meter-wrap blk-fill', inBlk.el);
@@ -30,10 +32,6 @@ export function createPreampTab(tc: TabContext): TabView {
   meter.onDraw((g, cw, chh) => {
     drawConsoleMeter(g, 8, 4, cw - 8, chh - 8, peak, hold, mc);
   });
-
-  const guide = block(root, 'Gain staging', { grow: true });
-  const target = el('div', 'blk-hint preamp-target', guide.el);
-  target.textContent = TARGET_TEXT;
 
   let lastReadout = '';
   const view: TabView = {

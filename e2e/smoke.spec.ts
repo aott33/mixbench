@@ -18,8 +18,8 @@ test('loads, plays a test signal, meters move, Sel changes screen', async ({ pag
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
-  await expect(page.getByText('Try with test signals')).toBeVisible();
-  await page.getByText('Try with test signals').click();
+  await expect(page.getByText('Try test signals')).toBeVisible();
+  await page.getByText('Try test signals').click();
 
   // Channel 1 gets pink noise; input meter should rise above the floor (~-30 dBFS pre-gain).
   await expect
@@ -38,7 +38,8 @@ test('loads, plays a test signal, meters move, Sel changes screen', async ({ pag
 
 test('loads stem files onto the matching desk channels', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('welcome-files').setInputFiles([
+  await page.locator('.welcome-close').click();
+  await page.getByTestId('load-files').setInputFiles([
     { name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) },
     { name: '02_LeadVox.wav', mimeType: 'audio/wav', buffer: sineWav(440, 1, 0.5) },
   ]);

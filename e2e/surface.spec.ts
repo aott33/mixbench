@@ -24,7 +24,7 @@ type Foh = {
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get());
 
-/** Load 24 generated stems through the welcome card. */
+/** Load 24 generated stems. */
 async function openWith24(page: Page, size = { width: 1366, height: 768 }): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
@@ -33,7 +33,8 @@ async function openWith24(page: Page, size = { width: 1366, height: 768 }): Prom
     mimeType: 'audio/wav',
     buffer: sineWav(100 + i * 20, 0.3, 0.5),
   }));
-  await page.getByTestId('welcome-files').setInputFiles(files);
+  await page.locator('.welcome-close').click();
+  await page.getByTestId('load-files').setInputFiles(files);
   await expect
     .poll(async () => (await state(page)).mix.channels.filter((c) => c.source === 'stem').length)
     .toBe(24);

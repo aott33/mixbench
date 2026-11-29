@@ -1,8 +1,7 @@
-// The Songs dialog: song packs from links (saved in localStorage), per-song
-// Load / Download / Remove with byte progress and Cancel, licence and
-// attribution, offline copies (Cache Storage), and "How to get songs".
-// Downloads keep running when the dialog closes; reopening shows them again.
+// The Songs dialog: load from this computer, song packs from links (with offline copies),
+// test signals and how to get songs. Downloads keep running while the dialog is closed.
 import type { UiContext } from '../context';
+import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
 import { toast } from '../toast';
 import { cacheAvailable, cachedBytes, clearSongCache, deleteSong, isCached } from '../../songs/cache';
 import { DEFAULT_PACK_URL, normaliseLink, onCatalogueChange, packSources, removePackUrl, savePackUrl } from '../../songs/catalogue';
@@ -15,7 +14,7 @@ import { el, key, openModal } from './modal';
 import { unzipProgressText } from './unzip';
 
 export const CACHE_OFF_NOTE = 'Offline copies are off in this browser (private window or storage blocked); songs download again each time.';
-export const LINK_PLACEHOLDER = 'https://… link to a song pack (.json), a zip of stems or an audio file';
+export const LINK_PLACEHOLDER = 'https://… song pack (.json), zip of stems or audio file';
 export const NOT_A_LINK_MSG = 'That is not a web link. Paste an http(s) address.';
 
 interface PackState {
@@ -175,6 +174,38 @@ export function openSongsDialog(ctx: UiContext): void {
     if (now.sourceUrl) attrib.appendChild(link(now.sourceUrl, 'Source', ''));
   };
 
+  // ---- From this computer ----
+  const local = el('section', 'songs-section');
+  local.dataset['testid'] = 'songs-local';
+  local.append(el('h3', '', 'From this computer'));
+  const localRow = el('div', 'songs-keyrow');
+  const filesInput = el('input');
+  filesInput.type = 'file';
+  filesInput.multiple = true;
+  filesInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a,.zip';
+  filesInput.hidden = true;
+  filesInput.dataset['testid'] = 'songs-files';
+  const folderInput = el('input');
+  folderInput.type = 'file';
+  folderInput.multiple = true;
+  folderInput.hidden = true;
+  folderInput.setAttribute('webkitdirectory', '');
+  for (const inp of [filesInput, folderInput]) {
+    inp.addEventListener('change', () => {
+      const files = Array.from(inp.files ?? []);
+      inp.value = '';
+      modal.close();
+      void ctx.loadFiles(files);
+    });
+  }
+  localRow.append(
+    key('Load stems…', { accent: true, testid: 'songs-load-files', title: 'Audio files or a zip', onClick: () => filesInput.click() }),
+    key('Load folder…', { testid: 'songs-load-folder', onClick: () => folderInput.click() }),
+    filesInput,
+    folderInput,
+  );
+  local.append(localRow, el('p', 'songs-note', 'Or drop audio files, a folder or a zip anywhere on the page. Audio never leaves your computer.'));
+
   // ---- From a link ----
   const linkSection = el('section', 'songs-section');
   linkSection.append(el('h3', '', 'From a link'));
@@ -220,7 +251,7 @@ export function openSongsDialog(ctx: UiContext): void {
     }
   });
   linkRow.append(url, loadBtn);
-  const linkNote = el('p', 'songs-note', 'Links are remembered in this browser. Many sites block downloads from other pages (CORS); then download the files and drop them on the page instead.');
+  const linkNote = el('p', 'songs-note', 'Links are remembered in this browser. If a site blocks the download (CORS), download the files and drop them on the page.');
   const packList = el('div', 'songs-section');
   packList.dataset['testid'] = 'songs-packs';
   linkSection.append(linkRow, linkError, linkNote, packList);
@@ -237,7 +268,25 @@ export function openSongsDialog(ctx: UiContext): void {
   }
   howto.appendChild(steps);
 
-  body.append(attrib, linkSection, howto);
+  // ---- Test signals ----
+  const signals = el('section', 'songs-section');
+  signals.append(el('h3', '', 'Test signals'));
+  const sigRow = el('div', 'songs-keyrow');
+  for (const k of ['pink', 'sine', 'sweep'] as const satisfies readonly TestKind[]) {
+    sigRow.appendChild(
+      key(TEST_SIGNAL_LABEL[k], {
+        testid: `test-signal-${k}`,
+        title: 'On the first empty channel',
+        onClick: () => {
+          modal.close();
+          addTestSignal(ctx, k);
+        },
+      }),
+    );
+  }
+  signals.appendChild(sigRow);
+
+  body.append(attrib, local, linkSection, signals, howto);
 
   // ---- footer: offline copies ----
   const note = el('span', 'songs-foot-note');
@@ -262,7 +311,7 @@ export function openSongsDialog(ctx: UiContext): void {
       return;
     }
     void cachedBytes().then((n) => {
-      note.textContent = n > 0 ? `Offline copies in this browser: ${formatBytes(n)}` : 'No offline copies yet. Download keeps a song in this browser for next time.';
+      note.textContent = n > 0 ? `Offline copies in this browser: ${formatBytes(n)}` : 'Download keeps a song in this browser for next time.';
       clearBtn.hidden = n === 0;
     });
   };

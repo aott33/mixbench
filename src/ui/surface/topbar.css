@@ -70,24 +70,23 @@
 .tb-menu-item.is-current { background: rgba(62, 199, 193, 0.1); }
 .tb-menu-item.is-current > span:first-child::before { content: '✓ '; color: var(--accent); }
 
-/* Now loaded song, first line of the More menu. */
-.tb-menu .songs-now { display: block; padding: 6px 10px 4px; }
-.tb-menu .songs-now[hidden] { display: none; }
+/* Songs: the one primary key in the bar. */
+.tb-songs.cbtn { padding: 0 14px; background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; }
+.tb-songs.cbtn:hover { background: #55d3cd; color: var(--lit-sel-fg); border-color: transparent; }
 
-/* 1100 px minimum width: Export / Import and the test signals move into the More
-   menu and the rest tightens so the bar stays on one line (e2e/ux.spec.ts). */
-.tb-menu-item-narrow { display: none; }
+/* Now loaded: small and dim beside the scrubber, the full text in the tooltip. */
+.tb-now { flex: 0 1 auto; min-width: 0; max-width: 240px; }
+.tb-now:empty { display: none; }
+
+/* 1100 px minimum width: everything tightens by the same amount (e2e/ux.spec.ts). */
 @media (max-width: 1280px) {
   .topbar { gap: 8px; padding: 6px 10px; }
   .tb-time { min-width: 96px; font-size: 11px; }
   .scrub { min-width: 44px; }
+  .tb-now { max-width: 160px; }
   .tb-pafl { padding-left: 8px; }
   .tb-pafl-text { max-width: 72px; }
-  .tb-group-mix, .tb-group-sig { display: none; }
-  .tb-menu-item-narrow { display: flex; }
-  /* Every control in the bar tightens by the same amount. */
   .topbar { --ctl-pad-x: 7px; --ctl-tracking: 0.02em; }
-  .tb-select { font-size: 11px; }
 }
 
 /* Bell: unread dot and the message history popover. */

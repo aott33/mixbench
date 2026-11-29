@@ -227,7 +227,7 @@ test('cancel stops a download', async ({ page }) => {
 test('dialog is keyboard accessible: focus trapped, Esc closes, focus returns', async ({ page }) => {
   await page.getByTestId('more-menu').focus();
   await openDialog(page);
-  await expect(page.getByTestId('songs-url')).toBeFocused();
+  await expect(page.getByTestId('songs-load-files')).toBeFocused();
   // Tab around: focus never leaves the card.
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');

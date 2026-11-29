@@ -2,22 +2,22 @@
 import { el, openModal } from './songs/modal';
 import './shortcuts.css';
 
-export const SHORTCUTS: ReadonlyArray<[keys: string, what: string]> = [
-  ['1 – 8', 'Sel strip 1 to 8 of the layer'],
-  [', .', 'Sel previous / next strip'],
-  ['[ ]', 'Previous / next layer'],
-  ['Q W E R T Y', 'Preamp, HPF, Gate, PEQ, Comp, Library'],
-  ['M', 'Mute the selected channel'],
-  ['S', 'PAFL the selected channel'],
-  ['Space', 'Play / pause'],
-  ['V', 'Next view mode'],
-  ['F', 'Expand the PEQ or Comp graph'],
-  ['Esc', 'Disarm Copy / Paste / Reset, collapse the graph'],
-  ['Ctrl+Z, Ctrl+Shift+Z', 'Undo, redo'],
-  ['Arrows, Shift+Arrows', 'Nudge the focused value, fine'],
-  ['Double-click', 'Reset a knob or fader; type a value'],
-  ['Alt-click', 'Reset a value'],
-  ['?', 'This sheet'],
+export const SHORTCUTS: ReadonlyArray<[keys: string[], what: string]> = [
+  [['1 – 8'], 'Sel strip 1 to 8 of the layer'],
+  [[',', '.'], 'Sel previous / next strip'],
+  [['[', ']'], 'Previous / next layer'],
+  [['Q', 'W', 'E', 'R', 'T', 'Y'], 'Preamp, HPF, Gate, PEQ, Comp, Library'],
+  [['M'], 'Mute the selected channel'],
+  [['S'], 'PAFL the selected channel'],
+  [['Space'], 'Play / pause'],
+  [['V'], 'Next view mode'],
+  [['F'], 'Expand the PEQ or Comp graph'],
+  [['Esc'], 'Disarm Copy / Paste / Reset, collapse the graph'],
+  [['Ctrl+Z', 'Ctrl+Shift+Z'], 'Undo, redo'],
+  [['Arrows', 'Shift+Arrows'], 'Nudge the focused value, fine'],
+  [['Double-click'], 'Reset a knob or fader; type a value'],
+  [['Alt-click'], 'Reset a value'],
+  [['?'], 'This sheet'],
 ];
 
 let open = false;
@@ -29,7 +29,7 @@ export function openShortcuts(): void {
   const list = el('dl', 'shortcuts');
   for (const [keys, what] of SHORTCUTS) {
     const dt = el('dt');
-    for (const k of keys.split(', ')) {
+    for (const k of keys) {
       if (dt.childElementCount) dt.append(' ');
       dt.appendChild(el('kbd', '', k));
     }

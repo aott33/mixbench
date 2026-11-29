@@ -19,7 +19,7 @@ const SIZES = [
 
 async function open(page: Page): Promise<void> {
   await page.goto('/');
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 
@@ -124,7 +124,7 @@ test('V cycles view modes, the control follows, and the mode is remembered', asy
   await expect(page.locator('.app')).toHaveClass(/mode-process/);
 
   // V is ignored while typing in a text field.
-  await page.getByText('Try with test signals').click();
+  await page.getByText('Try test signals').click();
   await page.locator('.strip-name').first().dblclick();
   await page.keyboard.press('v');
   expect(await mode()).toBe('process');

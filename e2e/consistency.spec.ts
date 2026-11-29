@@ -36,8 +36,8 @@ const SIZES = [
 
 /** Rows to check: [row container, controls inside it]. Nested keys (Clear inside the PAFL chip) are left out. */
 const ROWS: Array<[string, string]> = [
-  ['.topbar', '.tb-btn:not(.tb-pafl-clear), .tb-select, .tb-seg, .tb-pafl'],
-  ['.surface-row', '.arm-key, .softkey, .meter-seg'],
+  ['.topbar', '.tb-btn:not(.tb-pafl-clear), .tb-seg, .tb-pafl'],
+  ['.surface-row', '.arm-key, .softkey'],
   ['.screenkeys', '.skey'],
   ['.ep-bands', '.ep-band'],
   ['.peq-types', '.peq-type'],
@@ -104,8 +104,9 @@ function toastPlacement(): { toasts: number; gap: number; offCentre: number; ove
 async function openWithBand(page: Page, size: { width: number; height: number }): Promise<void> {
   await page.setViewportSize(size);
   await page.goto('/');
+  await page.locator('.welcome-close').click();
   const files = WORSHIP_FILES.map((name, i) => ({ name, mimeType: 'audio/wav', buffer: sineWav(100 + i * 23, 0.5, 0.5) }));
-  await page.getByTestId('welcome-files').setInputFiles(files);
+  await page.getByTestId('load-files').setInputFiles(files);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().mix.channels.filter((c) => c.source === 'stem').length))
     .toBe(24);
@@ -185,23 +186,21 @@ for (const size of SIZES) {
   });
 }
 
-test('the top bar select and More menu read the shared control tokens', async ({ page }) => {
+test('the top bar keys read the shared control tokens', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   await page.locator('.welcome-close').click();
   const look = (sel: string) =>
     page.locator(sel).first().evaluate((el) => {
       const cs = getComputedStyle(el);
-      return { h: el.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, border: cs.borderTopColor, appearance: cs.appearance, bg: cs.backgroundImage.includes('svg') };
+      return { h: el.getBoundingClientRect().height, radius: cs.borderTopLeftRadius, bg: cs.backgroundImage.includes('svg') };
     });
-  const select = await look('.tb-select');
+  const songs = await look('[data-testid=songs-open]');
   const more = await look('[data-testid=more-menu]');
-  const load = await look('[data-testid=export-mix]');
-  expect(select.appearance).toBe('none');
-  expect(select.bg, 'select has its own chevron').toBe(true);
-  expect(more.bg, 'More has the same chevron').toBe(true);
-  expect(select.h).toBe(load.h);
-  expect(more.h).toBe(load.h);
-  expect(select.radius).toBe(load.radius);
-  expect(select.border).toBe(load.border);
+  const bell = await look('[data-testid=bell]');
+  expect(more.bg, 'More has a chevron').toBe(true);
+  expect(songs.h).toBe(more.h);
+  expect(bell.h).toBe(more.h);
+  expect(songs.radius).toBe(more.radius);
+  expect(bell.radius).toBe(more.radius);
 });
