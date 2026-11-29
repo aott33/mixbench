@@ -21,9 +21,10 @@ test('engine plays stems, meters and follows the transport', async ({ page }) =>
   test.info().annotations.push({ type: 'engine', description: JSON.stringify(r) });
   const n = (k: string) => r![k] as number;
 
-  // EQ response before start(): HPF 200 Hz -> ~-24 dB at 50 Hz, +6 dB bell at 1 kHz.
+  // Responses before start(): HPF 200 Hz -> ~-24 dB at 50 Hz (HPF block only), +6 dB bell at 1 kHz (PEQ only).
   expect(n('eqPreStart50Db')).toBeLessThan(-20);
   expect(n('eqPreStart50Db')).toBeGreaterThan(-28);
+  expect(Math.abs(n('eqPeqOnly50Db'))).toBeLessThan(0.5);
   expect(n('eqPreStart1kDb')).toBeGreaterThan(5.5);
   expect(n('eqPreStart1kDb')).toBeLessThan(6.5);
   expect(Math.abs(n('eqPreStart10kDb'))).toBeLessThan(0.5);

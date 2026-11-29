@@ -54,7 +54,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await open(page);
     for (const mode of MODES) {
-      for (const tab of ['preamp', 'gate', 'peq', 'comp']) {
+      for (const tab of ['preamp', 'hpf', 'gate', 'peq', 'comp']) {
         await page.evaluate(
           ([m, t]) =>
             (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
@@ -133,7 +133,7 @@ test('V cycles view modes, the control follows, and the mode is remembered', asy
 test('meters and graphs redraw at their new size after a mode switch', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page);
-  await page.keyboard.press('e'); // PEQ tab
+  await page.keyboard.press('r'); // PEQ tab
   const sizes = () =>
     page.evaluate(() => {
       const dpr = window.devicePixelRatio || 1;
@@ -164,7 +164,7 @@ test('meters and graphs redraw at their new size after a mode switch', async ({ 
 test('PEQ graph expands with F, double-click and the corner button; Esc collapses', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
-  await page.keyboard.press('e');
+  await page.keyboard.press('r'); // PEQ tab
   const expanded = (): Promise<boolean> => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui.graphExpanded);
   const graphH = (): Promise<number> => page.locator('.graph-wrap').first().evaluate((el) => el.getBoundingClientRect().height);
   const screenH = await page.locator('.region-screen').evaluate((el) => el.getBoundingClientRect().height);
@@ -224,7 +224,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
 test('Comp graph expands and keeps the GR meter', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page);
-  await page.keyboard.press('r');
+  await page.keyboard.press('t'); // Comp tab
   await page.keyboard.press('f');
   await expect(page.locator('.screen')).toHaveClass(/is-expanded/);
   await expect(page.locator('.comp-gr')).toBeVisible();

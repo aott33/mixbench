@@ -71,10 +71,11 @@ export async function runDspChecks(): Promise<Record<string, number>> {
   });
   r.flatChangeDb = flat - -20;
 
-  // (a) HPF 200 Hz: 50 Hz is two octaves below -> ~24 dB down; 1 kHz within 1 dB.
+  // (a) HPF 200 Hz, 12 dB/oct: 50 Hz is two octaves below -> ~24 dB down; 1 kHz within 1 dB.
   const hpfOn = (ch: ChannelState) => {
     ch.hpf.on = true;
     ch.hpf.freq = 200;
+    ch.hpf.slope = 12;
   };
   const hpf50 = await render({ freqHz: 50, inputDb: -20, seconds: 1, useWorklets: true, configure: hpfOn });
   r.hpfAtten50Db = -20 - hpf50;
@@ -84,17 +85,35 @@ export async function runDspChecks(): Promise<Record<string, number>> {
   const hpf50Plain = await render({ freqHz: 50, inputDb: -20, seconds: 1, useWorklets: false, configure: hpfOn });
   r.hpfAtten50PlainDb = -20 - hpf50Plain;
 
-  // HPF off must be flat at 50 Hz (bypass parks the cutoff at ~5 Hz).
+  // HPF off must be flat at 50 Hz (bypass parks the cutoffs at ~5 Hz).
   const hpfOff50 = await render({ freqHz: 50, inputDb: -20, seconds: 1, useWorklets: false, configure: () => undefined });
   r.hpfOffChange50Db = hpfOff50 - -20;
 
-  // (b) Compressor: threshold -20, ratio 4, hard knee, peak detector, -6 dBFS sine.
-  // Over by 14 dB -> GR = 14 * (1 - 1/4) = 10.5 dB.
+  // (a2) HPF slopes at fc = 400 Hz: Butterworth -3 dB at fc, ~24/36/48 dB down at fc/4,
+  // passband within 0.5 dB at 10x fc. The 18 dB/oct design needs the worklet (first-order stage).
+  for (const slope of [12, 18, 24] as const) {
+    const cfg = (ch: ChannelState) => {
+      ch.hpf = { on: true, freq: 400, slope };
+    };
+    const atFc = await render({ freqHz: 400, inputDb: -20, seconds: 1, useWorklets: true, configure: cfg });
+    r[`hpf${slope}AtFcDb`] = atFc - -20;
+    const quarter = await render({ freqHz: 100, inputDb: -20, seconds: 1, useWorklets: true, configure: cfg });
+    r[`hpf${slope}Atten100Db`] = -20 - quarter;
+    const pass = await render({ freqHz: 4000, inputDb: -20, seconds: 1, useWorklets: true, configure: cfg });
+    r[`hpf${slope}Change4kDb`] = pass - -20;
+  }
+
+  // (a3) Switching slope mid-render must not click: 12 -> 24 at t = 0.5 s on a 1 kHz tone
+  // (passband at both slopes), max sample-to-sample step stays within the sine's own slope.
+  r.hpfSlopeSwitchStep = await renderSlopeSwitchStep();
+
+  // (b) Compressor: threshold -2 (console units = -20 dBFS), ratio 4, hard knee, peak detector,
+  // -6 dBFS sine. Over by 14 dB -> GR = 14 * (1 - 1/4) = 10.5 dB.
   const compOut = await render({
     freqHz: 1000, inputDb: -6, seconds: 1.5, useWorklets: true,
     configure: (ch) => {
       ch.comp = {
-        on: true, thresholdDb: -20, ratio: 4, attackMs: 1, releaseMs: 100,
+        on: true, thresholdDb: -2, ratio: 4, attackMs: 1, releaseMs: 100,
         makeupDb: 0, knee: 'hard', detector: 'peak',
       };
     },
@@ -106,12 +125,31 @@ export async function runDspChecks(): Promise<Record<string, number>> {
     freqHz: 1000, inputDb: -6, seconds: 1.5, useWorklets: true,
     configure: (ch) => {
       ch.comp = {
-        on: true, thresholdDb: -20, ratio: 4, attackMs: 1, releaseMs: 100,
+        on: true, thresholdDb: -2, ratio: 4, attackMs: 1, releaseMs: 100,
         makeupDb: 6, knee: 'hard', detector: 'peak',
       };
     },
   });
   r.compMakeupDeltaDb = compMakeup - compOut;
+
+  // Gate threshold is console units too: -30 (= -48 dBFS) closes on a -60 dBFS tone
+  // (40 dB depth) and passes a -40 dBFS tone at unity.
+  const gateCfg = (ch: ChannelState) => {
+    ch.gate = { on: true, thresholdDb: -30, depthDb: 40, attackMs: 1, holdMs: 20, releaseMs: 50 };
+  };
+  const gateClosed = await render({ freqHz: 1000, inputDb: -60, seconds: 1, useWorklets: true, configure: gateCfg });
+  r.gateClosedAttenDb = -60 - gateClosed;
+  const gateOpen = await render({ freqHz: 1000, inputDb: -40, seconds: 1, useWorklets: true, configure: gateCfg });
+  r.gateOpenChangeDb = gateOpen - -40;
+
+  // Preamp: gain + trim + pad sum (10 + 4 - 20 = -6 dB).
+  const pre = await render({
+    freqHz: 1000, inputDb: -20, seconds: 1, useWorklets: false,
+    configure: (ch) => {
+      ch.preamp = { gainDb: 10, trimDb: 4, pad: true, polarity: false };
+    },
+  });
+  r.preampChangeDb = pre - -20;
 
   // Mute: output must be essentially silent once the ramp has settled.
   const muted = await render({
@@ -137,7 +175,66 @@ export async function runDspChecks(): Promise<Record<string, number>> {
   });
   r.peqBypassedDb = bypassed - -20;
 
+  // PEQ LF band as HPF (12 dB/oct Butterworth at 200 Hz): 50 Hz ~24 dB down, 1 kHz flat.
+  const lfHpf = (ch: ChannelState) => {
+    ch.peq.bands[0] = { freq: 200, gainDb: 0, q: Math.SQRT2, type: 'hpf' };
+  };
+  const lfHpf50 = await render({ freqHz: 50, inputDb: -20, seconds: 1, useWorklets: false, configure: lfHpf });
+  r.peqLfHpfAtten50Db = -20 - lfHpf50;
+  const lfHpf1k = await render({ freqHz: 1000, inputDb: -20, seconds: 1, useWorklets: false, configure: lfHpf });
+  r.peqLfHpfChange1kDb = lfHpf1k - -20;
+  // HF band as LPF at 2 kHz: 8 kHz two octaves above -> ~24 dB down.
+  const hfLpf8k = await render({
+    freqHz: 8000, inputDb: -20, seconds: 1, useWorklets: false,
+    configure: (ch) => {
+      ch.peq.bands[3] = { freq: 2000, gainDb: 0, q: Math.SQRT2, type: 'lpf' };
+    },
+  });
+  r.peqHfLpfAtten8kDb = -20 - hfLpf8k;
+
   return r;
+}
+
+/**
+ * Render a 1 kHz tone through an HPF at 100 Hz, switching 12 -> 24 dB/oct half way,
+ * and return the largest sample-to-sample step relative to the sine's own maximum slope
+ * (1.0 = no discontinuity beyond what the tone itself does).
+ */
+async function renderSlopeSwitchStep(): Promise<number> {
+  const seconds = 1;
+  const length = SR * seconds;
+  const ctx = new OfflineAudioContext(1, length, SR);
+  await loadWorklets(ctx);
+  const strip = new ChannelStrip(ctx, { channels: 1, useWorklets: true });
+  strip.outMeter.connect(ctx.destination);
+  strip.setTrim(1);
+  const ch = defaultChannel(0);
+  ch.source = 'sine';
+  ch.fader = 0.75;
+  ch.hpf = { on: true, freq: 100, slope: 12 };
+  strip.apply(ch, true);
+  const data = sine(SR, 1000, seconds);
+  const amp = dbToGain(-6);
+  for (let i = 0; i < data.length; i++) data[i] = data[i]! * amp;
+  const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: SR });
+  buffer.copyToChannel(data, 0);
+  const src = new AudioBufferSourceNode(ctx, { buffer });
+  src.connect(strip.input);
+  src.start(0);
+  ctx.suspend(0.5).then(() => {
+    const next: ChannelState = { ...ch, hpf: { on: true, freq: 100, slope: 24 } };
+    strip.apply(next);
+    void ctx.resume();
+  }).catch(() => undefined);
+  const out = await ctx.startRendering();
+  const y = out.getChannelData(0);
+  const maxSlope = (amp * 2 * Math.PI * 1000) / SR;
+  let worst = 0;
+  for (let i = Math.round(SR * 0.1) + 1; i < y.length; i++) {
+    const step = Math.abs(y[i]! - y[i - 1]!);
+    if (step > worst) worst = step;
+  }
+  return worst / maxSlope;
 }
 
 window.runDspChecks = runDspChecks;

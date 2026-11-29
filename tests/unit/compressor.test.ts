@@ -197,4 +197,26 @@ describe('CompressorKernel timing', () => {
     expect(frac).toBeLessThan(0.5);
     expect(Math.abs(at(900))).toBeLessThan(0.2);
   });
+
+  it('30 us attack (console minimum) is effectively instant: full GR within 1 ms, no NaN', () => {
+    const k = new CompressorKernel(FS, 1);
+    k.setParams({ ...base, attackMs: 0.03, releaseMs: 50 });
+    const quiet = new Float32Array(Math.round(0.02 * FS));
+    const loud = sine(1000, MINUS_6, 0.2);
+    const sig = concat(quiet, loud);
+    const t0 = quiet.length;
+    const samples: { t: number; gr: number }[] = [];
+    runBlocks(k, sig, 1, (end) => samples.push({ t: end, gr: k.grDb }), 32);
+    const at = (ms: number) => {
+      const target = t0 + (ms / 1000) * FS;
+      let best = samples[0]!;
+      for (const s of samples) if (Math.abs(s.t - target) < Math.abs(best.t - target)) best = s;
+      return best.gr;
+    };
+    expect(Number.isFinite(k.grDb)).toBe(true);
+    expect(Math.abs(k.grDb + 10.5)).toBeLessThan(1);
+    // Within 1 ms of onset the reduction has essentially reached its target
+    // (the 10 ms peak detector, not the attack, is the limiting factor).
+    expect(at(1) / k.grDb).toBeGreaterThan(0.85);
+  });
 });

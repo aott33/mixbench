@@ -12,6 +12,7 @@ const base: GateParams = {
   releaseMs: 50,
   scHpfHz: 0,
   scLpfHz: 20000,
+  hpf1Hz: 0,
 };
 
 describe('GateKernel', () => {
@@ -126,5 +127,43 @@ describe('GateKernel', () => {
     expect(k.grDb).toBeLessThan(-20); // 2.7 ms into a 10 ms ramp
     runBlocks(k, sine(1000, dbToGain(-60), 0.2), 1);
     expect(k.grDb).toBe(0);
+  });
+
+  it('channel HPF first-order stage (18 dB/oct design): 6 dB/oct, -3 dB at the cutoff, exact bypass when off', () => {
+    const k = new GateKernel(FS, 1);
+    k.setParams({ ...base, on: false, hpf1Hz: 400 });
+    const level = (f: number): number => {
+      const sig = sine(f, 1, 0.5);
+      const out = runBlocks(k, sig, 1);
+      return peakDb(out[0]!, Math.floor(sig.length * 0.75), sig.length);
+    };
+    expect(k.hpf1Active).toBe(false); // glide has not started yet
+    expect(level(400)).toBeCloseTo(-3.01, 0); // first-order: -3 dB at fc
+    expect(level(100)).toBeCloseTo(-12.3, 0); // two octaves below: ~-12 dB (6 dB/oct)
+    expect(level(50)).toBeCloseTo(-18.1, 0);
+    expect(Math.abs(level(4000))).toBeLessThan(0.1); // passband flat
+    expect(k.hpf1Active).toBe(true);
+    // Off again: glides to the floor and returns to bit-exact passthrough.
+    k.setParams({ ...base, on: false, hpf1Hz: 0 });
+    runBlocks(k, sine(1000, 0.5, 0.2), 1);
+    expect(k.hpf1Active).toBe(false);
+    const sig = sine(1000, dbToGain(-50), 0.1);
+    const out = runBlocks(k, sig, 1);
+    for (let i = 0; i < sig.length; i++) if (out[0]![i] !== sig[i]) throw new Error(`sample ${i} differs`);
+  });
+
+  it('first-order stage changes cutoff without a step (glide)', () => {
+    const k = new GateKernel(FS, 1);
+    k.setParams({ ...base, on: false, hpf1Hz: 100 });
+    runBlocks(k, sine(1000, 0.5, 0.3), 1);
+    // Jump the cutoff by a decade mid-signal and look for any sample-to-sample
+    // discontinuity larger than the sine's own slope allows.
+    k.setParams({ ...base, on: false, hpf1Hz: 1000 });
+    const sig = sine(1000, 0.5, 0.1);
+    const out = runBlocks(k, sig, 1)[0]!;
+    const maxSlope = (0.5 * 2 * Math.PI * 1000) / FS; // peak derivative per sample of the input
+    for (let i = 1; i < out.length; i++) {
+      expect(Math.abs(out[i]! - out[i - 1]!)).toBeLessThan(maxSlope * 1.5);
+    }
   });
 });

@@ -55,16 +55,19 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
   const store = new Store();
   const engine = new Engine(store);
 
-  // EQ response works before start().
+  // EQ / HPF response works before start(). The HPF is reported separately from the PEQ.
   store.update((d) => {
     const ch = d.mix.channels[0]!;
-    ch.hpf = { on: true, freq: 200 };
+    ch.hpf = { on: true, freq: 200, slope: 12 };
     ch.peq.bands[2] = { freq: 1000, gainDb: 6, q: 1, type: 'bell' };
   });
   const freqs = new Float32Array([50, 1000, 10000]);
   const resp = new Float32Array(3);
+  const hpf = new Float32Array(3);
   engine.getEqResponse(0, freqs, resp);
-  r.eqPreStart50Db = resp[0]!;
+  engine.getHpfResponse(0, freqs, hpf);
+  r.eqPreStart50Db = hpf[0]!; // HPF 200 Hz at 50 Hz
+  r.eqPeqOnly50Db = resp[0]!; // PEQ alone is flat there
   r.eqPreStart1kDb = resp[1]!;
   r.eqPreStart10kDb = resp[2]!;
   store.update((d) => {
@@ -73,7 +76,8 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
     ch.peq.on = false;
   });
   engine.getEqResponse(0, freqs, resp);
-  r.eqBypassed50Db = resp[0]!;
+  engine.getHpfResponse(0, freqs, hpf);
+  r.eqBypassed50Db = resp[0]! + hpf[0]!;
 
   r.startedBefore = engine.started;
   await engine.start();

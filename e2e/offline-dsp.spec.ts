@@ -36,18 +36,44 @@ test('channel strip DSP numbers in OfflineAudioContext', async ({ page }) => {
   expect(Math.abs(r.hpfChange1kDb!)).toBeLessThan(1);
   expect(Math.abs(r.hpfOffChange50Db!)).toBeLessThan(0.5);
 
-  // (b) Compressor -20 dB threshold, 4:1, hard knee on a -6 dBFS sine -> 10.5 dB of reduction.
+  // (a2) Slopes at fc 400 Hz: -3 dB at fc; ~24 / 36 / 48 dB down at fc/4; flat at 10x fc.
+  for (const [slope, atten] of [[12, 24], [18, 36], [24, 48]] as const) {
+    expect(r[`hpf${slope}AtFcDb`], `${slope} dB/oct at fc`).toBeGreaterThan(-4);
+    expect(r[`hpf${slope}AtFcDb`], `${slope} dB/oct at fc`).toBeLessThan(-2);
+    expect(r[`hpf${slope}Atten100Db`], `${slope} dB/oct at fc/4`).toBeGreaterThan(atten - 3);
+    expect(r[`hpf${slope}Atten100Db`], `${slope} dB/oct at fc/4`).toBeLessThan(atten + 3);
+    expect(Math.abs(r[`hpf${slope}Change4kDb`]!), `${slope} dB/oct passband`).toBeLessThan(0.5);
+  }
+  // (a3) Slope switch mid-signal: no step beyond the tone's own slope (a click would be >> 1).
+  expect(r.hpfSlopeSwitchStep).toBeLessThan(1.2);
+
+  // (b) Compressor threshold -2 (console) = -20 dBFS, 4:1, hard knee on a -6 dBFS sine -> 10.5 dB of reduction.
   expect(r.compReductionDb).toBeGreaterThan(9);
   expect(r.compReductionDb).toBeLessThan(12);
   // Makeup is applied inside the worklet, exactly once.
   expect(r.compMakeupDeltaDb).toBeGreaterThan(5);
   expect(r.compMakeupDeltaDb).toBeLessThan(7);
 
+  // Gate threshold -30 (console) = -48 dBFS: closes 40 dB on -60 dBFS, open at unity on -40 dBFS.
+  expect(r.gateClosedAttenDb).toBeGreaterThan(35);
+  expect(Math.abs(r.gateOpenChangeDb!)).toBeLessThan(0.5);
+
+  // Preamp gain + trim + pad: 10 + 4 - 20 = -6 dB.
+  expect(r.preampChangeDb).toBeGreaterThan(-6.5);
+  expect(r.preampChangeDb).toBeLessThan(-5.5);
+
   // Mute is a ramp to (effectively) silence, PEQ bypass ramps gains to 0.
   expect(r.muteLevelDb).toBeLessThan(-80);
   expect(r.peqBoostDb).toBeGreaterThan(5);
   expect(r.peqBoostDb).toBeLessThan(7);
   expect(Math.abs(r.peqBypassedDb!)).toBeLessThan(0.2);
+
+  // PEQ LF band as HPF / HF band as LPF are 12 dB/oct Butterworth filters.
+  expect(r.peqLfHpfAtten50Db).toBeGreaterThan(20);
+  expect(r.peqLfHpfAtten50Db).toBeLessThan(28);
+  expect(Math.abs(r.peqLfHpfChange1kDb!)).toBeLessThan(1);
+  expect(r.peqHfLpfAtten8kDb).toBeGreaterThan(20);
+  expect(r.peqHfLpfAtten8kDb).toBeLessThan(28);
 
   expect(errors).toEqual([]);
 });
