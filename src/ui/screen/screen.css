@@ -782,3 +782,5 @@
 }
 
 /* ---- Preamp page: gain staging guide ------------------------------------ */
+.peq-side { position: relative; }
+.peq-learn { top: -4px; left: 50%; margin-left: -8.5px; }

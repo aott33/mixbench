@@ -6,6 +6,7 @@ import { SPECTRUM_BINS } from '../../audio/types';
 import { BAND_Q_MAX, BAND_Q_MIN, clamp, invLogScale } from '../../audio/dsp/math';
 import { METER_MAX, METER_MIN, PK_DBFS, toMeter } from '../meterscale';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, meterColours, plotArea, valToY, xToFreq, yToVal } from './graph';
+import { createLearnKey } from '../learn/learn';
 import { addExpandButton, addResetButton, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
 import type { ParamDesc, ValueBox } from '../widgets/valuebox';
@@ -489,6 +490,7 @@ export function createPeqTab(tc: TabContext): TabView {
 
   // ---- Side keys: RTA and In ----------------------------------------------------
   const side = el('div', 'peq-side', bottom);
+  side.appendChild(createLearnKey('peq', { className: 'is-corner peq-learn' }));
   const rtaBtn = el('button', 'tg peq-rta', side);
   rtaBtn.type = 'button';
   rtaBtn.textContent = 'RTA';

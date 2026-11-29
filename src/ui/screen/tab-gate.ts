@@ -2,7 +2,7 @@
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
-import { addResetButton, block, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
+import { addLearnKey, addResetButton, block, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
 
@@ -31,6 +31,7 @@ export function createGateTab(tc: TabContext): TabView {
   const dotCol = cssVar('--scr-dot', '#ffffff');
 
   const gb = block(root, 'Gate', { grow: true });
+  addLearnKey(gb, 'gate');
   const gw = el('div', 'graph-wrap', gb.el);
   const graph = new Canvas2D(gw, 'graph');
   const notice = outNotice(gw, 'Gate');

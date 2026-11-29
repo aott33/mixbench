@@ -2,7 +2,7 @@
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq } from './graph';
-import { addResetButton, block, channelOf, el, outNotice, Widgets, type TabContext, type TabView } from './common';
+import { addLearnKey, addResetButton, block, channelOf, el, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { clamp } from '../../audio/dsp/math';
 import { hpfResponse } from '../../audio/dsp/hpf';
 import * as P from './params';
@@ -29,6 +29,7 @@ export function createHpfTab(tc: TabContext): TabView {
   let slope = 12;
 
   const gb = block(root, 'HPF', { grow: true });
+  addLearnKey(gb, 'hpf');
   const graphWrap = el('div', 'graph-wrap hpf-graph', gb.el);
   graphWrap.title = 'Drag left or right to move the cutoff';
   const graph = new Canvas2D(graphWrap, 'graph');

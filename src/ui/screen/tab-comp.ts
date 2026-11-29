@@ -3,7 +3,7 @@ import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
-import { addExpandButton, addResetButton, block, channelOf, el, History, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
+import { addLearnKey, addExpandButton, addResetButton, block, channelOf, el, History, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
 
@@ -31,6 +31,7 @@ export function createCompTab(tc: TabContext): TabView {
   let grDb = 0;
 
   const tb = block(root, 'Comp', { grow: true });
+  addLearnKey(tb, 'comp');
   const row = el('div', 'blk-row blk-fill', tb.el);
   const gw = el('div', 'graph-wrap', row);
   gw.style.flex = '0 0 auto';

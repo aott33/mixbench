@@ -117,3 +117,7 @@
 
 /* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
 .mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }
+
+/* Learn keys sit in the top-right corner of each knob row and take no layout space. */
+.cp-row { position: relative; }
+.cp-learn { bottom: -4px; right: -2px; }

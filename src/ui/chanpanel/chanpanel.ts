@@ -1,5 +1,7 @@
 // Selected-channel knob panels beside the screen (left: Gain, HPF, Gate, Comp, Pan; right: PEQ).
 // Knobs bind to the descriptors in ui/screen/params.ts and bring up the matching screen tab.
+import { createLearnKey } from '../learn/learn';
+import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
@@ -179,16 +181,20 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const root = div('chanpanel', host);
   root.dataset['testid'] = 'chan-panel';
 
-  const row = (cls: string): HTMLDivElement => div(`cp-row ${cls}`, root);
+  const row = (cls: string, learn?: LearnCardId): HTMLDivElement => {
+    const r = div(`cp-row ${cls}`, root);
+    if (learn) r.appendChild(createLearnKey(learn, { className: 'is-corner cp-learn' }));
+    return r;
+  };
 
   // Gain.
   let sel = store.get().ui.selected;
-  const rGain = row('cp-gain');
+  const rGain = row('cp-gain', 'preamp');
   const gain = paramKnob(ctx, P.preampGain(sel), { label: 'Gain', onTouch: () => followTab(ctx, 'gain') });
   rGain.appendChild(gain.knob.el);
 
   // HPF.
-  const rHpf = row('cp-hpf');
+  const rHpf = row('cp-hpf', 'hpf');
   const hpf = paramKnob(ctx, P.hpfFreq(sel), { label: 'HPF', onTouch: () => followTab(ctx, 'hpf') });
   rHpf.appendChild(hpf.knob.el);
   const hpfSide = div('cp-side', rHpf);
@@ -196,7 +202,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   hpfSide.appendChild(hpfIn.button.el);
 
   // Gate.
-  const rGate = row('cp-gate');
+  const rGate = row('cp-gate', 'gate');
   const gate = paramKnob(ctx, P.gateThreshold(sel), { label: 'Gate Thr', onTouch: () => followTab(ctx, 'gate') });
   rGate.appendChild(gate.knob.el);
   const gateSide = div('cp-side', rGate);
@@ -205,7 +211,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const gateLed = led(gateSide, 'Open', 'Gate open (green) or closed (red)');
 
   // Comp.
-  const rComp = row('cp-comp');
+  const rComp = row('cp-comp', 'comp');
   const comp = paramKnob(ctx, P.compThreshold(sel), { label: 'Comp Thr', onTouch: () => followTab(ctx, 'comp') });
   rComp.appendChild(comp.knob.el);
   const compSide = div('cp-side', rComp);
@@ -214,7 +220,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const compLed = led(compSide, 'GR', 'Compressor gain reduction');
 
   // Pan.
-  const rPan = row('cp-pan');
+  const rPan = row('cp-pan', 'pan');
   const pan = paramKnob(ctx, panDesc(sel), { label: 'Pan' });
   rPan.appendChild(pan.knob.el);
 

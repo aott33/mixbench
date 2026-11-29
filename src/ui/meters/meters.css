@@ -62,3 +62,6 @@
 @media (max-height: 820px) {
   .mainmeter { --ctl-h: var(--ctl-h-sm); padding: 6px 4px; gap: 4px; }
 }
+
+.mainmeter { position: relative; }
+.mainmeter-learn { top: 5px; right: 1px; }
