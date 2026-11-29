@@ -20,8 +20,8 @@ test('hovering a control and scrolling adjusts it', async ({ page }) => {
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 10);
   expect((await state(page)).fader).toBeCloseTo(f1, 5);
 
-  // Pan knob.
-  await page.locator('.region-surface .knob').first().hover();
+  // Pan knob on the selected-channel panel (strips have no pan knob, like the console).
+  await page.locator('.region-chan .knob[data-param="pan"]').hover();
   await page.mouse.wheel(0, 100);
   await expect.poll(async () => (await state(page)).pan).toBeLessThan(0);
 

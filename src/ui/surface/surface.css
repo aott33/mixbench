@@ -1,34 +1,50 @@
 /* Surface (fader strips, banks, master) and topbar. Uses tokens from ui/styles.css. */
 
-/* ---- bank + strips ---- */
+/* ---- layer keys + strips ---- */
 .surface {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-direction: row;
+  gap: 8px;
   height: 100%;
   padding: 8px;
   min-width: 0;
 }
-.bank-row {
+/* Layer keys sit left of strip 1, like the console's layer keys. */
+.layer-col {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
   flex: none;
-  height: 24px;
+  width: 62px;
+  min-height: 0;
 }
-.bank-row .cbtn { height: 24px; padding: 0 12px; }
-.bank-spacer { flex: 1; }
-.bank-hint {
-  font-size: 11px;
+.layer-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: none;
+}
+.layer-key {
+  width: 100%;
+  height: 38px;
+  padding: 0 4px;
+}
+.layer-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  line-height: 14px;
   color: var(--text-dim);
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bank-hint kbd {
+.layer-hint kbd {
   font-family: var(--mono);
-  font-size: 10px;
-  padding: 0 4px;
+  font-size: 9px;
+  padding: 0 3px;
   border: 1px solid var(--line);
   border-bottom-width: 2px;
   border-radius: 3px;
@@ -41,6 +57,7 @@
   grid-template-rows: minmax(0, 1fr);
   gap: 6px;
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -61,31 +78,35 @@
   box-shadow: 0 0 0 1px rgba(62, 199, 193, 0.35), inset 0 0 24px rgba(62, 199, 193, 0.06);
 }
 .strip.is-empty .strip-name,
-.strip.is-empty .knob,
 .strip.is-empty .fader,
 .strip.is-empty .strip-meters { opacity: 0.5; }
 .strip.is-empty:hover .strip-name,
-.strip.is-empty:hover .knob,
 .strip.is-empty:hover .fader,
 .strip.is-empty:hover .strip-meters,
 .strip.is-empty:focus-within .strip-name,
-.strip.is-empty:focus-within .knob,
 .strip.is-empty:focus-within .fader,
 .strip.is-empty:focus-within .strip-meters { opacity: 0.85; }
 
+/* Name / colour display: a small LCD-like block tinted with the channel colour. */
 .strip-head {
+  --strip-color: #8d8d8d;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: none;
-  height: 20px;
+  height: 24px;
   min-width: 0;
+  padding: 0 3px 0 0;
+  background: #0b0d10;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--strip-color);
+  border-radius: 3px;
 }
 .strip-num {
   flex: none;
-  width: 20px;
+  width: 18px;
   height: 20px;
-  border-radius: 3px;
+  border-radius: 2px 0 0 2px;
   display: grid;
   place-items: center;
   font-family: var(--mono);
@@ -99,7 +120,7 @@
   min-width: 0;
   height: 20px;
   line-height: 20px;
-  padding: 0 4px;
+  padding: 0 2px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -113,7 +134,7 @@
   flex: 1 1 auto;
   min-width: 0;
   height: 20px;
-  padding: 0 4px;
+  padding: 0 2px;
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -131,23 +152,17 @@
   color: var(--text-dim);
   text-transform: uppercase;
 }
+.strip-src:empty { display: none; }
 
-.strip-ctrl {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.strip-ctrl .knob { flex: none; }
+/* Keys stacked in console order: Mute, Sel, PAFL. */
 .strip-keys {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1 1 auto;
+  flex: none;
   min-width: 0;
 }
 .strip-keys .cbtn { width: 100%; }
-.strip-mute { width: 100%; flex: none; }
 
 .strip-body {
   display: flex;
@@ -188,10 +203,17 @@
   text-transform: uppercase;
   color: var(--text);
 }
-.master-pafl {
+.master-pafl-row {
+  display: flex;
+  gap: 4px;
   flex: none;
-  height: 20px;
-  line-height: 18px;
+}
+.master-pafl {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  line-height: 20px;
+  padding: 0;
   text-align: center;
   font-size: 10px;
   font-weight: 700;
@@ -200,13 +222,16 @@
   border-radius: 3px;
   color: var(--text-dim);
   background: #1a1c21;
+  cursor: pointer;
 }
+.master-pafl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .master-pafl.is-on {
   color: #0e0f12;
   background: var(--pafl);
   border-color: transparent;
   box-shadow: 0 0 10px rgba(242, 201, 76, 0.55);
 }
+.master-additive { flex: none; padding: 0 5px; font-size: 9px; }
 .master-mute { width: 100%; flex: none; }
 .master-body {
   display: flex;
@@ -416,24 +441,13 @@ body.is-dragging .drop-overlay { display: grid; }
   .surface, .master { padding: 6px; gap: 5px; }
   .strips { gap: 5px; }
   .strip { padding: 5px; gap: 4px; }
+  .layer-col { width: 58px; }
 }
 
-/* process: compact strips. Head, then one row of Sel / PAFL / Mute, then a
-   short fader beside the meters. No pan knob. */
-.mode-process .strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: auto auto minmax(0, 1fr);
-  column-gap: 4px;
-  row-gap: 4px;
-}
-.mode-process .strip-head { grid-column: 1 / -1; }
-.mode-process .strip-ctrl { grid-column: 1 / 3; min-width: 0; }
-.mode-process .strip-ctrl .knob { display: none; }
-.mode-process .strip-keys { flex-direction: row; gap: 4px; }
-.mode-process .strip-keys .cbtn, .mode-process .strip-mute { padding: 0 2px; font-size: 10px; letter-spacing: 0; }
-.mode-process .strip-mute { grid-column: 3; align-self: center; }
-.mode-process .strip-body { grid-column: 1 / -1; }
+/* process: compact strips. Head, then Mute / Sel / PAFL in one row, then a
+   short fader beside the meters. */
+.mode-process .strip-keys { flex-direction: row; gap: 3px; }
+.mode-process .strip-keys .cbtn { flex: 1 1 0; min-width: 0; padding: 0 2px; font-size: 10px; letter-spacing: 0; }
 .mode-process .strip .fader { --fader-cap-h: 22px; }
 .mode-process .strip .fader-readout { height: 14px; line-height: 14px; font-size: 10px; margin-top: 0; }
 .mode-process .strip-meters { padding-bottom: 14px; }
@@ -441,7 +455,7 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .master .fader-readout { height: 14px; line-height: 14px; font-size: 10px; margin-top: 0; }
 .mode-process .master-meter-wrap { padding-bottom: 14px; }
 .mode-process .master-title { height: 20px; line-height: 20px; }
-.mode-process .bank-hint { display: none; }
+.mode-process .layer-hint { display: none; }
 /* Short throw: only the unity mark fits legibly beside the track. */
 .mode-process .fader-mark:not(.is-unity) { display: none; }
 .mode-process .fader-scale { width: 18px; }

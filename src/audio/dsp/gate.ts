@@ -1,9 +1,16 @@
 // Noise gate kernel. Pure, DOM-free, allocation-free in process().
 import type { GateState } from '../../state/model';
 import { Biquad } from './biquad';
+import { OnePoleHpf } from './hpf';
 import { MIN_DB, onePoleCoeff } from './math';
 
-export type GateParams = GateState & { scHpfHz: number; scLpfHz: number };
+/**
+ * Gate parameters. `thresholdDb` is in dBFS here (the engine converts from
+ * console units). `hpf1Hz` is the channel HPF's first-order section (18 dB/oct
+ * design), which lives in this worklet because Web Audio has no first-order
+ * biquad; <= 0 means off. It filters the audio path before the detector.
+ */
+export type GateParams = GateState & { scHpfHz: number; scLpfHz: number; hpf1Hz: number };
 
 const LN10_OVER_20 = Math.LN10 / 20;
 /** Peak detector decay time constant (level follower feeding the threshold logic). */
@@ -27,12 +34,15 @@ export const DEFAULT_GATE_PARAMS: GateParams = {
   releaseMs: 150,
   scHpfHz: 0,
   scLpfHz: LPF_OFF_HZ,
+  hpf1Hz: 0,
 };
 
 export class GateKernel {
   readonly channels: number;
   private readonly scHpf: Biquad[];
   private readonly scLpf: Biquad[];
+  /** Channel HPF first-order stage (audio path, pre-detector). */
+  private readonly hpf1: OnePoleHpf;
 
   private on = false;
   private openThresholdDb = -50;
@@ -63,6 +73,7 @@ export class GateKernel {
       this.scHpf.push(new Biquad(sampleRate));
       this.scLpf.push(new Biquad(sampleRate));
     }
+    this.hpf1 = new OnePoleHpf(sampleRate, channels);
     this.peakDecay = onePoleCoeff(PEAK_DECAY_MS, sampleRate);
     this.bypassCoeff = onePoleCoeff(BYPASS_RAMP_MS, sampleRate);
     this.attackCoeff = onePoleCoeff(DEFAULT_GATE_PARAMS.attackMs, sampleRate);
@@ -79,6 +90,7 @@ export class GateKernel {
     this.attackCoeff = onePoleCoeff(p.attackMs, this.sampleRate);
     this.releaseCoeff = onePoleCoeff(p.releaseMs, this.sampleRate);
     this.holdSamples = Math.round((Math.max(0, p.holdMs) / 1000) * this.sampleRate);
+    this.hpf1.setCutoff(p.hpf1Hz);
     for (let c = 0; c < this.channels; c++) {
       const h = this.scHpf[c]!;
       const l = this.scLpf[c]!;
@@ -116,10 +128,17 @@ export class GateKernel {
     return this.detectorDbBlock;
   }
 
+  /** True while the first-order HPF stage is filtering (false once glided to off). */
+  get hpf1Active(): boolean {
+    return this.hpf1.isActive;
+  }
+
   process(inputs: Float32Array[], outputs: Float32Array[], n: number): void {
     const nch = Math.min(this.channels, inputs.length, outputs.length);
     if (nch === 0) return;
 
+    const hpf1 = this.hpf1;
+    hpf1.beginBlock(n);
     const on = this.on;
     const peakDecay = this.peakDecay;
     const openT = this.openThresholdDb;
@@ -143,7 +162,7 @@ export class GateKernel {
       for (let i = 0; i < n; i++) {
         let det = 0;
         for (let c = 0; c < nch; c++) {
-          const x = inputs[c]![i]!;
+          const x = hpf1.tick(c, inputs[c]![i]!);
           const s = this.scLpf[c]!.tick(this.scHpf[c]!.tick(x));
           const a = s < 0 ? -s : s;
           if (a > det) det = a;
@@ -163,7 +182,10 @@ export class GateKernel {
     for (let i = 0; i < n; i++) {
       let det = 0;
       for (let c = 0; c < nch; c++) {
-        const s = this.scLpf[c]!.tick(this.scHpf[c]!.tick(inputs[c]![i]!));
+        // In place: the filtered sample feeds both the detector and the output below.
+        const x = hpf1.tick(c, inputs[c]![i]!);
+        outputs[c]![i] = x;
+        const s = this.scLpf[c]!.tick(this.scHpf[c]!.tick(x));
         const a = s < 0 ? -s : s;
         if (a > det) det = a;
       }
@@ -198,7 +220,7 @@ export class GateKernel {
       }
 
       const lin = Math.exp(g * LN10_OVER_20);
-      for (let c = 0; c < nch; c++) outputs[c]![i] = inputs[c]![i]! * lin;
+      for (let c = 0; c < nch; c++) outputs[c]![i] = outputs[c]![i]! * lin;
     }
 
     this.env = env;
@@ -217,5 +239,6 @@ export class GateKernel {
     this.detectorDbBlock = MIN_DB;
     for (const f of this.scHpf) f.reset();
     for (const f of this.scLpf) f.reset();
+    this.hpf1.reset();
   }
 }

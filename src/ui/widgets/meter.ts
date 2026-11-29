@@ -1,11 +1,10 @@
-// Canvas peak meter with hold line, colour zones and a latching clip indicator.
-// Reads dB values only; the engine fills the numbers (see MeterSnapshot).
+// Canvas peak meter on the console scale (see ui/meterscale.ts): the bar reads
+// 0 at -18 dBFS, zones are green below 0, yellow 0..+12, red above, and a Pk
+// lamp latches when the level reaches -3 dBFS. The engine feeds dBFS; this
+// widget converts for display only.
 import './controls.css';
 import { clamp } from '../../audio/dsp/math';
-
-export const ZONE_YELLOW_DB = -18;
-export const ZONE_RED_DB = -6;
-export const CLIP_DB = 0;
+import { METER_MAX, METER_MIN, METER_TICKS, PK_DBFS, ZONE_RED, ZONE_YELLOW, toMeter } from '../meterscale';
 
 interface MeterColors {
   green: string;
@@ -58,11 +57,27 @@ function getColors(): MeterColors {
   return colors ?? refreshMeterColors();
 }
 
-export const DEFAULT_TICKS_DB: readonly number[] = [0, -6, -12, -18, -24, -30, -40, -50];
+/** Pure: does a dBFS level light the Pk lamp? */
+export function pkLit(dbfs: number): boolean {
+  return dbfs >= PK_DBFS;
+}
+
+/** Pure: colour zone for a level in console meter units. */
+export function zoneOf(meterUnits: number): 'green' | 'yellow' | 'red' {
+  if (meterUnits > ZONE_RED) return 'red';
+  if (meterUnits > ZONE_YELLOW) return 'yellow';
+  return 'green';
+}
+
+/** Tick label as printed beside the master meter: "+12", "0", "-20". */
+export function tickLabel(m: number): string {
+  return m > 0 ? `+${m}` : String(m);
+}
 
 /**
  * Shared low-level helper: draw one vertical bar (zones, lit level, hold line)
- * into an existing 2D context. `y`..`y+h` maps maxDb..minDb. Allocation-free.
+ * into an existing 2D context. Levels are in console meter units; `y`..`y+h`
+ * maps METER_MAX..METER_MIN. Allocation-free.
  */
 export function drawMeterBar(
   g: CanvasRenderingContext2D,
@@ -70,16 +85,16 @@ export function drawMeterBar(
   y: number,
   w: number,
   h: number,
-  peakDb: number,
-  holdDb: number,
-  minDb: number,
-  maxDb: number,
+  peak: number,
+  hold: number,
+  min: number = METER_MIN,
+  max: number = METER_MAX,
 ): void {
   const c = getColors();
-  const span = maxDb - minDb;
-  const toY = (db: number): number => y + h - ((clamp(db, minDb, maxDb) - minDb) / span) * h;
-  const yYellow = toY(ZONE_YELLOW_DB);
-  const yRed = toY(ZONE_RED_DB);
+  const span = max - min;
+  const toY = (m: number): number => y + h - ((clamp(m, min, max) - min) / span) * h;
+  const yYellow = toY(ZONE_YELLOW);
+  const yRed = toY(ZONE_RED);
 
   // Unlit zones so the meter reads as a scale when silent.
   g.fillStyle = c.greenDim;
@@ -89,75 +104,78 @@ export function drawMeterBar(
   g.fillStyle = c.redDim;
   g.fillRect(x, y, w, yRed - y);
 
-  if (peakDb > minDb) {
-    const top = toY(peakDb);
+  if (peak > min) {
+    const top = toY(peak);
     const gTop = Math.max(top, yYellow);
     g.fillStyle = c.green;
     g.fillRect(x, gTop, w, y + h - gTop);
-    if (peakDb > ZONE_YELLOW_DB) {
+    if (peak > ZONE_YELLOW) {
       const yTop = Math.max(top, yRed);
       g.fillStyle = c.yellow;
       g.fillRect(x, yTop, w, yYellow - yTop);
     }
-    if (peakDb > ZONE_RED_DB) {
+    if (peak > ZONE_RED) {
       g.fillStyle = c.red;
       g.fillRect(x, top, w, yRed - top);
     }
   }
 
-  if (holdDb > minDb) {
-    const hy = Math.round(toY(holdDb));
-    g.fillStyle = holdDb > ZONE_RED_DB ? c.red : holdDb > ZONE_YELLOW_DB ? c.yellow : c.hold;
+  if (hold > min) {
+    const hy = Math.round(toY(hold));
+    const z = zoneOf(hold);
+    g.fillStyle = z === 'red' ? c.red : z === 'yellow' ? c.yellow : c.hold;
     g.fillRect(x, Math.min(hy, y + h - 2), w, 2);
   }
 }
 
-/** Draw tick marks (and optional labels) beside a bar region. */
+/** Draw tick marks (and optional labels) beside a bar region. Ticks in meter units. */
 export function drawMeterTicks(
   g: CanvasRenderingContext2D,
   x: number,
   y: number,
   h: number,
-  minDb: number,
-  maxDb: number,
-  ticks: readonly number[],
   labels: boolean,
+  min: number = METER_MIN,
+  max: number = METER_MAX,
+  ticks: readonly number[] = METER_TICKS,
 ): void {
   const c = getColors();
-  const span = maxDb - minDb;
+  const span = max - min;
   g.fillStyle = c.tick;
-  for (const db of ticks) {
-    if (db < minDb || db > maxDb) continue;
-    const ty = Math.round(y + h - ((db - minDb) / span) * h);
+  for (const m of ticks) {
+    if (m < min || m > max) continue;
+    const ty = Math.round(y + h - ((m - min) / span) * h);
     g.fillRect(x, ty, 3, 1);
   }
   if (labels) {
-    g.fillStyle = c.text;
     g.font = '9px ui-monospace, Menlo, Consolas, monospace';
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    for (const db of ticks) {
-      if (db < minDb || db > maxDb) continue;
-      const ty = y + h - ((db - minDb) / span) * h;
-      g.fillText(db === 0 ? '0' : String(db), x + 5, clamp(ty, y + 4, y + h - 4));
+    for (const m of ticks) {
+      if (m < min || m > max) continue;
+      const ty = y + h - ((m - min) / span) * h;
+      g.fillStyle = m === 0 ? c.hold : c.text;
+      g.fillText(tickLabel(m), x + 5, clamp(ty, y + 4, y + h - 4));
     }
   }
 }
 
 export interface MeterOptions {
   channels: 1 | 2;
-  minDb?: number; // default -60
-  maxDb?: number; // default 0 (clip indicator sits above)
   /** Draw tick marks on the right. */
   ticks?: boolean;
-  /** Draw dB labels next to the ticks (needs ~24 px extra width). */
+  /** Draw scale labels next to the ticks (needs ~24 px extra width). */
   labels?: boolean;
-  /** How long the clip indicator stays lit after a >= 0 dBFS peak. */
-  clipHoldMs?: number;
-  /** Hide the clip indicator block at the top. */
-  noClip?: boolean;
+  /** How long the Pk lamp stays lit after a peak at or above PK_DBFS. */
+  pkHoldMs?: number;
+  /** Hide the Pk lamp at the top (post-fader strip meters). */
+  noPk?: boolean;
   ariaLabel?: string;
 }
+
+/** Height of the Pk lamp block plus its gap, in CSS px. */
+const PK_H = 7;
+const PK_GAP = 3;
 
 /**
  * A vertical peak meter on its own canvas. Redraws only when the quantised
@@ -168,28 +186,25 @@ export class Meter {
   readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
   private readonly n: number;
-  private readonly minDb: number;
-  private readonly maxDb: number;
-  private readonly clipHoldMs: number;
+  private readonly pkHoldMs: number;
   private readonly ro: ResizeObserver | null;
   private cssW = 0;
   private cssH = 0;
   private dpr = 1;
   private dirty = true;
+  // Quantised meter-unit values (x4) last drawn.
   private readonly lastPeak: Float64Array;
   private readonly lastHold: Float64Array;
-  private readonly clipUntil: Float64Array;
-  private readonly lastClip: Uint8Array;
+  private readonly pkUntil: Float64Array;
+  private readonly lastPk: Uint8Array;
 
   constructor(private readonly opts: MeterOptions) {
     this.n = opts.channels;
-    this.minDb = opts.minDb ?? -60;
-    this.maxDb = opts.maxDb ?? 0;
-    this.clipHoldMs = opts.clipHoldMs ?? 1000;
+    this.pkHoldMs = opts.pkHoldMs ?? 1000;
     this.lastPeak = new Float64Array(this.n).fill(NaN);
     this.lastHold = new Float64Array(this.n).fill(NaN);
-    this.clipUntil = new Float64Array(this.n);
-    this.lastClip = new Uint8Array(this.n);
+    this.pkUntil = new Float64Array(this.n);
+    this.lastPk = new Uint8Array(this.n);
 
     this.el = document.createElement('div');
     this.el.className = 'meter';
@@ -220,26 +235,33 @@ export class Meter {
     this.dirty = true;
   }
 
-  resetClip(): void {
-    this.clipUntil.fill(0);
+  /** Clear the Pk lamps (e.g. when the strip shows a different channel). */
+  resetPk(): void {
+    this.pkUntil.fill(0);
     this.dirty = true;
   }
 
-  /** Feed the latest values (dBFS). Call every animation frame. */
+  /** Is the Pk lamp of channel i currently lit? */
+  isPk(i = 0): boolean {
+    return this.lastPk[i] === 1;
+  }
+
+  /** Feed the latest values in dBFS. Call every animation frame. */
   draw(peakDb: ArrayLike<number>, holdDb: ArrayLike<number>, now: number = performance.now()): void {
     if (this.cssW === 0) this.resize();
     let changed = this.dirty;
+    const floor = METER_MIN - 1;
     for (let i = 0; i < this.n; i++) {
       const p = peakDb[i] ?? -Infinity;
       const hd = holdDb[i] ?? -Infinity;
-      if (p >= CLIP_DB) this.clipUntil[i] = now + this.clipHoldMs;
-      const clip = now < (this.clipUntil[i] ?? 0) ? 1 : 0;
-      const qp = Math.round(Math.max(p, this.minDb - 1) * 4);
-      const qh = Math.round(Math.max(hd, this.minDb - 1) * 4);
-      if (qp !== this.lastPeak[i] || qh !== this.lastHold[i] || clip !== this.lastClip[i]) {
+      if (pkLit(p)) this.pkUntil[i] = now + this.pkHoldMs;
+      const pk = now < (this.pkUntil[i] ?? 0) ? 1 : 0;
+      const qp = Math.round(Math.max(toMeter(p), floor) * 4);
+      const qh = Math.round(Math.max(toMeter(hd), floor) * 4);
+      if (qp !== this.lastPeak[i] || qh !== this.lastHold[i] || pk !== this.lastPk[i]) {
         this.lastPeak[i] = qp;
         this.lastHold[i] = qh;
-        this.lastClip[i] = clip;
+        this.lastPk[i] = pk;
         changed = true;
       }
     }
@@ -258,29 +280,37 @@ export class Meter {
 
     const labelW = this.opts.labels ? 24 : 0;
     const tickW = this.opts.ticks || this.opts.labels ? 4 : 0;
-    const clipH = this.opts.noClip ? 0 : 7;
+    const pkH = this.opts.noPk ? 0 : PK_H;
     const gap = this.n > 1 ? 2 : 0;
     const barsW = Math.max(2, W - labelW - tickW);
     const barW = Math.floor((barsW - gap * (this.n - 1)) / this.n);
     const x0 = 0;
-    const barY = clipH ? clipH + 3 : 0;
+    const barY = pkH ? pkH + PK_GAP : 0;
     const barH = H - barY;
+    const allBarsW = barW * this.n + gap * (this.n - 1);
 
     // Background groove behind the bars.
     g.fillStyle = c.bg;
-    g.fillRect(x0, 0, barW * this.n + gap * (this.n - 1), H);
+    g.fillRect(x0, 0, allBarsW, H);
 
     for (let i = 0; i < this.n; i++) {
       const x = x0 + i * (barW + gap);
-      drawMeterBar(g, x, barY, barW, barH, this.lastPeak[i]! / 4, this.lastHold[i]! / 4, this.minDb, this.maxDb);
-      if (clipH) {
-        g.fillStyle = this.lastClip[i] ? c.red : '#2a1416';
-        g.fillRect(x, 0, barW, clipH);
+      drawMeterBar(g, x, barY, barW, barH, this.lastPeak[i]! / 4, this.lastHold[i]! / 4);
+      if (pkH) {
+        g.fillStyle = this.lastPk[i] ? c.red : '#2a1416';
+        g.fillRect(x, 0, barW, pkH);
       }
     }
     if (tickW) {
-      const tx = x0 + barW * this.n + gap * (this.n - 1) + 1;
-      drawMeterTicks(g, tx, barY, barH, this.minDb, this.maxDb, DEFAULT_TICKS_DB, !!this.opts.labels);
+      const tx = x0 + allBarsW + 1;
+      drawMeterTicks(g, tx, barY, barH, !!this.opts.labels);
+      if (pkH && this.opts.labels) {
+        g.font = '9px ui-monospace, Menlo, Consolas, monospace';
+        g.textBaseline = 'middle';
+        g.textAlign = 'left';
+        g.fillStyle = this.lastPk.some((v) => v === 1) ? c.red : c.text;
+        g.fillText('Pk', tx + 5, pkH / 2 + 0.5);
+      }
     }
   }
 

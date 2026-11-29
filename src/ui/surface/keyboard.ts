@@ -4,6 +4,7 @@
 import type { UiContext } from '../context';
 import type { ScreenTab } from '../../state/model';
 import { canExpandGraph, nextViewMode } from '../viewmode';
+import { togglePafl } from '../../state/pafl';
 
 const TAB_KEYS: Record<string, ScreenTab> = {
   q: 'preamp',
@@ -58,9 +59,9 @@ export function installKeyboard(ctx: UiContext): () => void {
         });
         break;
       case 's':
+        // Console PAFL rule (one at a time unless ui.paflAdditive): see state/pafl.ts.
         store.update((d) => {
-          const ch = d.mix.channels[d.ui.selected];
-          if (ch) ch.pafl = !ch.pafl;
+          togglePafl(d, d.ui.selected);
         });
         break;
       case ' ':

@@ -1,29 +1,52 @@
-// Small rotary knob (pan and similar). Drag vertically, Shift = fine, wheel,
-// double-click / Alt-click resets. Draws on a tiny canvas.
+// Rotary knob. Drag vertically, Shift = fine, wheel, arrow keys,
+// double-click / Alt-click resets. Draws on a small canvas.
+//
+// Linear or log ranges. User changes quantise to `step` (Shift: step/10) like
+// the screen's value boxes, so a Gain knob moves in whole dB and a frequency
+// knob in percent. set() from state is never quantised.
 import './controls.css';
-import { clamp } from '../../audio/dsp/math';
+import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
 import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
 
-export interface KnobOptions {
-  value?: number;
-  min?: number; // default -1
-  max?: number; // default 1
-  resetValue?: number; // default 0
-  /** Fill the arc from the centre (pan-style) rather than from the minimum. */
-  bipolar?: boolean;
-  size?: number; // canvas px, default 34
-  label?: string; // small caption above the readout, e.g. "Pan"
-  format?: (v: number) => string;
+export type KnobScale = 'lin' | 'log';
+
+/** The parts of a knob that can be rebound at runtime (see Knob.configure). */
+export interface KnobRange {
+  min: number;
+  max: number;
+  resetValue: number;
+  scale: KnobScale;
+  /** lin: value units per notch. log: fraction of the current value per notch (0.03 = 3 %). */
+  step: number;
+  format: (v: number) => string;
+  /** Static unit, or a function when it depends on the value (Hz / kHz). */
+  unit?: string | ((v: number) => string);
+  label?: string;
   ariaLabel?: string;
+  /** Fill the arc from the centre (pan-style). Default: lin ranges spanning 0. */
+  bipolar?: boolean;
+}
+
+export interface KnobOptions extends Partial<KnobRange> {
+  value?: number;
+  size?: number; // canvas px, default 34
   /** Pixels of drag for the full range (default 160). */
   dragRange?: number;
+  /** Extra class on the root element. */
+  className?: string;
   onChange: (v: number) => void;
+  /** User started interacting (pointer down, wheel, keyboard). */
+  onTouch?: () => void;
 }
 
 export interface Knob {
   el: HTMLElement;
   get(): number;
+  /** Update display from state; does not fire onChange. */
   set(v: number): void;
+  /** Rebind range / formatting (e.g. when the knob edits a different band). Redraws. */
+  configure(range: Partial<KnobRange>): void;
+  setDisabled(d: boolean): void;
 }
 
 /** "C", "L35", "R100" */
@@ -35,32 +58,56 @@ export function formatPan(v: number): string {
 
 const START = (-135 * Math.PI) / 180;
 const END = (135 * Math.PI) / 180;
+const FINE = 0.1;
+
+function decimalsOf(step: number): number {
+  if (step >= 1) return 0;
+  return Math.min(6, Math.ceil(-Math.log10(step)));
+}
+function quantize(v: number, step: number): number {
+  if (step <= 0) return v;
+  return parseFloat((Math.round(v / step) * step).toFixed(decimalsOf(step)));
+}
+/** 4 significant digits so log values read like typed numbers. */
+function roundLog(v: number): number {
+  if (v <= 0) return v;
+  const mag = Math.pow(10, Math.floor(Math.log10(v)) - 3);
+  return Math.round(v / mag) * mag;
+}
 
 export function createKnob(opts: KnobOptions): Knob {
-  const min = opts.min ?? -1;
-  const max = opts.max ?? 1;
-  const reset = opts.resetValue ?? 0;
-  const bipolar = opts.bipolar ?? true;
+  const r: KnobRange = {
+    min: opts.min ?? -1,
+    max: opts.max ?? 1,
+    resetValue: opts.resetValue ?? 0,
+    scale: opts.scale ?? 'lin',
+    step: opts.step ?? ((opts.max ?? 1) - (opts.min ?? -1)) * 0.025,
+    format: opts.format ?? formatPan,
+    ...(opts.unit !== undefined ? { unit: opts.unit } : {}),
+    ...(opts.label !== undefined ? { label: opts.label } : {}),
+    ...(opts.ariaLabel !== undefined ? { ariaLabel: opts.ariaLabel } : {}),
+    ...(opts.bipolar !== undefined ? { bipolar: opts.bipolar } : {}),
+  };
   const size = opts.size ?? 34;
-  const fmt = opts.format ?? formatPan;
   const dragRange = opts.dragRange ?? 160;
-  let value = clamp(opts.value ?? reset, min, max);
+  let value = clamp(opts.value ?? r.resetValue, r.min, r.max);
+  let disabled = false;
+
+  const isBipolar = (): boolean => r.bipolar ?? (r.scale === 'lin' && r.min < 0 && r.max > 0);
+  const toNorm = (v: number): number =>
+    r.scale === 'lin' ? clamp((v - r.min) / (r.max - r.min), 0, 1) : clamp(invLogScale(clamp(v, r.min, r.max), r.min, r.max), 0, 1);
+  const fromNorm = (t: number): number => (r.scale === 'lin' ? r.min + clamp(t, 0, 1) * (r.max - r.min) : logScale(t, r.min, r.max));
+  const unitFor = (v: number): string => (r.unit === undefined ? '' : typeof r.unit === 'function' ? r.unit(v) : r.unit);
 
   const el = document.createElement('div');
-  el.className = 'knob';
+  el.className = 'knob' + (opts.className ? ' ' + opts.className : '');
   el.title = WHEEL_HINT;
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
-  el.setAttribute('aria-valuemin', String(min));
-  el.setAttribute('aria-valuemax', String(max));
-  if (opts.ariaLabel) el.setAttribute('aria-label', opts.ariaLabel);
 
-  if (opts.label) {
-    const lab = document.createElement('span');
-    lab.className = 'knob-label';
-    lab.textContent = opts.label;
-    el.appendChild(lab);
-  }
+  const lab = document.createElement('span');
+  lab.className = 'knob-label';
+  el.appendChild(lab);
   const canvas = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;
   canvas.width = Math.round(size * dpr);
@@ -70,10 +117,23 @@ export function createKnob(opts: KnobOptions): Knob {
   el.appendChild(canvas);
   const readout = document.createElement('span');
   readout.className = 'knob-readout';
+  const readText = document.createTextNode('');
+  const readUnit = document.createElement('span');
+  readUnit.className = 'knob-unit';
+  readout.append(readText, readUnit);
   el.appendChild(readout);
 
   const g = canvas.getContext('2d');
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#3ec7c1';
+
+  const applyMeta = (): void => {
+    lab.textContent = r.label ?? '';
+    lab.style.display = r.label ? '' : 'none';
+    if (r.ariaLabel) el.setAttribute('aria-label', r.ariaLabel);
+    else if (r.label) el.setAttribute('aria-label', r.label);
+    el.setAttribute('aria-valuemin', String(r.min));
+    el.setAttribute('aria-valuemax', String(r.max));
+  };
 
   const draw = (): void => {
     if (!g) return;
@@ -82,7 +142,7 @@ export function createKnob(opts: KnobOptions): Knob {
     const cx = size / 2;
     const cy = size / 2;
     const rOuter = size / 2 - 2;
-    const t = (value - min) / (max - min);
+    const t = toNorm(value);
     const ang = START + t * (END - START);
 
     // Track arc.
@@ -94,8 +154,8 @@ export function createKnob(opts: KnobOptions): Knob {
     g.stroke();
 
     // Value arc.
-    const from = bipolar ? START + 0.5 * (END - START) : START;
-    g.strokeStyle = accent;
+    const from = isBipolar() ? START + 0.5 * (END - START) : START;
+    g.strokeStyle = disabled ? '#4d5460' : accent;
     g.beginPath();
     if (ang >= from) g.arc(cx, cy, rOuter, from, ang);
     else g.arc(cx, cy, rOuter, ang, from);
@@ -123,40 +183,60 @@ export function createKnob(opts: KnobOptions): Knob {
     g.lineTo(cx + Math.cos(a) * (rBody - 1.5), cy + Math.sin(a) * (rBody - 1.5));
     g.stroke();
 
-    readout.textContent = fmt(value);
+    const text = r.format(value);
+    const unit = unitFor(value);
+    if (readText.data !== text) readText.data = text;
+    if (readUnit.textContent !== unit) readUnit.textContent = unit;
     el.setAttribute('aria-valuenow', value.toFixed(3));
-    el.setAttribute('aria-valuetext', fmt(value));
+    el.setAttribute('aria-valuetext', unit ? `${text} ${unit}` : text);
+  };
+
+  const touch = (): void => opts.onTouch?.();
+
+  /** Quantise a candidate user value the way the screen's value boxes do. */
+  const snap = (v: number, fine: boolean): number => {
+    if (r.scale === 'lin') return quantize(v, r.step * (fine ? FINE : 1));
+    return roundLog(v);
   };
 
   const commit = (v: number): void => {
-    const c = clamp(v, min, max);
-    if (c === value) return;
+    if (disabled) return;
+    const c = clamp(v, r.min, r.max);
+    if (!Number.isFinite(c) || c === value) return;
     value = c;
     draw();
     opts.onChange(value);
   };
+  const nudge = (dir: number, fine: boolean): void => {
+    if (r.scale === 'lin') commit(snap(value + dir * r.step * (fine ? FINE : 1), fine));
+    else commit(roundLog(value * Math.exp(dir * Math.log(1 + r.step * (fine ? FINE : 1)))));
+  };
 
   let dragging = false;
   let lastY = 0;
+  let startT = 0;
   el.addEventListener('pointerdown', (ev: PointerEvent) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || disabled) return;
     ev.preventDefault();
     el.focus({ preventScroll: true });
+    touch();
     if (ev.altKey) {
-      commit(reset);
+      commit(r.resetValue);
       return;
     }
     dragging = true;
     lastY = ev.clientY;
+    startT = toNorm(value);
     el.setPointerCapture(ev.pointerId);
   });
   el.addEventListener('pointermove', (ev: PointerEvent) => {
     if (!dragging) return;
     const dy = lastY - ev.clientY;
-    lastY = ev.clientY;
     if (dy === 0) return;
-    const fine = ev.shiftKey ? 0.2 : 1;
-    commit(value + (dy / dragRange) * (max - min) * fine);
+    lastY = ev.clientY;
+    const fine = ev.shiftKey;
+    startT = clamp(startT + (dy / dragRange) * (fine ? FINE : 1), 0, 1);
+    commit(snap(fromNorm(startT), fine));
   });
   const end = (): void => {
     dragging = false;
@@ -166,54 +246,79 @@ export function createKnob(opts: KnobOptions): Knob {
   el.addEventListener('lostpointercapture', end);
   el.addEventListener('dblclick', (ev) => {
     ev.preventDefault();
-    commit(reset);
+    commit(r.resetValue);
   });
-  // Hover-to-adjust: 5% of range per notch (pan L5, L10...), Shift 1%.
   const wheelAcc: WheelAcc = { v: 0 };
   el.addEventListener(
     'wheel',
     (ev: WheelEvent) => {
+      if (disabled) return;
       ev.preventDefault();
+      touch();
       const dir = wheelDir(ev, wheelAcc);
-      if (dir) commit(value + dir * (max - min) * (ev.shiftKey ? 0.005 : 0.025));
+      if (dir) nudge(dir, ev.shiftKey);
     },
     { passive: false },
   );
   el.addEventListener('keydown', (ev: KeyboardEvent) => {
-    const step = (max - min) * (ev.shiftKey ? 0.0025 : 0.01);
+    if (disabled) return;
     switch (ev.key) {
       case 'ArrowUp':
       case 'ArrowRight':
-        commit(value + step);
+        nudge(1, ev.shiftKey);
         break;
       case 'ArrowDown':
       case 'ArrowLeft':
-        commit(value - step);
+        nudge(-1, ev.shiftKey);
+        break;
+      case 'PageUp':
+        commit(snap(fromNorm(toNorm(value) + 0.1), false));
+        break;
+      case 'PageDown':
+        commit(snap(fromNorm(toNorm(value) - 0.1), false));
         break;
       case 'Home':
-        commit(min);
+        commit(r.min);
         break;
       case 'End':
-        commit(max);
+        commit(r.max);
         break;
       case '0':
-        commit(reset);
+        commit(r.resetValue);
         break;
       default:
         return;
     }
+    touch();
     ev.preventDefault();
+    ev.stopPropagation();
   });
+  el.addEventListener('focus', touch);
 
+  applyMeta();
   draw();
 
   return {
     el,
     get: () => value,
     set(v: number) {
-      const c = clamp(v, min, max);
+      const c = clamp(v, r.min, r.max);
       if (c === value) return;
       value = c;
+      draw();
+    },
+    configure(range: Partial<KnobRange>) {
+      Object.assign(r, range);
+      value = clamp(value, r.min, r.max);
+      applyMeta();
+      draw();
+    },
+    setDisabled(d: boolean) {
+      if (d === disabled) return;
+      disabled = d;
+      dragging = false;
+      el.classList.toggle('is-disabled', d);
+      el.tabIndex = d ? -1 : 0;
       draw();
     },
   };

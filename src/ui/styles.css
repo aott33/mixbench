@@ -45,11 +45,24 @@ button { font: inherit; color: inherit; }
 .app.mode-process { grid-template-rows: auto minmax(0, 1fr) clamp(216px, 30vh, 360px); }
 
 .region-topbar { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 48px; }
-.region-middle { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: var(--gap); min-height: 0; }
+/* Middle row: selected-channel knobs | touchscreen | EQ knobs over the rotary.
+   Mirrors the console: knobs left of the screen act on the selected channel,
+   the PEQ section and touch-and-turn rotary sit to its right. */
+.region-middle {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 156px;
+  gap: var(--gap);
+  min-height: 0;
+}
+.region-chan, .region-right { min-height: 0; min-width: 0; }
+.region-chan, .region-eq, .region-rotary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.region-right { display: flex; flex-direction: column; gap: var(--gap); }
+.region-eq { flex: none; }
+.region-rotary { flex: 1 1 auto; min-height: 0; }
+/* mix: faders take everything; the screen is a one-line readout strip, no panels. */
 .app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
-.app.mode-mix .region-rotary { display: none; }
+.app.mode-mix .region-chan, .app.mode-mix .region-right { display: none; }
 .region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
-.region-rotary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; overflow: hidden; }
 .region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
 .region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
 .region-master { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; }
@@ -58,6 +71,13 @@ button { font: inherit; color: inherit; }
 @media (max-height: 820px) {
   .app { --gap: 6px; --pad: 6px; }
   .region-topbar { min-height: 42px; }
+  /* The rotary's hint line goes first when the right column is short. */
+  .app:not(.mode-process) .region-rotary .rotary-hint { display: none; }
+  .app:not(.mode-process) .region-rotary .rotary { gap: 6px; padding: 6px; }
+}
+/* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
+@media (max-width: 1280px) {
+  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 148px; }
 }
 
 /* ---- welcome ---- */

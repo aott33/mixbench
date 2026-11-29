@@ -7,6 +7,8 @@ export interface ButtonOptions {
   variant?: ButtonVariant;
   /** Mark as a toggle (aria-pressed). Visual state is set via setActive(). */
   toggle?: boolean;
+  /** Small second line under the label (layer keys: "1-8"). */
+  sub?: string;
   title?: string;
   className?: string;
   onClick?: (ev: MouseEvent) => void;
@@ -24,7 +26,21 @@ export function createButton(label: string, opts: ButtonOptions = {}): Button {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = `cbtn cbtn-${opts.variant ?? 'plain'}${opts.className ? ' ' + opts.className : ''}`;
-  el.textContent = label;
+  let labelNode: Text | HTMLSpanElement;
+  if (opts.sub !== undefined) {
+    el.classList.add('cbtn-stacked');
+    const main = document.createElement('span');
+    main.className = 'cbtn-label';
+    main.textContent = label;
+    const sub = document.createElement('span');
+    sub.className = 'cbtn-sub';
+    sub.textContent = opts.sub;
+    el.append(main, sub);
+    labelNode = main;
+  } else {
+    labelNode = document.createTextNode(label);
+    el.appendChild(labelNode);
+  }
   if (opts.title) el.title = opts.title;
   if (opts.toggle) el.setAttribute('aria-pressed', 'false');
   if (opts.onClick) el.addEventListener('click', opts.onClick);
@@ -40,7 +56,7 @@ export function createButton(label: string, opts: ButtonOptions = {}): Button {
     },
     isActive: () => active,
     setLabel(text: string) {
-      if (el.textContent !== text) el.textContent = text;
+      if (labelNode.textContent !== text) labelNode.textContent = text;
     },
     setDisabled(disabled: boolean) {
       el.disabled = disabled;

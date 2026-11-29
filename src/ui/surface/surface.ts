@@ -1,13 +1,17 @@
-// Fader surface: bank buttons, 8 channel strips, Main LR strip.
+// Fader surface: layer keys, 8 channel strips, Main LR strip.
 // Reads state from the store, writes via store.update(); meters from ctx.engine.meters per rAF.
+//
+// Strip order follows the console top to bottom: name/colour display, Mute,
+// Sel, PAFL, then the meter (with Pk lamp) beside the fader. Pan lives on the
+// selected-channel panel, not on the strip.
 import './surface.css';
 import type { UiContext } from '../context';
 import type { AppState, ChannelState, SourceKind } from '../../state/model';
 import { NUM_CHANNELS } from '../../state/model';
+import { clearAllPafl, togglePafl } from '../../state/pafl';
 import { createButton, type Button } from '../widgets/button';
 import { createFader, type Fader } from '../widgets/fader';
 import { Meter } from '../widgets/meter';
-import { createKnob, formatPan, type Knob } from '../widgets/knob';
 
 const STRIPS_PER_BANK = 8;
 
@@ -26,19 +30,25 @@ const SOURCE_TAG: Record<SourceKind, string> = {
   sweep: 'swp',
 };
 
+/** Layer keys: label and the channels they bring to the strips. */
+export const LAYERS: ReadonlyArray<{ bank: 0 | 1; label: string; sub: string }> = [
+  { bank: 0, label: 'Layer A', sub: '1-8' },
+  { bank: 1, label: 'Layer B', sub: '9-16' },
+];
+
 class Strip {
   readonly el: HTMLDivElement;
   readonly meterIn: Meter;
   readonly meterOut: Meter;
   chId = -1;
 
+  private readonly head: HTMLDivElement;
   private readonly numEl: HTMLDivElement;
   private readonly nameEl: HTMLDivElement;
   private readonly srcEl: HTMLSpanElement;
+  private readonly mute: Button;
   private readonly sel: Button;
   private readonly pafl: Button;
-  private readonly mute: Button;
-  private readonly knob: Knob;
   private readonly fader: Fader;
   private editing = false;
 
@@ -56,28 +66,30 @@ class Strip {
     this.el = div('strip');
     this.el.dataset['strip'] = String(index);
 
-    const head = div('strip-head', this.el);
-    this.numEl = div('strip-num', head);
-    this.nameEl = div('strip-name', head);
+    // Name / colour display.
+    this.head = div('strip-head', this.el);
+    this.numEl = div('strip-num', this.head);
+    this.nameEl = div('strip-name', this.head);
     this.nameEl.title = 'Double-click to rename';
     this.nameEl.addEventListener('dblclick', () => this.beginRename());
     this.srcEl = document.createElement('span');
     this.srcEl.className = 'strip-src';
-    head.appendChild(this.srcEl);
+    this.head.appendChild(this.srcEl);
 
-    const ctrl = div('strip-ctrl', this.el);
-    this.knob = createKnob({
-      label: 'Pan',
-      ariaLabel: 'Pan',
-      format: formatPan,
-      onChange: (v) => this.update((ch) => (ch.pan = v)),
+    // Keys: Mute, Sel, PAFL (console order).
+    const keys = div('strip-keys', this.el);
+    this.mute = createButton('Mute', {
+      variant: 'mute',
+      toggle: true,
+      className: 'strip-mute',
+      title: 'Mute (M for the selected channel)',
+      onClick: () => this.update((ch) => (ch.mute = !ch.mute)),
     });
-    ctrl.appendChild(this.knob.el);
-    const keys = div('strip-keys', ctrl);
     this.sel = createButton('Sel', {
       variant: 'sel',
       toggle: true,
-      title: 'Select channel for the screen',
+      className: 'strip-sel',
+      title: 'Select channel for the screen and the knob panels (1-8)',
       onClick: () => {
         const id = this.chId;
         this.ctx.store.update((d) => {
@@ -88,33 +100,32 @@ class Strip {
     this.pafl = createButton('PAFL', {
       variant: 'pafl',
       toggle: true,
-      title: 'Listen to this channel in the headphones',
-      onClick: () => this.update((ch) => (ch.pafl = !ch.pafl)),
+      className: 'strip-pafl',
+      title: 'Listen to this channel in the headphones (S for the selected channel)',
+      onClick: () => {
+        const id = this.chId;
+        if (id < 0) return;
+        this.ctx.store.update((d) => {
+          togglePafl(d, id);
+        });
+      },
     });
-    keys.appendChild(this.sel.el);
-    keys.appendChild(this.pafl.el);
+    keys.append(this.mute.el, this.sel.el, this.pafl.el);
 
-    this.mute = createButton('Mute', {
-      variant: 'mute',
-      toggle: true,
-      className: 'strip-mute',
-      onClick: () => this.update((ch) => (ch.mute = !ch.mute)),
-    });
-    this.el.appendChild(this.mute.el);
-
+    // Meter + fader.
     const body = div('strip-body', this.el);
+    const meters = div('strip-meters', body);
+    this.meterIn = new Meter({ channels: 1, ariaLabel: 'Input meter' });
+    this.meterIn.el.classList.add('strip-meter-in');
+    this.meterOut = new Meter({ channels: 1, noPk: true, ariaLabel: 'Post-fader meter' });
+    this.meterOut.el.classList.add('strip-meter-out');
+    meters.appendChild(this.meterIn.el);
+    meters.appendChild(this.meterOut.el);
     this.fader = createFader({
       ariaLabel: 'Channel fader',
       onChange: (pos) => this.update((ch) => (ch.fader = pos)),
     });
     body.appendChild(this.fader.el);
-    const meters = div('strip-meters', body);
-    this.meterIn = new Meter({ channels: 1, ariaLabel: 'Input meter' });
-    this.meterIn.el.classList.add('strip-meter-in');
-    this.meterOut = new Meter({ channels: 1, noClip: true, ariaLabel: 'Post-fader meter' });
-    this.meterOut.el.classList.add('strip-meter-out');
-    meters.appendChild(this.meterIn.el);
-    meters.appendChild(this.meterOut.el);
   }
 
   private update(mutate: (ch: ChannelState) => void): void {
@@ -159,7 +170,7 @@ class Strip {
     if (this.chId !== ch.id) {
       this.chId = ch.id;
       this.numEl.textContent = String(ch.id + 1);
-      this.meterIn.resetClip();
+      this.meterIn.resetPk();
     }
     if (ch.name !== this.lastName) {
       this.lastName = ch.name;
@@ -168,6 +179,7 @@ class Strip {
     if (ch.color !== this.lastColor) {
       this.lastColor = ch.color;
       this.numEl.style.background = ch.color;
+      this.head.style.setProperty('--strip-color', ch.color);
     }
     if (ch.source !== this.lastSource || ch.stereo !== this.lastStereo) {
       this.lastSource = ch.source;
@@ -183,7 +195,6 @@ class Strip {
     }
     this.pafl.setActive(ch.pafl);
     this.mute.setActive(ch.mute);
-    this.knob.set(ch.pan);
     this.fader.set(ch.fader);
   }
 }
@@ -191,22 +202,33 @@ class Strip {
 export function mountSurface(regions: { surface: HTMLElement; master: HTMLElement }, ctx: UiContext): void {
   const { store } = ctx;
 
-  // ---- surface: banks + strips ----
+  // ---- surface: layer keys (left) + strips ----
   regions.surface.innerHTML = '';
   const root = div('surface', regions.surface);
-  const bankRow = div('bank-row', root);
-  const bankButtons: Button[] = [0, 1].map((b) =>
-    createButton(b === 0 ? 'Ch 1-8' : 'Ch 9-16', {
+  const layerCol = div('layer-col', root);
+  const layerKeys = div('layer-keys', layerCol);
+  const layerButtons: Button[] = LAYERS.map((l) =>
+    createButton(l.label, {
       variant: 'accent',
       toggle: true,
-      onClick: () => store.update((d) => (d.ui.bank = b as 0 | 1)),
+      sub: l.sub,
+      className: 'layer-key',
+      title: `Show channels ${l.sub} on the strips (${l.bank === 0 ? '[' : ']'})`,
+      onClick: () => store.update((d) => (d.ui.bank = l.bank)),
     }),
   );
-  for (const b of bankButtons) bankRow.appendChild(b.el);
-  div('bank-spacer', bankRow);
-  const hint = div('bank-hint', bankRow);
-  hint.innerHTML =
-    '<kbd>1</kbd>-<kbd>8</kbd> Sel &nbsp; <kbd>M</kbd> Mute &nbsp; <kbd>S</kbd> PAFL &nbsp; <kbd>[</kbd> <kbd>]</kbd> Bank &nbsp; <kbd>Space</kbd> Play &nbsp; <kbd>V</kbd> View';
+  for (const b of layerButtons) layerKeys.appendChild(b.el);
+  const hint = div('layer-hint', layerCol);
+  hint.innerHTML = [
+    ['1</kbd>-<kbd>8', 'Sel'],
+    ['M', 'Mute'],
+    ['S', 'PAFL'],
+    ['[</kbd> <kbd>]', 'Layer'],
+    ['Spc', 'Play'],
+    ['V', 'View'],
+  ]
+    .map(([k, what]) => `<span><kbd>${k}</kbd> ${what}</span>`)
+    .join('');
 
   const stripsEl = div('strips', root);
   const strips: Strip[] = [];
@@ -221,9 +243,23 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const master = div('master', regions.master);
   const title = div('master-title', master);
   title.textContent = 'Main LR';
-  const paflInd = div('master-pafl', master);
+  const paflRow = div('master-pafl-row', master);
+  const paflInd = document.createElement('button');
+  paflInd.type = 'button';
+  paflInd.className = 'master-pafl';
   paflInd.textContent = 'PAFL';
-  paflInd.title = 'Lit when the headphones hear a PAFL solo instead of Main LR';
+  paflInd.title = 'Lit when the headphones hear a PAFL solo instead of Main LR. Click to clear all PAFL keys.';
+  paflInd.addEventListener('click', () => store.update((d) => clearAllPafl(d)));
+  paflRow.appendChild(paflInd);
+  const additive = createButton('Add', {
+    variant: 'plain',
+    toggle: true,
+    className: 'master-additive',
+    title: 'PAFL additive: keys toggle independently. Off (console default): one channel at a time.',
+    onClick: () => store.update((d) => (d.ui.paflAdditive = !d.ui.paflAdditive)),
+  });
+  additive.el.dataset['testid'] = 'pafl-additive';
+  paflRow.appendChild(additive.el);
   const masterMute = createButton('Mute', {
     variant: 'mute',
     toggle: true,
@@ -232,20 +268,19 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   });
   master.appendChild(masterMute.el);
   const masterBody = div('master-body', master);
+  const masterMeter = new Meter({ channels: 2, ticks: true, labels: true, ariaLabel: 'Main LR meter' });
+  const masterMeterWrap = div('master-meter-wrap', masterBody);
+  masterMeterWrap.appendChild(masterMeter.el);
   const masterFader = createFader({
     ariaLabel: 'Main LR fader',
     onChange: (pos) => store.update((d) => (d.mix.main.fader = pos)),
   });
   masterBody.appendChild(masterFader.el);
-  const masterMeter = new Meter({ channels: 2, ticks: true, labels: true, ariaLabel: 'Main LR meter' });
-  const masterMeterWrap = div('master-meter-wrap', masterBody);
-  masterMeterWrap.appendChild(masterMeter.el);
 
   // ---- state -> DOM ----
   const render = (st: Readonly<AppState>): void => {
     const bank = st.ui.bank;
-    bankButtons[0]?.setActive(bank === 0);
-    bankButtons[1]?.setActive(bank === 1);
+    LAYERS.forEach((l, i) => layerButtons[i]?.setActive(bank === l.bank));
     for (let i = 0; i < STRIPS_PER_BANK; i++) {
       const id = bank * STRIPS_PER_BANK + i;
       const ch = st.mix.channels[id];
@@ -254,6 +289,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     }
     masterMute.setActive(st.mix.main.mute);
     masterFader.set(st.mix.main.fader);
+    additive.setActive(st.ui.paflAdditive);
   };
   render(store.get());
   store.subscribe(render);
@@ -285,6 +321,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   requestAnimationFrame(tick);
 
   if (NUM_CHANNELS !== STRIPS_PER_BANK * 2) {
-    console.warn('Surface expects 16 channels in two banks of 8');
+    console.warn('Surface expects 16 channels in two layers of 8');
   }
 }

@@ -90,3 +90,40 @@ export function invLogScale(v: number, min: number, max: number): number {
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
+
+// ---- Console level scale -----------------------------------------------------
+
+/**
+ * dBFS of "0" on the console's meters and dynamics thresholds (0 dBu-style).
+ * +18 on that scale is full scale. Mirrors METER_REF_DBFS in ui/meterscale.ts;
+ * a unit test keeps the two in step.
+ */
+export const CONSOLE_ZERO_DBFS = -18;
+
+/** Console units (meter / threshold dB) -> dBFS. */
+export function consoleToDbfs(db: number): number {
+  return db + CONSOLE_ZERO_DBFS;
+}
+/** dBFS -> console units. */
+export function dbfsToConsole(dbfs: number): number {
+  return dbfs - CONSOLE_ZERO_DBFS;
+}
+
+// ---- PEQ width <-> Q -----------------------------------------------------------
+
+/** Bell width in octaves -> Q: Q = sqrt(2^N) / (2^N - 1). */
+export function octavesToQ(n: number): number {
+  const a = Math.pow(2, Math.max(n, 1e-6));
+  return Math.sqrt(a) / (a - 1);
+}
+/** Inverse of octavesToQ (closed form from the quadratic in 2^N). */
+export function qToOctaves(q: number): number {
+  const q2 = Math.max(q, 1e-6) ** 2;
+  const a = (2 * q2 + 1 + Math.sqrt(4 * q2 + 1)) / (2 * q2);
+  return Math.log2(a);
+}
+/** Console width range: 1.5 oct (widest) .. 1/9 oct (narrowest). */
+export const WIDTH_OCT_MAX = 1.5;
+export const WIDTH_OCT_MIN = 1 / 9;
+export const BAND_Q_MIN = octavesToQ(WIDTH_OCT_MAX); // ~0.92
+export const BAND_Q_MAX = octavesToQ(WIDTH_OCT_MIN); // ~12.97

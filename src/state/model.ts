@@ -1,21 +1,32 @@
 // Pure data types for the mix. No DOM or Web Audio in this file.
+//
+// Level conventions: the console's dynamics thresholds are in console units
+// (dBu-style, where 0 = -18 dBFS and +18 = full scale), the same scale the
+// meters display. The model stores them that way; the engine converts to dBFS
+// when it talks to the worklets (see CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
 
-export type BandType = 'bell' | 'shelf';
+/** LF band: shelf | bell | hpf. HF band: shelf | bell | lpf. LM/HM: bell only. */
+export type BandType = 'bell' | 'shelf' | 'hpf' | 'lpf';
+
+export type HpfSlope = 12 | 18 | 24;
+export const HPF_SLOPES: readonly HpfSlope[] = [12, 18, 24];
 
 export interface PreampState {
-  gainDb: number; // -12..+60
+  gainDb: number; // 0..+60 (1 dB steps on the console)
+  trimDb: number; // -24..+24 digital trim after the preamp
   pad: boolean; // -20 dB
-  polarity: boolean; // true = inverted
+  polarity: boolean; // true = inverted ("Pol")
 }
 
 export interface HpfState {
   on: boolean;
   freq: number; // 20..2000 Hz
+  slope: HpfSlope; // dB/oct
 }
 
 export interface GateState {
   on: boolean;
-  thresholdDb: number; // -72..0
+  thresholdDb: number; // -72..+18 console units (0 = -18 dBFS)
   depthDb: number; // 0..60
   attackMs: number; // 0.05..300
   holdMs: number; // 10..5000
@@ -24,9 +35,13 @@ export interface GateState {
 
 export interface PeqBand {
   freq: number; // 20..20000
-  gainDb: number; // -15..+15
-  q: number; // 0.1..4
-  type: BandType; // only LF (0) and HF (3) may be 'shelf'
+  gainDb: number; // -15..+15 (ignored for hpf/lpf)
+  /**
+   * Bell Q. The UI shows and edits width in octaves (1.5 oct widest to 1/9 oct
+   * narrowest, so Q 0.92..12.97); see octavesToQ / qToOctaves in audio/dsp/math.ts.
+   */
+  q: number;
+  type: BandType; // only LF (0) may be 'shelf' | 'hpf'; only HF (3) may be 'shelf' | 'lpf'
 }
 
 export interface PeqState {
@@ -38,11 +53,11 @@ export type Detector = 'peak' | 'rms';
 
 export interface CompState {
   on: boolean;
-  thresholdDb: number; // -46..+18
+  thresholdDb: number; // -46..+18 console units (0 = -18 dBFS)
   ratio: number; // 1..Infinity (store Infinity as 100 for serialisation safety; >=100 means inf)
-  attackMs: number; // 0.3..300
-  releaseMs: number; // 100..2000
-  makeupDb: number; // 0..18
+  attackMs: number; // 0.03..300 (30 us to 300 ms)
+  releaseMs: number; // 50..2000
+  makeupDb: number; // 0..18, labelled "Gain" on the console
   knee: 'hard' | 'soft';
   detector: Detector;
 }
@@ -72,7 +87,8 @@ export interface MainState {
   mute: boolean;
 }
 
-export type ScreenTab = 'preamp' | 'gate' | 'peq' | 'comp' | 'library';
+/** Screen tabs in signal order (keys Q W E R T Y). */
+export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'library';
 
 /**
  * How the page splits between the touchscreen and the fader surface.
@@ -112,6 +128,9 @@ export interface AppState {
 
 export const NUM_CHANNELS = 16;
 
+/** Bell Q for a 1 octave wide band: sqrt(2) / (2 - 1). The default width. */
+export const DEFAULT_BAND_Q = Math.SQRT2;
+
 export const CHANNEL_COLORS = [
   '#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#6e56cf', '#d6409f',
   '#8d8d8d', '#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#6e56cf',
@@ -125,21 +144,23 @@ export function defaultChannel(id: number): ChannelState {
     source: 'none',
     stemId: null,
     stereo: false,
-    preamp: { gainDb: 0, pad: false, polarity: false },
-    hpf: { on: false, freq: 80 },
-    gate: { on: false, thresholdDb: -50, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 },
+    // Gain 0 dB: stems arrive trimmed to about -30 dBFS (-12 on the meter), so
+    // the tech has to add gain, like on a real stagebox.
+    preamp: { gainDb: 0, trimDb: 0, pad: false, polarity: false },
+    hpf: { on: false, freq: 80, slope: 12 },
+    gate: { on: false, thresholdDb: -40, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 },
     peq: {
       on: true,
       bands: [
-        { freq: 100, gainDb: 0, q: 0.7, type: 'shelf' },
-        { freq: 400, gainDb: 0, q: 1.0, type: 'bell' },
-        { freq: 2500, gainDb: 0, q: 1.0, type: 'bell' },
-        { freq: 8000, gainDb: 0, q: 0.7, type: 'shelf' },
+        { freq: 100, gainDb: 0, q: DEFAULT_BAND_Q, type: 'shelf' },
+        { freq: 400, gainDb: 0, q: DEFAULT_BAND_Q, type: 'bell' },
+        { freq: 2500, gainDb: 0, q: DEFAULT_BAND_Q, type: 'bell' },
+        { freq: 8000, gainDb: 0, q: DEFAULT_BAND_Q, type: 'shelf' },
       ],
     },
     comp: {
       on: false,
-      thresholdDb: -10,
+      thresholdDb: 0, // console 0 = -18 dBFS
       ratio: 3,
       attackMs: 10,
       releaseMs: 200,
