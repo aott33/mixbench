@@ -6,6 +6,9 @@ import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
 import { clamp } from '../../audio/dsp/math';
 
+/** App name shown in the top bar (PRD: "Name: Mixbench (decided)"). */
+export const APP_NAME = 'Mixbench';
+
 const AUDIO_EXT = new Set(['wav', 'wave', 'flac', 'mp3', 'ogg', 'oga', 'opus', 'aif', 'aiff', 'aifc', 'm4a', 'mp4', 'webm', 'caf']);
 
 export function isAudioFile(f: File): boolean {
@@ -97,7 +100,13 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
   // ---- brand ----
   const brand = document.createElement('div');
   brand.className = 'brand';
-  brand.innerHTML = '<span class="brand-name">FOH <b>Trainer</b></span><span class="brand-sub">practice mixer</span>';
+  const brandName = document.createElement('span');
+  brandName.className = 'brand-name';
+  brandName.textContent = APP_NAME;
+  const brandSub = document.createElement('span');
+  brandSub.className = 'brand-sub';
+  brandSub.textContent = 'practice mixer';
+  brand.append(brandName, brandSub);
   bar.appendChild(brand);
   sep();
 

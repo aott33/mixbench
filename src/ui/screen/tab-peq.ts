@@ -168,7 +168,7 @@ export function createPeqTab(tc: TabContext): TabView {
     if (e.button !== 0) return;
     const [x, y] = local(e);
     const b = hitTest(x, y);
-    if (b < 0) return;
+    if (b === -1) return;
     e.preventDefault();
     dragging = b;
     pid = e.pointerId;
@@ -181,7 +181,7 @@ export function createPeqTab(tc: TabContext): TabView {
   });
   graph.el.addEventListener('pointermove', (e) => {
     const [x, y] = local(e);
-    if (dragging < 0) {
+    if (dragging === -1) {
       const h = hitTest(x, y);
       if (h !== hover) {
         hover = h;
@@ -196,7 +196,7 @@ export function createPeqTab(tc: TabContext): TabView {
     const dy = (y - lastY) * fine;
     lastX = x;
     lastY = y;
-    const b = dragging;
+    const b: BandIndex = dragging;
     const band = bands[b];
     if (!band) return;
     const curX = freqToX(band.freq, p.x0, p.x1);
@@ -229,7 +229,7 @@ export function createPeqTab(tc: TabContext): TabView {
   graph.el.addEventListener('dblclick', (e) => {
     const [x, y] = local(e);
     const b = hitTest(x, y);
-    if (b < 0) return;
+    if (b === -1) return;
     e.preventDefault();
     setBand(b, (bb) => {
       bb.gainDb = 0;
@@ -239,8 +239,8 @@ export function createPeqTab(tc: TabContext): TabView {
     'wheel',
     (e) => {
       const [x, y] = local(e);
-      const b = dragging >= 0 ? dragging : hitTest(x, y);
-      if (b < 0) return;
+      const b: BandIndex | -1 = dragging === -1 ? hitTest(x, y) : dragging;
+      if (b === -1) return;
       e.preventDefault();
       const band = bands[b];
       if (!band || band.type === 'shelf') return;
