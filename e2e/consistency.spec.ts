@@ -89,11 +89,17 @@ function truncatedLabels(): string[] {
   return out;
 }
 
-function toastOverlaps(): { toasts: number; overlaps: string[] } {
+function toastOverlaps(): { toasts: number; overlaps: string[]; offAnchor: number } {
   const stack = document.querySelector('.toast-stack');
   const toasts = Array.from(document.querySelectorAll<HTMLElement>('.toast')).filter((t) => t.checkVisibility());
   const overlaps: string[] = [];
-  if (!stack || toasts.length === 0) return { toasts: 0, overlaps };
+  if (!stack || toasts.length === 0) return { toasts: 0, overlaps, offAnchor: 0 };
+  // The first toast sits on the screen-key row, or on the top edge of the surface in mix view.
+  const keys = document.querySelector<HTMLElement>('.region-screenkeys');
+  const anchor = keys && keys.checkVisibility() ? keys : document.querySelector<HTMLElement>('.region-surface')!;
+  const a = anchor.getBoundingClientRect();
+  const first = toasts[0]!.getBoundingClientRect();
+  const offAnchor = Math.max(0, a.top - first.top, first.top - (a.top + 12));
   for (const sel of ['.region-screen', '.region-chan', '.region-right', '.region-master']) {
     const region = document.querySelector<HTMLElement>(sel);
     if (!region || !region.checkVisibility()) continue;
@@ -103,7 +109,7 @@ function toastOverlaps(): { toasts: number; overlaps: string[] } {
       if (b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) overlaps.push(`${sel} x toast "${(t.textContent ?? '').trim().slice(0, 30)}"`);
     }
   }
-  return { toasts: toasts.length, overlaps };
+  return { toasts: toasts.length, overlaps, offAnchor: Math.round(offAnchor) };
 }
 
 async function openWithBand(page: Page, size: { width: number; height: number }): Promise<void> {
@@ -178,6 +184,7 @@ for (const size of SIZES) {
       const r = await page.evaluate(toastOverlaps);
       expect(r.toasts, mode).toBeGreaterThanOrEqual(2);
       expect(r.overlaps, mode).toEqual([]);
+      expect(r.offAnchor, `${mode}: first toast sits on its anchor row`).toBe(0);
     }
     // The tip's action still works from where the toast sits.
     await setUi(page, 'balanced', 'peq');

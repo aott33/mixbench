@@ -507,8 +507,7 @@ export function createPeqTab(tc: TabContext): TabView {
   const inBtn = w.toggle(P.peqOn(channel), side, 'tg-round');
   inBtn.el.dataset['testid'] = 'peq-in';
   const resetHost = el('div', 'peq-reset', side);
-  const resetBtn = addResetButton({ el: resetHost, head: resetHost, title: resetHost }, ctx, channel, 'peq');
-  resetBtn.classList.add('peq-reset-btn');
+  addResetButton({ el: resetHost, head: resetHost, title: resetHost }, ctx, channel, 'peq');
 
   function updateBars(state: Readonly<AppState>): void {
     for (const bar of bars) {

@@ -36,14 +36,15 @@ let stack: HTMLElement | null = null;
 const byId = new Map<string, ToastHandle>();
 let anchorObserver: ResizeObserver | null = null;
 
-/** Region the stack is laid over: the screen-key row when shown, else the surface. */
-function anchorTarget(): HTMLElement | null {
+/** Region the stack is laid over: the screen-key row when shown, else the top of the surface. */
+function anchorTarget(): { el: HTMLElement; centre: boolean } | null {
   const keys = document.querySelector<HTMLElement>('.region-screenkeys');
-  if (keys && keys.checkVisibility()) return keys;
-  return document.querySelector<HTMLElement>('.region-surface');
+  if (keys && keys.checkVisibility()) return { el: keys, centre: true };
+  const surface = document.querySelector<HTMLElement>('.region-surface');
+  return surface ? { el: surface, centre: false } : null;
 }
 
-/** Place the stack: top aligned with the anchor, right aligned to its right edge. */
+/** Place the stack: on the anchor's top edge (centred on a key row), right aligned to its right edge. */
 function anchorStack(host: HTMLElement): void {
   const target = anchorTarget();
   if (!target) {
@@ -52,10 +53,11 @@ function anchorStack(host: HTMLElement): void {
     host.style.right = '';
     return;
   }
-  const r = target.getBoundingClientRect();
+  const r = target.el.getBoundingClientRect();
   host.classList.add('is-anchored');
-  // Centred on the row when it is taller than one toast (32 px).
-  host.style.top = `${Math.round(r.top + Math.max(0, (r.height - 32) / 2))}px`;
+  // A key row taller than one toast (32 px) gets the toast centred on it.
+  const top = target.centre ? r.top + Math.max(0, (r.height - 32) / 2) : r.top + 6;
+  host.style.top = `${Math.round(top)}px`;
   host.style.right = `${Math.round(window.innerWidth - r.right + 8)}px`;
 }
 
