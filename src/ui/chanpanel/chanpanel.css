@@ -63,60 +63,63 @@
   box-shadow: 0 0 calc(8px * var(--lvl, 0)) rgba(242, 165, 65, 0.8);
 }
 
-/* ---- right: PEQ band keys, Width / Freq / Gain, PEQ In ---- */
+/* ---- right: PEQ In over Width / Freq / Gain stacked, band keys in a column beside them ---- */
 .eqpanel {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 16px;
-  padding: 12px 6px 6px;
+  gap: 14px;
+  padding: 8px 6px;
   min-width: 0;
   --band: var(--accent);
 }
-.ep-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  text-align: center;
-  line-height: 12px;
-}
-.ep-bands {
-  --ctl-h: var(--ctl-h-strip);
+.ep-head { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
+.ep-head .cp-key { flex: 1 1 auto; }
+.ep-body {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 3px;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  gap: 6px;
+  align-items: stretch;
+}
+.ep-knobs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.ep-knob { min-width: 0; max-width: 100%; gap: 2px; }
+.ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
+.chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
+/* Band keys: HF at the top, LF at the bottom, spread over the knobs' height. */
+.ep-bands {
+  --ctl-h: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
 }
 /* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
 .ep-band {
-  padding: 0 2px;
+  padding: 0;
   letter-spacing: 0;
   border-bottom: 2px solid var(--band);
 }
 .ep-band.is-active { background: var(--band); color: #0e0f12; border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
-.ep-knobs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 2px;
-  justify-items: center;
-}
-.ep-knob { min-width: 0; max-width: 100%; }
-.ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-.chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
-.ep-foot { --ctl-h: var(--ctl-h-strip); display: flex; }
-.ep-foot .cp-key { flex: 1 1 auto; }
+.ep-learn { bottom: 2px; right: 2px; }
 
 /* Short windows: tighten so five rows still fit beside the screen. */
 @media (max-height: 820px) {
   .chanpanel { padding: 4px 6px; }
   .cp-side { gap: 3px; }
-  .eqpanel { gap: 5px; padding: 5px; }
+  .eqpanel { gap: 10px; padding: 6px 5px; }
+  .ep-knobs { gap: 8px; }
 }
 
 /* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
 .mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }
+.mode-process .ep-knobs { gap: 18px; }
 
 /* Learn keys sit in the top-right corner of each knob row and take no layout space. */
 .cp-row { position: relative; }

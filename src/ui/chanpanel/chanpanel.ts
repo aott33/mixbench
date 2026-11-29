@@ -274,50 +274,51 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   requestAnimationFrame(tick);
 }
 
-// ---- Right panel: PEQ band keys, Width / Freq / Gain, PEQ In ----------------------
+// ---- Right panel: PEQ In, Width / Freq / Gain stacked, band keys beside them -----------
 
 export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
   const { store } = ctx;
   host.innerHTML = '';
   const root = div('eqpanel', host);
   root.dataset['testid'] = 'eq-panel';
-
-  const title = div('ep-title', root);
-  title.textContent = 'PEQ';
+  root.appendChild(createLearnKey('peq', { className: 'is-corner ep-learn' }));
 
   let sel = store.get().ui.selected;
   let band: Band = 1; // LM: the band most often reached for first
+  const touch = (): void => followTab(ctx, 'peq');
 
-  const keysRow = div('ep-bands', root);
+  // PEQ In across the top, as on the desk.
+  const head = div('ep-head', root);
+  const peqIn = paramKey(ctx, P.peqOn(sel), 'PEQ In', touch);
+  head.appendChild(peqIn.button.el);
+
+  // Knobs stacked Width / Freq / Gain; band keys in a column beside them, HF at the top.
+  const body = div('ep-body', root);
+  const knobCol = div('ep-knobs', body);
+  const width = paramKnob(ctx, P.peqQ(sel, band), { label: 'Width', size: 52, onTouch: touch, className: 'ep-knob' });
+  const freq = paramKnob(ctx, P.peqFreq(sel, band), { label: 'Freq', size: 52, onTouch: touch, className: 'ep-knob' });
+  const gain = paramKnob(ctx, P.peqGain(sel, band), { label: 'Gain', size: 52, onTouch: touch, className: 'ep-knob' });
+  knobCol.append(width.knob.el, freq.knob.el, gain.knob.el);
+
+  const keyCol = div('ep-bands', body);
   const bandKeys: Button[] = BANDS.map((b) =>
     createButton(P.BAND_NAMES[b], {
       variant: 'plain',
       toggle: true,
       className: 'ep-band',
-      title: `Edit the ${P.BAND_NAMES[b]} band with the knobs below`,
+      title: `Edit the ${P.BAND_NAMES[b]} band with the knobs`,
       onClick: () => {
         band = b;
         rebind();
-        followTab(ctx, 'peq');
+        touch();
       },
     }),
   );
   bandKeys.forEach((k, i) => {
     k.el.style.setProperty('--band', P.bandColor(i));
     k.el.dataset['band'] = String(i);
-    keysRow.appendChild(k.el);
   });
-
-  const knobRow = div('ep-knobs', root);
-  const touch = (): void => followTab(ctx, 'peq');
-  const width = paramKnob(ctx, P.peqQ(sel, band), { label: 'Width', size: 32, onTouch: touch, className: 'ep-knob' });
-  const freq = paramKnob(ctx, P.peqFreq(sel, band), { label: 'Freq', size: 32, onTouch: touch, className: 'ep-knob' });
-  const gain = paramKnob(ctx, P.peqGain(sel, band), { label: 'Gain', size: 32, onTouch: touch, className: 'ep-knob' });
-  knobRow.append(width.knob.el, freq.knob.el, gain.knob.el);
-
-  const foot = div('ep-foot', root);
-  const peqIn = paramKey(ctx, P.peqOn(sel), 'PEQ In', touch);
-  foot.appendChild(peqIn.button.el);
+  for (const b of [...BANDS].reverse()) keyCol.appendChild(bandKeys[b]!.el);
 
   const rebind = (): void => {
     width.bind(P.peqQ(sel, band));
