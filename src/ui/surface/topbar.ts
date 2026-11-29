@@ -12,7 +12,7 @@ import { VIEW_MODES, VIEW_MODE_LABEL } from '../viewmode';
 import type { ViewMode } from '../../state/model';
 import { clearAllPafl, paflChannels } from '../../state/pafl';
 import { mixFileName, type ImportResult, type MixFile } from '../../state/serialize';
-import { toast } from '../toast';
+import { clearToastHistory, markToastsRead, onToastHistory, relativeTime, toast, toastHistory, toastIcon, unreadToastCount } from '../toast';
 import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
 import { applyPreset, currentPresetId, DESK_PRESETS, stemChannels } from '../../state/presets';
 import type { DeskPreset } from '../../presets/worship24';
@@ -514,6 +514,89 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !menu.hidden) toggleMenu(false);
+  });
+
+  // ---- bell: message history ----
+  const bellWrap = document.createElement('div');
+  bellWrap.className = 'tb-bell-wrap';
+  const bell = document.createElement('button');
+  bell.type = 'button';
+  bell.className = 'cbtn cbtn-plain tb-btn tb-btn-icon tb-bell';
+  bell.title = 'Messages';
+  bell.setAttribute('aria-label', 'Messages');
+  bell.setAttribute('aria-haspopup', 'dialog');
+  bell.setAttribute('aria-expanded', 'false');
+  bell.dataset['testid'] = 'bell';
+  bell.innerHTML =
+    '<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5a4 4 0 0 0-4 4v2.6L2.6 10.5V12h10.8v-1.5L12 8.1V5.5a4 4 0 0 0-4-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6.4 13.6a1.7 1.7 0 0 0 3.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>' +
+    '<span class="tb-bell-dot" data-testid="bell-dot" hidden></span>';
+  const bellDot = bell.querySelector<HTMLElement>('.tb-bell-dot')!;
+  const pop = document.createElement('div');
+  pop.className = 'tb-history';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Messages');
+  pop.dataset['testid'] = 'history';
+  pop.hidden = true;
+  const popHead = document.createElement('div');
+  popHead.className = 'tb-history-head';
+  const popTitle = document.createElement('span');
+  popTitle.textContent = 'Messages';
+  const clearBtn = createButton('Clear', { className: 'tb-history-clear', onClick: () => clearToastHistory() });
+  clearBtn.el.dataset['testid'] = 'history-clear';
+  popHead.append(popTitle, clearBtn.el);
+  const popList = document.createElement('ul');
+  popList.className = 'tb-history-list';
+  pop.append(popHead, popList);
+  bellWrap.append(bell, pop);
+  bar.appendChild(bellWrap);
+
+  const renderHistory = (): void => {
+    bellDot.hidden = unreadToastCount() === 0;
+    if (pop.hidden) return;
+    popList.innerHTML = '';
+    const items = toastHistory();
+    clearBtn.setDisabled(items.length === 0);
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'tb-history-empty';
+      li.textContent = 'No messages yet.';
+      popList.appendChild(li);
+      return;
+    }
+    const now = Date.now();
+    for (const r of items) {
+      const li = document.createElement('li');
+      li.className = `tb-history-item is-${r.variant}`;
+      const ic = document.createElement('span');
+      ic.className = 'tb-history-icon';
+      ic.innerHTML = toastIcon(r.variant);
+      const text = document.createElement('span');
+      text.className = 'tb-history-text';
+      text.textContent = r.text;
+      const when = document.createElement('span');
+      when.className = 'tb-history-time';
+      when.textContent = relativeTime(r.at, now);
+      li.append(ic, text, when);
+      popList.appendChild(li);
+    }
+  };
+  const toggleHistory = (open = pop.hidden): void => {
+    pop.hidden = !open;
+    bell.setAttribute('aria-expanded', String(open));
+    if (open) {
+      markToastsRead();
+      renderHistory();
+      clearBtn.el.focus();
+    } else if (pop.contains(document.activeElement)) bell.focus();
+  };
+  bell.addEventListener('click', () => toggleHistory());
+  onToastHistory(renderHistory);
+  renderHistory();
+  document.addEventListener('pointerdown', (e) => {
+    if (!pop.hidden && !bellWrap.contains(e.target as Node)) toggleHistory(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !pop.hidden) toggleHistory(false);
   });
 
   // ---- view mode (balanced / mix / process) ----

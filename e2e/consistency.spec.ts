@@ -89,27 +89,17 @@ function truncatedLabels(): string[] {
   return out;
 }
 
-function toastOverlaps(): { toasts: number; overlaps: string[]; offAnchor: number } {
-  const stack = document.querySelector('.toast-stack');
+/** Toast placement: top centre, 8 px under the top bar, never over it, newest first, at most 3. */
+function toastPlacement(): { toasts: number; gap: number; offCentre: number; overBar: number; order: string[] } {
   const toasts = Array.from(document.querySelectorAll<HTMLElement>('.toast')).filter((t) => t.checkVisibility());
-  const overlaps: string[] = [];
-  if (!stack || toasts.length === 0) return { toasts: 0, overlaps, offAnchor: 0 };
-  // The first toast sits on the screen-key row, or on the top edge of the surface in mix view.
-  const keys = document.querySelector<HTMLElement>('.region-screenkeys');
-  const anchor = keys && keys.checkVisibility() ? keys : document.querySelector<HTMLElement>('.region-surface')!;
-  const a = anchor.getBoundingClientRect();
+  const bar = document.querySelector<HTMLElement>('.region-topbar')!.getBoundingClientRect();
+  if (toasts.length === 0) return { toasts: 0, gap: 0, offCentre: 0, overBar: 0, order: [] };
   const first = toasts[0]!.getBoundingClientRect();
-  const offAnchor = Math.max(0, a.top - first.top, first.top - (a.top + 12));
-  for (const sel of ['.region-screen', '.region-chan', '.region-right', '.region-master']) {
-    const region = document.querySelector<HTMLElement>(sel);
-    if (!region || !region.checkVisibility()) continue;
-    const r = region.getBoundingClientRect();
-    for (const t of toasts) {
-      const b = t.getBoundingClientRect();
-      if (b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) overlaps.push(`${sel} x toast "${(t.textContent ?? '').trim().slice(0, 30)}"`);
-    }
-  }
-  return { toasts: toasts.length, overlaps, offAnchor: Math.round(offAnchor) };
+  const gap = Math.round(first.top - bar.bottom);
+  const offCentre = Math.round(Math.abs((first.left + first.right) / 2 - window.innerWidth / 2));
+  const overBar = toasts.filter((t) => t.getBoundingClientRect().top < bar.bottom).length;
+  const order = toasts.map((t) => (t.textContent ?? '').trim().slice(0, 12));
+  return { toasts: toasts.length, gap, offCentre, overBar, order };
 }
 
 async function openWithBand(page: Page, size: { width: number; height: number }): Promise<void> {
