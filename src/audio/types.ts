@@ -97,6 +97,8 @@ export interface EngineApi {
    * OfflineAudioContext for filter maths). The HPF is a separate block: see getHpfResponse.
    */
   getEqResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void;
+  /** Magnitude response in dB of one PEQ band alone (0 dB when the PEQ is bypassed). */
+  getBandResponse(channel: number, band: number, freqs: Float32Array, outDb: Float32Array): void;
   /**
    * Magnitude response in dB of the channel HPF block (12/18/24 dB/oct Butterworth
    * at the stored cutoff; 0 dB everywhere when off). Analytic, works before start().

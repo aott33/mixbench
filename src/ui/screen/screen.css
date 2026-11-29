@@ -4,7 +4,7 @@
   --scr-grid-strong: #2e3542;
   --scr-curve: #e9c84a;            /* summed EQ / filter curves, warm yellow like the desk */
   --scr-curve-fill: rgba(233, 200, 74, 0.16);
-  --scr-hpf-fill: rgba(154, 161, 171, 0.14);
+  --scr-hpf: #3fb950;              /* HPF block fill, green like the desk */
   --scr-dot: #ffffff;
   --rta-bar: #b9d64a;              /* RTA bars, yellow-green */
   --rta-hot: #e5484d;              /* loudest RTA band */

@@ -1,4 +1,4 @@
-// PEQ page: graph (EQ curve, band markers, shaded HPF, RTA, level meter), four band columns, RTA and In keys.
+// PEQ page: graph (per-band fills, summed EQ curve, HPF fill, band markers, RTA, level meter), four band columns, RTA and In keys.
 // Width is shown in octaves; the model stores Q.
 import type { AppState, BandType, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
@@ -57,7 +57,7 @@ export function createPeqTab(tc: TabContext): TabView {
   const st = gridStyle();
   const mc = meterColours();
   const curveCol = cssVar('--scr-curve', '#e9c84a');
-  const fillCol = cssVar('--scr-curve-fill', 'rgba(233,200,74,0.18)');
+  const hpfCol = cssVar('--scr-hpf', '#3fb950');
   const rtaCol = cssVar('--rta-bar', '#b9d64a');
   const rtaHot = cssVar('--rta-hot', '#e5484d');
   const rtaHold = cssVar('--rta-hold', '#e6e8eb');
@@ -67,6 +67,7 @@ export function createPeqTab(tc: TabContext): TabView {
   const freqs = new Float32Array(N_POINTS);
   const outDb = new Float32Array(N_POINTS);
   const hpfDb = new Float32Array(N_POINTS);
+  const bandDb = [0, 1, 2, 3].map(() => new Float32Array(N_POINTS));
   for (let i = 0; i < N_POINTS; i++) freqs[i] = 20 * Math.pow(1000, i / (N_POINTS - 1));
   let curveKey = '';
   let hpfKey = '';
@@ -103,8 +104,10 @@ export function createPeqTab(tc: TabContext): TabView {
       curveKey = key;
       try {
         ctx.engine.getEqResponse(channel, freqs, outDb);
+        bandDb.forEach((arr, i) => ctx.engine.getBandResponse(channel, i, freqs, arr));
       } catch {
         outDb.fill(0);
+        for (const arr of bandDb) arr.fill(0);
       }
       dirty = true;
     }
@@ -158,6 +161,15 @@ export function createPeqTab(tc: TabContext): TabView {
   function pointXY(b: PeqBand, p: { x0: number; x1: number; y0: number; y1: number }): [number, number] {
     return [freqToX(b.freq, p.x0, p.x1), valToY(pointGain(b), DB_LO, DB_HI, p.y0, p.y1)];
   }
+  /** Traces a response curve (dB per point) across the plot as a path. */
+  function tracePath(g: CanvasRenderingContext2D, db: Float32Array, p: { x0: number; x1: number; y0: number; y1: number }): void {
+    for (let i = 0; i < N_POINTS; i++) {
+      const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
+      const y = valToY(db[i] ?? 0, DB_LO, DB_HI, p.y0, p.y1);
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+  }
   /** y for an RTA / meter level in console units, spanning the whole plot height. */
   function levelY(meterUnits: number, p: { y0: number; y1: number }): number {
     return valToY(meterUnits, METER_MIN, METER_MAX, p.y0, p.y1);
@@ -196,50 +208,43 @@ export function createPeqTab(tc: TabContext): TabView {
       g.globalAlpha = 1;
     }
 
-    // HPF: its own block. Shade the region it removes and draw its curve dashed.
+    // Each band's own response: a translucent fill between 0 dB and its curve, so overlaps blend.
+    if (peqOn) {
+      g.globalAlpha = 0.45;
+      bandDb.forEach((db, i) => {
+        g.beginPath();
+        tracePath(g, db, p);
+        g.lineTo(p.x1, zeroY);
+        g.lineTo(p.x0, zeroY);
+        g.closePath();
+        g.fillStyle = bandCols[i] ?? '#fff';
+        g.fill();
+      });
+      g.globalAlpha = 1;
+    }
+
+    // HPF: its own block, a solid fill from the floor up to its curve.
     if (hpfOn) {
       g.beginPath();
-      for (let i = 0; i < N_POINTS; i++) {
-        const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
-        const y = valToY(hpfDb[i] ?? 0, DB_LO, DB_HI, p.y0, p.y1);
-        if (i === 0) g.moveTo(x, y);
-        else g.lineTo(x, y);
-      }
-      g.lineWidth = 1.5;
-      g.strokeStyle = st.text;
-      g.globalAlpha = 0.85;
-      g.setLineDash([4, 4]);
-      g.stroke();
-      g.setLineDash([]);
+      tracePath(g, hpfDb, p);
       g.lineTo(p.x1, p.y1);
       g.lineTo(p.x0, p.y1);
       g.closePath();
-      g.fillStyle = cssVar('--scr-hpf-fill', 'rgba(154,161,171,0.16)');
-      g.globalAlpha = 1;
+      g.fillStyle = hpfCol;
+      g.globalAlpha = 0.6;
       g.fill();
+      g.globalAlpha = 1;
     }
 
-    // PEQ curve
+    // Summed PEQ curve (without the HPF).
     g.beginPath();
-    for (let i = 0; i < N_POINTS; i++) {
-      const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
-      const y = valToY(outDb[i] ?? 0, DB_LO, DB_HI, p.y0, p.y1);
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
+    tracePath(g, outDb, p);
     g.lineWidth = 2.5;
     g.strokeStyle = peqOn ? curveCol : st.text;
     g.globalAlpha = peqOn ? 1 : 0.5;
     if (!peqOn) g.setLineDash([5, 4]);
     g.stroke();
     g.setLineDash([]);
-    if (peqOn) {
-      g.lineTo(p.x1, zeroY);
-      g.lineTo(p.x0, zeroY);
-      g.closePath();
-      g.fillStyle = fillCol;
-      g.fill();
-    }
     g.globalAlpha = 1;
 
     // Band markers: small squares in the band colour.
