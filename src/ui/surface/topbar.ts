@@ -487,7 +487,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
             toast(`Load these stems to hear them: ${res.missingStems.join(', ')}`, {
               variant: 'info',
               duration: null,
-              action: { label: 'Load stems', onClick: () => fileInput.click() },
+              action: { label: 'Load song', onClick: () => fileInput.click() },
             });
           }
         } catch (err) {
