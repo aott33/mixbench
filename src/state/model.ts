@@ -95,6 +95,8 @@ export interface UiState {
   viewMode: ViewMode;
   /** PEQ / Comp graph fills the screen region (F, double-click on empty graph). */
   graphExpanded: boolean;
+  /** PAFL mode. false (SQ default): pressing PAFL clears others. true: additive. */
+  paflAdditive: boolean;
 }
 
 export interface MixState {
@@ -159,6 +161,6 @@ export function defaultAppState(): AppState {
       main: { fader: 0.75, mute: false },
     },
     transport: { playing: false, loop: true, duration: 0 },
-    ui: { selected: 0, bank: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false },
+    ui: { selected: 0, bank: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },
   };
 }

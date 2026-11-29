@@ -2,6 +2,8 @@
 export interface LayoutRegions {
   topbar: HTMLElement; // transport, load stems, scene placeholder
   screen: HTMLElement; // touchscreen: tabs + selected channel processing
+  chanStrip: HTMLElement; // selected-channel knobs left of the screen (Gain, HPF, Gate, Comp, Pan)
+  eqStrip: HTMLElement; // selected-channel EQ knobs right of the screen (band select, Width/Freq/Gain, PEQ In)
   rotary: HTMLElement; // touch-and-turn knob beside the screen
   surface: HTMLElement; // bank buttons + 8 strips
   master: HTMLElement; // Main LR strip
@@ -18,10 +20,13 @@ export function createLayout(root: HTMLElement): LayoutRegions {
   };
   const topbar = el('region-topbar', root);
   const middle = el('region-middle', root);
+  const chanStrip = el('region-chan', middle);
   const screen = el('region-screen', middle);
-  const rotary = el('region-rotary', middle);
+  const right = el('region-right', middle);
+  const eqStrip = el('region-eq', right);
+  const rotary = el('region-rotary', right);
   const bottom = el('region-bottom', root);
   const surface = el('region-surface', bottom);
   const master = el('region-master', bottom);
-  return { topbar, screen, rotary, surface, master };
+  return { topbar, screen, chanStrip, eqStrip, rotary, surface, master };
 }
