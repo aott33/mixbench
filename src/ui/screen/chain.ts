@@ -251,8 +251,9 @@ export function createChain(ctx: UiContext): Chain {
     g.strokeStyle = ch.hpf.on ? curveCol : dim;
     g.stroke();
     if (ch.hpf.on) {
-      g.lineTo(w, h);
-      g.lineTo(0, h);
+      const z = valToY(0, -30, 6, 2, h - 2);
+      g.lineTo(w, z);
+      g.lineTo(0, z);
       g.closePath();
       g.fillStyle = cssVar('--scr-hpf', '#3fb950');
       g.globalAlpha = 0.6;

@@ -223,17 +223,21 @@ export function createPeqTab(tc: TabContext): TabView {
       g.globalAlpha = 1;
     }
 
-    // HPF: its own block, a solid fill from the floor up to its curve.
+    // HPF: its own block. Shade what it removes: between its curve and 0 dB.
     if (hpfOn) {
+      g.save();
+      g.beginPath();
+      g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
+      g.clip();
       g.beginPath();
       tracePath(g, hpfDb, p);
-      g.lineTo(p.x1, p.y1);
-      g.lineTo(p.x0, p.y1);
+      g.lineTo(p.x1, zeroY);
+      g.lineTo(p.x0, zeroY);
       g.closePath();
       g.fillStyle = hpfCol;
       g.globalAlpha = 0.6;
       g.fill();
-      g.globalAlpha = 1;
+      g.restore();
     }
 
     // Summed PEQ curve (without the HPF).
