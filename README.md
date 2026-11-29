@@ -1,4 +1,22 @@
-# Mixbench
+<h1 align="center">Mixbench</h1>
+
+<p align="center"><b>Practice mixing on a real-feeling console, right in your browser.</b></p>
+
+<p align="center">
+  <a href="https://aott33.github.io/mixbench/">
+    <img alt="Open Mixbench in your browser" src="https://img.shields.io/badge/%E2%96%B6%20%20Open%20Mixbench-aott33.github.io%2Fmixbench-3ec7c1?style=for-the-badge&labelColor=121417">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/aott33/mixbench/actions/workflows/deploy.yml"><img alt="Deploy status" src="https://github.com/aott33/mixbench/actions/workflows/deploy.yml/badge.svg"></a>
+  <img alt="Free and open source, MIT" src="https://img.shields.io/badge/licence-MIT-f2a541">
+  <img alt="No install, runs in Chrome" src="https://img.shields.io/badge/no%20install-runs%20in%20Chrome-46a758">
+</p>
+
+<p align="center"><a href="https://aott33.github.io/mixbench/"><b>https://aott33.github.io/mixbench/</b></a></p>
+
+---
 
 Mixbench is a free, browser-based practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practice gain staging, HPF, EQ, gating and compression with a workflow modelled on SQ-series consoles.
 
