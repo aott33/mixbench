@@ -393,8 +393,8 @@
 }
 /* Compact strips (process view): smaller number cell and name so six characters still fit. */
 @container (max-width: 60px) {
-  .strip-num { width: 14px; font-size: 10px; }
-  .strip-name { font-size: 10px; letter-spacing: -0.03em; padding: 0; }
+  .strip-num { display: none; } /* the minimap row above carries the numbers */
+  .strip-name { font-size: 10px; letter-spacing: -0.02em; padding: 0 2px; }
 }
 
 /* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights
@@ -723,6 +723,13 @@ body.is-dragging .drop-overlay { display: grid; }
 
 /* The topbar must fit at the 1100 px minimum width: drop the scene placeholder
    and the brand subtitle on narrow windows. */
+/* Up to 1400 px the bar must also hold the PAFL chip: every control tightens by
+   the same amount through the tokens, so the row stays uniform. */
+@media (max-width: 1400px) {
+  .topbar { gap: 8px; --ctl-pad-x: 8px; }
+  .tb-time { min-width: 104px; }
+  .tb-pafl-text { max-width: 120px; }
+}
 @media (max-width: 1365px) {
   .tb-scene { display: none; }
   .brand-sub { display: none; }

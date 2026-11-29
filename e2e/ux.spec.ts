@@ -196,7 +196,8 @@ test('export then import round trip, with missing-stem notice and a single undo 
   await page.getByTestId('load-files').setInputFiles([
     { name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) },
   ]);
-  await expect.poll(async () => (await ch(page, 0)).name).toBe('Kick');
+  // The preset already names channel 1 "Kick": wait for the stem itself.
+  await expect.poll(async () => (await ch(page, 0)).stemId).toBe('01_Kick.wav');
   await page.evaluate(() =>
     (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
       d.mix.channels[0]!.preamp.gainDb = 30;
