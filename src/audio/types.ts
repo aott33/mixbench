@@ -8,7 +8,7 @@ export const COMP_PROCESSOR = 'foh-compressor';
 export const GATE_PROCESSOR = 'foh-gate';
 export const METER_PROCESSOR = 'foh-meter';
 
-/** main -> compressor worklet */
+/** main -> compressor worklet. thresholdDb here is dBFS (ChannelStrip converts from console units). */
 export interface CompParamsMessage {
   type: 'params';
   params: CompState & { scHpfHz: number }; // scHpfHz <= 20 means side-chain HPF off
@@ -20,10 +20,14 @@ export interface CompMeterMessage {
   grDb: number;
 }
 
-/** main -> gate worklet */
+/**
+ * main -> gate worklet. thresholdDb here is dBFS (ChannelStrip converts from
+ * console units). hpf1Hz is the channel HPF's first-order section for the
+ * 18 dB/oct slope (<= 0 off); it filters the audio before the gate.
+ */
 export interface GateParamsMessage {
   type: 'params';
-  params: GateState & { scHpfHz: number; scLpfHz: number };
+  params: GateState & { scHpfHz: number; scLpfHz: number; hpf1Hz: number };
 }
 /** gate worklet -> main, ~30 Hz */
 export interface GateMeterMessage {
@@ -80,8 +84,14 @@ export interface EngineApi {
   position(): number;
   seek(seconds: number): void;
   /**
-   * Combined magnitude response in dB of HPF + PEQ for a channel, as currently set in the store.
-   * Works before start() (uses an internal OfflineAudioContext for filter maths).
+   * Magnitude response in dB of the PEQ alone (4 bands, 0 dB when bypassed) for a
+   * channel, as currently set in the store. Works before start() (uses an internal
+   * OfflineAudioContext for filter maths). The HPF is a separate block: see getHpfResponse.
    */
   getEqResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void;
+  /**
+   * Magnitude response in dB of the channel HPF block (12/18/24 dB/oct Butterworth
+   * at the stored cutoff; 0 dB everywhere when off). Analytic, works before start().
+   */
+  getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void;
 }
