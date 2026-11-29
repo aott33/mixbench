@@ -4,10 +4,10 @@ import type { Store } from '../state/store';
 import type { AppState, ChannelState, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';
 import { isGroupMuted } from '../state/mutegroups';
-import { faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
+import { dbToGain, faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
 import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
 import { hpfResponse } from './dsp/hpf';
-import { logSweep, peakOf, pinkNoise, sine, trimGainForPeak } from './testsignals';
+import { logSweep, peakOf, pinkNoise, sine, SONG_PEAK_DB, trimGainForPeak } from './testsignals';
 import { METER_PROCESSOR, SPECTRUM_BINS, SPECTRUM_FFT_SIZE } from './types';
 import { loadWorklets } from './worklets/index';
 import type { ChannelMeters, EngineApi, MeterSnapshot, MeterMessage, StemInfo } from './types';
@@ -471,6 +471,27 @@ export class Engine implements EngineApi {
   }
 
   // ---- stems ----------------------------------------------------------------
+
+  /**
+   * Trim a song's stems as one group: the loudest stem peaks at SONG_PEAK_DB and
+   * the rest keep their level relative to it, like mics on a real stagebox.
+   */
+  setSongTrim(stemIds: string[]): void {
+    let peak = 0;
+    for (const id of stemIds) {
+      const st = this.stems.get(id);
+      if (st) peak = Math.max(peak, dbToGain(st.info.peakDb));
+    }
+    if (peak <= 0) return;
+    const trim = dbToGain(SONG_PEAK_DB) / peak;
+    for (const id of stemIds) {
+      const st = this.stems.get(id);
+      if (st) st.trim = trim;
+    }
+    for (const rt of this.channels) {
+      if (rt.strip && rt.stem && stemIds.includes(rt.stem.info.id)) rt.strip.setTrim(trim);
+    }
+  }
 
   async loadFiles(files: File[]): Promise<StemInfo[]> {
     const ctx = this.ensureContext();

@@ -79,6 +79,8 @@ const ctx: UiContext = {
         failed.push(f.name);
       }
     }
+    // Files loaded together are one song: trim them as a group so each keeps its natural level.
+    if (stems.length > 0) engine.setSongTrim(stems.map((s) => s.id));
     const newIds = new Set(stems.map((s) => s.id));
     let replaced: string[] = [];
 
