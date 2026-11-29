@@ -2,6 +2,7 @@
 // about 10 times a second, the last 15 s kept, in console units (0 = -18 dBFS).
 import type { MeterSnapshot } from '../audio/types';
 import { PK_DBFS, toMeter } from '../ui/meterscale';
+import { MIN_DB } from '../audio/dsp/math';
 
 export const MONITOR_HZ = 10;
 export const MONITOR_SECONDS = 15;
@@ -51,7 +52,7 @@ export class MeterMonitor implements MeterHistory {
       const m = meters.channels[ch];
       // The 1.5 s hold catches peaks that fall between two samples.
       const db = m ? Math.max(m.inPeakDb, m.inHoldDb) : -Infinity;
-      this.peaks[ch]![i] = Number.isFinite(db) ? toMeter(db) : -Infinity;
+      this.peaks[ch]![i] = Number.isFinite(db) && db > MIN_DB ? toMeter(db) : -Infinity; // MIN_DB is the engine's silence
     }
     this.head = (i + 1) % this.cap;
     if (this.count < this.cap) this.count++;

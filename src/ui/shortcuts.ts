@@ -11,6 +11,7 @@ export const SHORTCUTS: ReadonlyArray<[keys: string[], what: string]> = [
   [['S'], 'PAFL the selected channel'],
   [['Space'], 'Play / pause'],
   [['V'], 'Next view mode'],
+  [['L'], 'Learn panel (Esc collapses it)'],
   [['F'], 'Expand the PEQ or Comp graph'],
   [['Esc'], 'Disarm Copy / Paste / Reset, collapse the graph'],
   [['Ctrl+Z', 'Ctrl+Shift+Z'], 'Undo, redo'],

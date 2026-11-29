@@ -5,6 +5,7 @@ import { faderPosToDb, clamp } from '../audio/dsp/math';
 import { paflChannels } from '../state/pafl';
 import { mutedThenUnmuted, paflSeen, selectedChannels, visitedLayerAndBack, type LessonEvent } from './events';
 import { PK_METER, type MeterHistory } from './monitor';
+import type { LearnCardId } from '../learn/cards';
 
 export interface LevelDef {
   level: number;
@@ -42,8 +43,8 @@ export interface Lesson {
   /** One line. "{ch}" is replaced with the target channel's name. */
   task: string;
   needsSong: boolean;
-  /** Learn card ids (src/ui/learn) this lesson links to. */
-  learnCards: string[];
+  /** Learn cards (src/learn/cards.ts) this lesson links to. */
+  learnCards: LearnCardId[];
   /** Channel the task is about, for the task text; null when none fits. */
   target?: (state: Readonly<AppState>) => number | null;
   /** The lesson raises one channel's Gain over Pk when it starts (see pickHotChannel). */
@@ -120,7 +121,7 @@ const findYourWay: Lesson = {
   intro: 'Each strip is one input: name, Mute, Sel, PAFL, fader.\nSel (select) puts that channel on the screen.\nLayer keys A to F swap which 24 channels the strips show.',
   task: 'Press Sel on three different channels, then layer key B and back to A.',
   needsSong: false,
-  learnCards: ['sel', 'layers'],
+  learnCards: ['layers', 'fader'],
   check(_state, _meters, history) {
     const sels = selectedChannels(history.events).length;
     const layers = visitedLayerAndBack(history.events);
@@ -175,7 +176,7 @@ const readTheMeters: Lesson = {
   intro: 'Strip meters read in console units: 0 is healthy, +12 is hot.\nPk lights when a channel is about to clip.\nOne channel is too hot right now.',
   task: 'Play the song, find the channel hitting Pk and press its Sel.',
   needsSong: false,
-  learnCards: ['metering'],
+  learnCards: ['meters'],
   hotChannel: true,
   check(state, _meters, history) {
     if (history.target === null) return { done: false, hint: NO_SOURCE_HINT };
@@ -194,7 +195,7 @@ const setGain: Lesson = {
   intro: 'Gain is the first control in the chain: how much signal comes in.\nAim for peaks between 0 and +12 on the input meter.\nToo low is noisy, too high clips.',
   task: 'Play, select {ch} and set Gain on the Preamp tab so its peaks sit between 0 and +12.',
   needsSong: true,
-  learnCards: ['preamp', 'metering'],
+  learnCards: ['preamp', 'meters'],
   target: leadVocal,
   check(state, meters, _history) {
     const target = leadVocal(state);
@@ -262,7 +263,7 @@ const gainVsFader: Lesson = {
   intro: 'Gain sets the level into the channel; the fader sets the level into the mix.\nWith gains right, faders sit near 0 and the mix keeps headroom.',
   task: 'With no channel hitting Pk, balance the band with faders between -10 and +5 and Main at 0.',
   needsSong: true,
-  learnCards: ['fader', 'main'],
+  learnCards: ['fader', 'mainlr'],
   check(state, meters, _history) {
     const assigned = assignedChannels(state);
     if (assigned.length === 0) return { done: false, hint: NO_SOURCE_HINT };

@@ -35,8 +35,9 @@ Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or en
 - Touch-and-turn rotary edits the focused value. Copy / Paste / Reset, mute groups on soft keys, desk presets, mix export and import, undo.
 - Transport: play, stop, loop, scrubber. Test signals (pink noise, 1 kHz sine, sweep) when you have no stems.
 - Audio stays on your computer. Nothing is uploaded.
+- Learn: "?" keys open a short card on any block; the Learn key (L) opens a course of short lessons the app checks as you work (levels 1 Newcomer and 2 Beginner so far). Progress stays in this browser and can be exported.
 
-Not yet: channel libraries, scenes, persistence, practice scenarios, Learn panel, tutorials. Tested in Chrome.
+Not yet: channel libraries, scenes, persistence, practice scenarios, course levels 3 to 5. Tested in Chrome.
 
 ## How to get songs
 
@@ -56,6 +57,7 @@ Press `?` in the app for the full list.
 | M, S | Mute, PAFL the selected channel |
 | Space | Play / pause |
 | V | Next view mode |
+| L | Learn panel (Esc collapses it) |
 | F, Esc | Expand / collapse the PEQ or Comp graph |
 | Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
 | Arrows | Nudge the focused value (Shift = fine) |
