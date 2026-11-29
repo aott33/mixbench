@@ -102,8 +102,8 @@ const ctx: UiContext = {
           }
           if (rest.length > 0) {
             // songs hook: pack stems carry channel / name hints
-            const placed = opts.hints ? placeSongStems(d, rest, opts.hints) : assignStemsToDesk(d, rest);
-            onNamed = placed.matched + ('pinned' in placed ? placed.pinned : 0);
+            const placed = opts.hints ? placeSongStems(d, rest, opts.hints) : { pinned: 0, ...assignStemsToDesk(d, rest) };
+            onNamed = placed.matched + placed.pinned;
             const first = placed.channels[0];
             if (first !== undefined && d.mix.channels[d.ui.selected]?.source === 'none') d.ui.selected = first;
           }

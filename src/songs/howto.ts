@@ -16,7 +16,7 @@ export const HOW_TO_GET_SONGS_STEPS: readonly HowToStep[] = [
     title: 'Download a free multitrack',
     body:
       'Sites such as the Cambridge Music Technology multitrack library (cambridge-mt.com/ms/mtk) offer full multitracks for mixing practice. ' +
-      'Download a song, unzip it, then use Load folder or drag the folder onto the page. ' +
+      'Download the zip and drop it on the page (no need to unzip), or use Load stems and pick the zip. ' +
       'Files named Kick, Snare, OH L, Bass, LeadVox and so on land on the matching desk channels.',
   },
   {
