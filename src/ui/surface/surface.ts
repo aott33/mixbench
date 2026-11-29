@@ -85,6 +85,7 @@ class Strip {
   private readonly head: HTMLDivElement;
   private readonly numEl: HTMLDivElement;
   private readonly nameEl: HTMLDivElement;
+  private lastStem: string | null = null;
   private readonly srcEl: HTMLSpanElement;
   private readonly mute: Button;
   private readonly sel: Button;
@@ -282,9 +283,11 @@ class Strip {
       this.numEl.textContent = String(ch.id + 1);
       this.meterIn.resetPk();
     }
-    if (ch.name !== this.lastName) {
+    if (ch.name !== this.lastName || ch.stemId !== this.lastStem) {
       this.lastName = ch.name;
+      this.lastStem = ch.stemId;
       this.nameEl.textContent = ch.name;
+      this.nameEl.title = `${ch.stemId ? `File: ${ch.stemId}. ` : ''}Double-click to rename`;
     }
     if (ch.color !== this.lastColor) {
       this.lastColor = ch.color;
