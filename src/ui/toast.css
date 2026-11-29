@@ -7,13 +7,13 @@
   position: fixed;
   right: 12px;
   bottom: 12px;
-  z-index: 200;
+  z-index: 140; /* over dialogs (120), under the top bar's menu (150) */
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   pointer-events: none;
-  max-width: min(440px, 90vw);
+  max-width: min(520px, 90vw);
 }
 .toast-stack.is-anchored { bottom: auto; }
 .toast {

@@ -566,7 +566,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const layerButtons: Button[] = [];
   for (let l = 0; l < NUM_LAYERS; l++) {
     const b = createButton(layerName(l), {
-      variant: 'accent',
+      variant: 'sel', // the chosen layer lights teal, as any selection does
       toggle: true,
       sub: '',
       className: 'layer-key',

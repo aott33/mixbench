@@ -391,6 +391,11 @@
 @container (max-width: 95px) {
   .strip-src { display: none; }
 }
+/* Compact strips (process view): smaller number cell and name so six characters still fit. */
+@container (max-width: 60px) {
+  .strip-num { width: 14px; font-size: 10px; }
+  .strip-name { font-size: 10px; letter-spacing: -0.03em; padding: 0; }
+}
 
 /* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights
    green), PAFL (round grey key with its label beside it). */
