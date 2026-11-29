@@ -442,3 +442,6 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .master-meter-wrap { padding-bottom: 14px; }
 .mode-process .master-title { height: 20px; line-height: 20px; }
 .mode-process .bank-hint { display: none; }
+/* Short throw: only the unity mark fits legibly beside the track. */
+.mode-process .fader-mark:not(.is-unity) { display: none; }
+.mode-process .fader-scale { width: 18px; }

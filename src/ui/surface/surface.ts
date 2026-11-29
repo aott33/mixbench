@@ -206,7 +206,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   div('bank-spacer', bankRow);
   const hint = div('bank-hint', bankRow);
   hint.innerHTML =
-    '<kbd>1</kbd>-<kbd>8</kbd> Sel &nbsp; <kbd>M</kbd> Mute &nbsp; <kbd>S</kbd> PAFL &nbsp; <kbd>[</kbd> <kbd>]</kbd> Bank &nbsp; <kbd>Space</kbd> Play';
+    '<kbd>1</kbd>-<kbd>8</kbd> Sel &nbsp; <kbd>M</kbd> Mute &nbsp; <kbd>S</kbd> PAFL &nbsp; <kbd>[</kbd> <kbd>]</kbd> Bank &nbsp; <kbd>Space</kbd> Play &nbsp; <kbd>V</kbd> View';
 
   const stripsEl = div('strips', root);
   const strips: Strip[] = [];

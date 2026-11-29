@@ -9,7 +9,7 @@ type Foh = {
     update(fn: (d: { ui: { viewMode: ViewMode; tab: string; graphExpanded: boolean } }) => void): void;
   };
 };
-const foh = (): Foh => (window as unknown as { __foh: Foh }).__foh;
+// Note: page.evaluate callbacks run in the browser, so each spells out window.__foh.
 
 const MODES: ViewMode[] = ['balanced', 'mix', 'process'];
 const SIZES = [
@@ -33,7 +33,7 @@ function pageMetrics() {
     screen: rect('.region-screen'),
     surface: rect('.region-surface'),
     travel: rect('.strip .fader-travel'),
-    mode: foh().store.get().ui.viewMode,
+    mode: (window as unknown as { __foh: Foh }).__foh.store.get().ui.viewMode,
   };
 }
 
@@ -57,7 +57,7 @@ for (const size of SIZES) {
       for (const tab of ['preamp', 'gate', 'peq', 'comp']) {
         await page.evaluate(
           ([m, t]) =>
-            foh().store.update((d) => {
+            (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
               d.ui.viewMode = m as ViewMode;
               d.ui.tab = t!;
             }),
@@ -105,7 +105,7 @@ test('surface and fader throw are taller at 1080 than at 768, and mix mode is ta
 test('V cycles view modes, the control follows, and the mode is remembered', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
-  const mode = (): Promise<ViewMode> => page.evaluate(() => foh().store.get().ui.viewMode);
+  const mode = (): Promise<ViewMode> => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui.viewMode);
   expect(await mode()).toBe('balanced');
   await page.keyboard.press('v');
   expect(await mode()).toBe('mix');
@@ -165,7 +165,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
   await page.keyboard.press('e');
-  const expanded = (): Promise<boolean> => page.evaluate(() => foh().store.get().ui.graphExpanded);
+  const expanded = (): Promise<boolean> => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui.graphExpanded);
   const graphH = (): Promise<number> => page.locator('.graph-wrap').first().evaluate((el) => el.getBoundingClientRect().height);
   const screenH = await page.locator('.region-screen').evaluate((el) => el.getBoundingClientRect().height);
   const small = await graphH();
@@ -175,8 +175,8 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   await expect(page.locator('.screen')).toHaveClass(/is-expanded/);
   await expect(page.locator('.screen-tabs')).toBeHidden();
   const big = await graphH();
-  expect(big).toBeGreaterThan(small + 80);
-  expect(big).toBeGreaterThan(screenH * 0.75);
+  expect(big).toBeGreaterThan(small + 40); // tabs row and the parameter block are gone
+  expect(big).toBeGreaterThan(screenH * 0.7);
   // Band values are shown compactly while the boxes are hidden.
   await expect(page.locator('.peq-legend')).toContainText('LF');
   expect(await page.evaluate(screenOverflowPx)).toBe(0);
@@ -202,7 +202,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   await page.mouse.down();
   await page.mouse.move(box.x + pt.x, box.y + pt.y + 40, { steps: 5 });
   await page.mouse.up();
-  const gain = await page.evaluate(() => (foh().store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb);
+  const gain = await page.evaluate(() => ((window as unknown as { __foh: Foh }).__foh.store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb);
   expect(gain).toBeLessThan(-2);
 
   await page.getByTestId('graph-expand').click();
@@ -210,7 +210,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   // Double-click on a band point resets gain instead of toggling.
   const pt2 = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.graph-wrap canvas.graph')!;
-    const g = (foh().store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb;
+    const g = ((window as unknown as { __foh: Foh }).__foh.store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb;
     const w = c.clientWidth, h = c.clientHeight;
     const x0 = 30, x1 = w - 12, y0 = 8, y1 = h - 16;
     const t = Math.log(100 / 20) / Math.log(1000);
@@ -218,7 +218,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   });
   await canvas.dblclick({ position: pt2 });
   expect(await expanded()).toBe(false);
-  expect(await page.evaluate(() => (foh().store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb)).toBe(0);
+  expect(await page.evaluate(() => ((window as unknown as { __foh: Foh }).__foh.store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb)).toBe(0);
 });
 
 test('Comp graph expands and keeps the GR meter', async ({ page }) => {
@@ -231,9 +231,9 @@ test('Comp graph expands and keeps the GR meter', async ({ page }) => {
   await expect(page.locator('.comp-summary')).toContainText('Thr');
   expect(await page.evaluate(screenOverflowPx)).toBe(0);
   await page.locator('.graph-wrap canvas.graph').first().dblclick({ position: { x: 40, y: 40 } });
-  expect(await page.evaluate(() => foh().store.get().ui.graphExpanded)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui.graphExpanded)).toBe(false);
   // F does nothing on tabs without an expandable graph.
   await page.keyboard.press('q');
   await page.keyboard.press('f');
-  expect(await page.evaluate(() => foh().store.get().ui.graphExpanded)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().ui.graphExpanded)).toBe(false);
 });

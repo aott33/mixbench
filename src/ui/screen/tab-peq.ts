@@ -55,7 +55,7 @@ export function createPeqTab(tc: TabContext): TabView {
   // ---- Graph ----------------------------------------------------------------
   const gb = block(root, 'Equaliser', { grow: true });
   const legend = el('div', 'blk-hint', gb.head);
-  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click: reset gain.';
+  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click a point: reset gain. Double-click empty space or F: expand.';
   const gw = el('div', 'graph-wrap is-draggable', gb.el);
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);

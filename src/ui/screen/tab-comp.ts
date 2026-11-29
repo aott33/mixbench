@@ -121,7 +121,7 @@ export function createCompTab(tc: TabContext): TabView {
   });
 
   hist.onDraw((g, cw, ch) => {
-    const p = plotArea(cw, ch, { l: 4, r: 26, t: 4, b: 4 });
+    const p = plotArea(cw, ch, { l: 4, r: 26, t: 6, b: 8 });
     g.save();
     g.lineWidth = 1;
     g.font = mc.font;
