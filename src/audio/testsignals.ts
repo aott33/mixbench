@@ -24,7 +24,7 @@ export function trimGainForPeak(peak: number): number {
 }
 
 /** Scale in place so the peak is exactly 1.0 (no-op for silence). */
-export function normalise(data: Float32Array): Float32Array {
+export function normalise<T extends Float32Array>(data: T): T {
   const p = peakOf(data);
   if (p > 0 && p !== 1) {
     const s = 1 / p;
@@ -50,7 +50,7 @@ function makeRandom(seed: number): () => number {
  * 20 Hz to 20 kHz at 44.1-48 kHz sample rates. Peak normalised to 1.0.
  * The first part of the buffer is discarded so the filter has settled.
  */
-export function pinkNoise(length: number, seed = 0x5eed): Float32Array {
+export function pinkNoise(length: number, seed = 0x5eed): Float32Array<ArrayBuffer> {
   const out = new Float32Array(length);
   const rnd = makeRandom(seed);
   let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
@@ -71,7 +71,7 @@ export function pinkNoise(length: number, seed = 0x5eed): Float32Array {
 }
 
 /** Sine with an integer number of cycles so it loops without a click. Peak 1.0. */
-export function sine(sampleRate: number, freqHz: number, seconds: number): Float32Array {
+export function sine(sampleRate: number, freqHz: number, seconds: number): Float32Array<ArrayBuffer> {
   const cycles = Math.max(1, Math.round(freqHz * seconds));
   const length = Math.max(1, Math.round((cycles * sampleRate) / freqHz));
   const out = new Float32Array(length);
@@ -90,7 +90,7 @@ export function logSweep(
   f0 = 20,
   f1 = 20000,
   fadeMs = 20,
-): Float32Array {
+): Float32Array<ArrayBuffer> {
   const length = Math.max(2, Math.round(sampleRate * seconds));
   const out = new Float32Array(length);
   const T = length / sampleRate;
@@ -109,7 +109,7 @@ export function logSweep(
 }
 
 /** Single-sample click (impulse) followed by silence; handy for timing tests. */
-export function click(sampleRate: number, seconds = 1): Float32Array {
+export function click(sampleRate: number, seconds = 1): Float32Array<ArrayBuffer> {
   const out = new Float32Array(Math.max(1, Math.round(sampleRate * seconds)));
   out[0] = 1;
   return out;
