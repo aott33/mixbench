@@ -44,6 +44,7 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 8. I load a practice scenario ("Boomy room", "Hot gains", "Lead vocal buried") and fix it, with hints and a check button.
 9. I can A/B: bypass any processing block, or the whole channel, instantly.
 10. I can solo (PAFL) a channel to hear it alone.
+11. As a new tech, I can open a short explanation of any block (preamp, HPF, gate, PEQ, compressor, fader, PAFL, Main LR) that tells me what it is, why it's there, and what each control does, and I can follow guided tutorials that walk me through it on real audio.
 
 ## Success criteria
 
@@ -58,8 +59,13 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 | M1 | Audio engine, stem loading, 16 channels, faders, mute, pan, meters, Main LR, transport |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor tabs with graphs and GR meter |
 | M3 | Gate, PAFL, bypass/A-B, channel libraries, scenes, persistence |
-| M4 | Practice scenarios, room simulation, hints |
-| M5 | Polish: keyboard shortcuts, tablet touch, onboarding, test-signal generator |
+| M4 | Practice scenarios, room simulation, hints, Learn panel (per-block explanations) |
+| M5 | Polish: keyboard shortcuts, tablet touch, onboarding, guided tutorials, test-signal generator |
+
+## Backlog
+
+- **Learn panel and tutorials (user story 11).** Every processing tab and surface control gets a "?" that opens a plain-language explanation: what the component is, its purpose in the signal chain, what each control does, typical starting values, and common mistakes. Topics: signal flow overview, preamp gain and gain staging, pad and polarity, HPF, gate, PEQ (bands, Q, shelf vs bell), compressor (threshold, ratio, attack, release, knee, makeup, reading GR), fader vs gain, pan, mute, PAFL, Main LR, metering. Guided tutorials walk through one task step by step on the user's stems or test signals, highlighting the control to touch and checking the result (e.g. "Set gain on the kick", "Tame a dynamic vocal with the compressor"). Content lives in data files so it can be edited without touching UI code.
+- **Church layout preset.** Recreate the user's real console layers (channel names, order, colours, layer split) and typical processing as a loadable preset, from photos of the board.
 
 ## Open questions
 
