@@ -1,7 +1,4 @@
-// Desk presets: channel names, colours and mute groups laid out like a real
-// desk. Pure: operates on a state draft. A preset never touches sources,
-// faders, mutes or processing, so it can be applied over a loaded desk (the
-// topbar asks first when stems are loaded).
+// Desk presets: channel names, colours and mute groups. Never touches sources, faders or processing.
 import type { AppState, MixState } from './model';
 import { defaultChannel } from './model';
 import type { DeskPreset } from '../presets/worship24';

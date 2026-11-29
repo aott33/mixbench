@@ -1,9 +1,4 @@
-// Fader layers as data: 6 layers (A-F) of 24 strip slots, each holding an input
-// channel id or null (an unassigned slot). Pure; unit tested. The surface reads
-// the current layer's slots to decide which channel each strip shows, so a
-// preset or import can recreate a real console's layer split by setting
-// mix.layers. No import from model.ts so the two files stay cycle-free;
-// callers pass NUM_CHANNELS.
+// Fader layers: 6 layers (A-F) of 24 strip slots, each an input channel id or null. Pure.
 
 export const NUM_LAYERS = 6;
 export const STRIPS_PER_LAYER = 24;

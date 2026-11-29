@@ -1,6 +1,4 @@
-// Channel HPF: 12 / 18 / 24 dB/oct Butterworth designs shared by the engine
-// (which builds them from BiquadFilterNodes plus a first-order stage in the gate
-// worklet), the response graphs and the tests. Pure, DOM-free.
+// Channel HPF: 12 / 18 / 24 dB/oct Butterworth designs shared by the engine, the graphs and the tests.
 import type { HpfSlope } from '../../state/model';
 
 /** Section Qs of each Butterworth design, all at the same cutoff. */

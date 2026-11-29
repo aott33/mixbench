@@ -1,9 +1,5 @@
-// Rotary knob. Drag vertically, Shift = fine, wheel, arrow keys,
-// double-click / Alt-click resets. Draws on a small canvas.
-//
-// Linear or log ranges. User changes quantise to `step` (Shift: step/10) like
-// the screen's value boxes, so a Gain knob moves in whole dB and a frequency
-// knob in percent. set() from state is never quantised.
+// Rotary knob on a small canvas: drag, wheel, arrow keys, double-click / Alt-click reset.
+// User changes quantise to `step` (Shift: step/10); set() from state does not.
 import './controls.css';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
 import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
@@ -101,7 +97,7 @@ export function createKnob(opts: KnobOptions): Knob {
 
   const el = document.createElement('div');
   el.className = 'knob' + (opts.className ? ' ' + opts.className : '');
-  el.title = `${WHEEL_HINT} Drag up or down (Shift = fine). Alt-click resets.`;
+  el.title = `${WHEEL_HINT} Drag up or down (Shift = fine).`;
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
 

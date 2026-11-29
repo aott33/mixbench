@@ -1,8 +1,4 @@
-// PAFL (listen) key rule. Pure: operates on a state draft, no DOM or audio.
-//
-// Console default (ui.paflAdditive = false): PAFL is one-at-a-time. Pressing
-// PAFL on a channel clears PAFL on every other channel; pressing it again on
-// the lit channel clears it. In additive mode each key toggles independently.
+// PAFL key rule: one-at-a-time by default (console), additive when ui.paflAdditive. Pure.
 import type { AppState } from './model';
 
 /** Apply a PAFL key press for channel `ch` to the draft. Returns the new PAFL state of that channel. */

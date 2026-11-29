@@ -1,6 +1,4 @@
-// Real-time analyser maths for the PEQ page: FFT bins -> 1/3-octave bands
-// (25 Hz to 16 kHz, ISO centre frequencies) with power summing, plus a
-// peak-hold with a hold time and a fast decay. Pure; no DOM, no audio.
+// RTA maths for the PEQ page: FFT bins to 1/3-octave bands with peak hold. Pure.
 
 /** Nominal 1/3-octave centres shown on the RTA, lowest first. */
 export const RTA_BANDS_HZ: readonly number[] = [

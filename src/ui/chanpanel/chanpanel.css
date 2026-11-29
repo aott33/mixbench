@@ -65,8 +65,10 @@
 
 /* ---- right: PEQ band keys, Width / Freq / Gain, PEQ In ---- */
 .eqpanel {
+  height: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: space-evenly;
   gap: 6px;
   padding: 6px;
   min-width: 0;

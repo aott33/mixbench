@@ -1,11 +1,5 @@
-// Copy / Paste / Reset of a channel's processing, like the console's Copy,
-// Paste and Reset keys followed by a Sel press. Pure: operates on channel
-// state; the surface holds the clipboard and the armed key (ui.armed).
-//
-// "Processing" is everything the Sel'd channel's screen edits: preamp (gain,
-// trim, pad, polarity), HPF, gate, PEQ, compressor and pan. Name, colour,
-// source, fader, mute and PAFL are not part of it, so pasting onto a channel
-// never changes what it plays or how loud it is.
+// Copy / Paste / Reset of a channel's processing (preamp, HPF, gate, PEQ, comp, pan).
+// Name, colour, source, fader, mute and PAFL are left alone. Pure.
 import type { ArmedKey, ChannelState, CompState, GateState, HpfState, PeqState, PreampState } from './model';
 import { defaultChannel } from './model';
 

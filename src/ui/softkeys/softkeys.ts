@@ -1,8 +1,4 @@
-// Soft keys, as the row of assignable keys on the console: PFL Clear, one mute
-// key per mute group (lit red while the group is muted), and two keys the
-// desk has that Mixbench does not do yet (TAP tempo, REC), shown disabled so a
-// volunteer learns where they live. Also the mute-group editor dialog opened
-// from the topbar's More menu.
+// Soft keys: PFL Clear, one mute key per mute group, TAP and REC (disabled). Also the mute-group editor.
 import './softkeys.css';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';

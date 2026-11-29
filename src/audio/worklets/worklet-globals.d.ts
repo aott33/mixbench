@@ -1,6 +1,4 @@
-// Ambient types for the AudioWorkletGlobalScope. lib.dom.d.ts only declares the main-thread side
-// (AudioWorkletNode); the processor base class and its globals are missing, so we declare them here.
-// Only the worklet entry files use these.
+// Ambient types for AudioWorkletGlobalScope, which lib.dom.d.ts does not declare.
 
 interface AudioWorkletProcessorImpl {
   readonly port: MessagePort;

@@ -70,8 +70,12 @@
 .tb-menu-item.is-current { background: rgba(62, 199, 193, 0.1); }
 .tb-menu-item.is-current > span:first-child::before { content: '✓ '; color: var(--accent); }
 
-/* 1100 px minimum width: Export / Import move into the More menu and the rest
-   tightens so the bar stays on one line (e2e/ux.spec.ts checks the page width). */
+/* Now loaded song, first line of the More menu. */
+.tb-menu .songs-now { display: block; padding: 6px 10px 4px; }
+.tb-menu .songs-now[hidden] { display: none; }
+
+/* 1100 px minimum width: Export / Import and the test signals move into the More
+   menu and the rest tightens so the bar stays on one line (e2e/ux.spec.ts). */
 .tb-menu-item-narrow { display: none; }
 @media (max-width: 1280px) {
   .topbar { gap: 8px; padding: 6px 10px; }
@@ -79,7 +83,7 @@
   .scrub { min-width: 44px; }
   .tb-pafl { padding-left: 8px; }
   .tb-pafl-text { max-width: 72px; }
-  .tb-group-mix { display: none; }
+  .tb-group-mix, .tb-group-sig { display: none; }
   .tb-menu-item-narrow { display: flex; }
   /* Every control in the bar tightens by the same amount. */
   .topbar { --ctl-pad-x: 7px; --ctl-tracking: 0.02em; }

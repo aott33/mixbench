@@ -1,9 +1,5 @@
-// Selected-channel touchscreen, laid out like the console's processing screen:
-// a title bar (channel tab, page name, Current/Next scene, mix being edited),
-// the signal-chain block column on the left and the active page in the main
-// area. The screen keys under the screen can swap the whole area for the
-// Meters page. Re-renders the page DOM only when ui.tab or ui.selected changes;
-// otherwise the view updates values in place. Live meters are read in rAF.
+// Selected-channel touchscreen: title bar, chain column and the active page.
+// The page DOM is rebuilt only when ui.tab or ui.selected changes; meters are read in rAF.
 import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';

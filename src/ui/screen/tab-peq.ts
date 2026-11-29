@@ -1,8 +1,4 @@
-// PEQ page, laid out like the console: a big graph (log frequency grid, the
-// summed EQ curve with fill, square band markers, the HPF region shaded, a
-// 1/3-octave RTA behind the curve and a level meter on the right edge), then
-// four band columns (LF / LM / HM / HF) with Width, Freq and Gain boxes (each
-// with a position bar), type icons on LF and HF, and the RTA and In keys.
+// PEQ page: graph (EQ curve, band markers, shaded HPF, RTA, level meter), four band columns, RTA and In keys.
 // Width is shown in octaves; the model stores Q.
 import type { AppState, BandType, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
@@ -128,11 +124,11 @@ export function createPeqTab(tc: TabContext): TabView {
   // ---- Graph ----------------------------------------------------------------
   const top = el('div', 'peq-top', root);
   const gw = el('div', 'graph-wrap peq-graph', top);
-  gw.title = 'Drag a band marker: frequency and gain. Wheel over a marker: width. Double-click a marker: reset gain. Double-click empty space or F: expand.';
+  gw.title = 'Drag a marker: freq and gain. Wheel over it: width. Double-click it: reset gain. Double-click empty space or F: expand.';
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
   const notice = outNotice(gw, 'PEQ');
-  // Compact per-band readout shown over the graph while expanded (the band columns are hidden then).
+  // Per-band readout over the graph while expanded (the band columns are hidden then).
   const bandLegend = el('div', 'peq-legend', gw);
   const bandLegendItems = [0, 1, 2, 3].map((i) => {
     const item = el('span', 'peq-legend-band', bandLegend);

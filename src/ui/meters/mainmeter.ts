@@ -1,7 +1,4 @@
-// Main L/R meter column between the screen and the EQ knobs, like the desk:
-// two LED ladders labelled Pk, +12, +6, +3, 0, -3, -6, -9, -12, -16, -20, -40
-// (console units), a PAFL lamp (lit while a solo is active; the ladder then
-// shows the PAFL bus) and a Talk key (not in Mixbench yet).
+// Main L/R meter column beside the screen: two LED ladders, a PAFL lamp and a Talk key (not in Mixbench yet).
 import './meters.css';
 import type { UiContext } from '../context';
 import { clearAllPafl } from '../../state/pafl';

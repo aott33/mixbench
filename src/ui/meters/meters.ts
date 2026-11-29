@@ -1,7 +1,5 @@
-// Meters screen (screen key "Meters"): one bar meter for every input channel,
-// grouped by fader layer, plus Main L/R. Two canvases: a static layer with
-// names, colours and the dB scale (redrawn when names/layers/size change) and a
-// dynamic layer with the bars (redrawn every frame, allocation-free).
+// Meters screen: a bar meter for every input channel by layer, plus Main L/R.
+// Static layer (names, scale) and a dynamic layer (bars, redrawn every frame, allocation-free).
 import './meters.css';
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';

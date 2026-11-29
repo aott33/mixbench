@@ -1,6 +1,4 @@
-// Compressor tab: transfer curve with live dot, vertical GR meter, scrolling
-// GR history strip, and parameters. Levels are console units (0 = -18 dBFS,
-// +18 = full scale), the same scale as the meters and the threshold.
+// Compressor tab: transfer curve, GR meter, GR history and parameters. Levels are console meter units.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
@@ -32,7 +30,6 @@ export function createCompTab(tc: TabContext): TabView {
   let inDb = -120;
   let grDb = 0;
 
-  // ---- Transfer + history block -----------------------------------------------
   const tb = block(root, 'Transfer', { grow: true });
   const row = el('div', 'blk-row blk-fill', tb.el);
   const gw = el('div', 'graph-wrap', row);
@@ -47,7 +44,7 @@ export function createCompTab(tc: TabContext): TabView {
   const history = new History(HISTORY_SAMPLES, 0);
   const expandBtn = addExpandButton(gw, ctx);
   const notice = outNotice(gw, 'Comp');
-  // Settings summary in the block head while expanded (parameter boxes hidden).
+  // Summary in the block head while expanded (the parameter boxes are hidden).
   const summary = el('div', 'comp-summary', tb.head);
   let summaryKey = '';
   const toggleExpanded = (e: Event): void => {
@@ -66,7 +63,6 @@ export function createCompTab(tc: TabContext): TabView {
     g.beginPath();
     g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
     g.clip();
-    // Unity
     g.strokeStyle = st.gridStrong;
     g.setLineDash([3, 3]);
     g.beginPath();
@@ -74,7 +70,6 @@ export function createCompTab(tc: TabContext): TabView {
     g.lineTo(p.x1, p.y0);
     g.stroke();
     g.setLineDash([]);
-    // Curve
     const n = Math.floor(p.x1 - p.x0);
     g.beginPath();
     for (let i = 0; i <= n; i++) {
@@ -90,7 +85,6 @@ export function createCompTab(tc: TabContext): TabView {
     g.globalAlpha = on ? 1 : 0.5;
     g.stroke();
     g.globalAlpha = 1;
-    // Threshold marker
     const tx = Math.round(valToX(thr, LO, HI, p.x0, p.x1)) + 0.5;
     g.strokeStyle = on ? curveCol : st.text;
     g.globalAlpha = 0.6;
@@ -101,7 +95,6 @@ export function createCompTab(tc: TabContext): TabView {
     g.stroke();
     g.setLineDash([]);
     g.globalAlpha = 1;
-    // Live dot at (in, in + gr)
     if (inDb > LO - 10) {
       const dx = valToX(inDb, LO, HI, p.x0, p.x1);
       const dy = valToY(inDb + grDb, LO, HI, p.y0, p.y1);
@@ -158,7 +151,6 @@ export function createCompTab(tc: TabContext): TabView {
     g.restore();
   });
 
-  // ---- GR meter block -------------------------------------------------------
   const mb = block(root, 'GR', { width: 96 });
   mb.el.classList.add('comp-gr');
   const grWrap = el('div', 'meter-wrap blk-fill', mb.el);
@@ -184,7 +176,6 @@ export function createCompTab(tc: TabContext): TabView {
     }
   });
 
-  // ---- Parameters -----------------------------------------------------------
   const pb = block(root, 'Compressor', { width: 330 });
   addResetButton(pb, ctx, channel, 'comp');
   w.toggle(P.compOn(channel), pb.head);
@@ -199,7 +190,7 @@ export function createCompTab(tc: TabContext): TabView {
   w.toggle(P.compKnee(channel), toggles);
   w.toggle(P.compDetector(channel), toggles);
   const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'For a lead vocal aim for 3 to 8 dB of gain reduction on loud phrases, then add Gain to make up for it. Threshold is on the meter scale.';
+  hint.textContent = 'Aim for 3 to 8 dB of gain reduction on loud phrases, then add Gain to make up for it.';
 
   let lastCap = '';
   const view: TabView = {

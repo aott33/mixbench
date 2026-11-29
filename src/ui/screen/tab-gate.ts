@@ -1,6 +1,4 @@
-// Gate tab: transfer graph with live dot, open LED, GR bar, and parameters.
-// Levels on this tab are console units (0 = -18 dBFS, +18 = full scale), the
-// same scale as the meters and the threshold.
+// Gate tab: transfer graph, open LED, GR bar and parameters. Levels are console meter units.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
@@ -32,7 +30,6 @@ export function createGateTab(tc: TabContext): TabView {
   const curveCol = cssVar('--scr-curve', '#3ec7c1');
   const dotCol = cssVar('--scr-dot', '#ffffff');
 
-  // ---- Transfer graph -------------------------------------------------------
   const gb = block(root, 'Transfer', { grow: true });
   const gw = el('div', 'graph-wrap', gb.el);
   const graph = new Canvas2D(gw, 'graph');
@@ -50,7 +47,6 @@ export function createGateTab(tc: TabContext): TabView {
     g.beginPath();
     g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
     g.clip();
-    // Unity reference
     g.strokeStyle = st.gridStrong;
     g.setLineDash([3, 3]);
     g.beginPath();
@@ -58,7 +54,6 @@ export function createGateTab(tc: TabContext): TabView {
     g.lineTo(valToX(X_HI, X_LO, X_HI, p.x0, p.x1), valToY(X_HI, Y_LO, X_HI, p.y0, p.y1));
     g.stroke();
     g.setLineDash([]);
-    // Curve
     const n = Math.floor(p.x1 - p.x0);
     g.beginPath();
     for (let i = 0; i <= n; i++) {
@@ -74,7 +69,6 @@ export function createGateTab(tc: TabContext): TabView {
     g.globalAlpha = on ? 1 : 0.5;
     g.stroke();
     g.globalAlpha = 1;
-    // Threshold marker
     const tx = Math.round(valToX(thr, X_LO, X_HI, p.x0, p.x1)) + 0.5;
     g.strokeStyle = on ? curveCol : st.text;
     g.globalAlpha = 0.6;
@@ -85,7 +79,6 @@ export function createGateTab(tc: TabContext): TabView {
     g.stroke();
     g.setLineDash([]);
     g.globalAlpha = 1;
-    // Live dot
     if (dotIn > X_LO - 10) {
       const dx = valToX(dotIn, X_LO, X_HI, p.x0, p.x1);
       const dy = valToY(dotIn + dotGr, Y_LO, X_HI, p.y0, p.y1);
@@ -107,7 +100,6 @@ export function createGateTab(tc: TabContext): TabView {
     g.restore();
   });
 
-  // ---- Status block: LED + GR bar -------------------------------------------
   const sb = block(root, 'Status', { width: 104 });
   const led = el('div', 'led', sb.el);
   led.textContent = 'Open';
@@ -123,7 +115,6 @@ export function createGateTab(tc: TabContext): TabView {
     const y = 8;
     g.fillStyle = mc.bg;
     g.fillRect(x, y, barW, h);
-    // GR grows downwards from the top (0 dB).
     const t = Math.min(1, Math.max(0, gr / GR_MIN));
     g.fillStyle = cssVar('--accent-2', '#f2a541');
     g.fillRect(x, y, barW, Math.round(t * h));
@@ -136,7 +127,6 @@ export function createGateTab(tc: TabContext): TabView {
     }
   });
 
-  // ---- Parameters -----------------------------------------------------------
   const pb = block(root, 'Gate', { width: 236 });
   addResetButton(pb, ctx, channel, 'gate');
   w.toggle(P.gateOn(channel), pb.head);
@@ -147,7 +137,7 @@ export function createGateTab(tc: TabContext): TabView {
   w.box(P.gateHold(channel), grid);
   w.box(P.gateRelease(channel), grid);
   const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'Signal below threshold is turned down by Depth. Hold keeps it open after the signal drops. Threshold is on the meter scale (0 = meter 0).';
+  hint.textContent = 'Below Threshold the signal drops by Depth. Hold keeps the gate open after the signal falls.';
 
   let lastOpen: boolean | null = null;
   let lastCap = '';

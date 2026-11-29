@@ -1,6 +1,4 @@
-// The desk behaves like a labelled church console: worship-band preset on
-// startup, stems land on the channel whose name fits, soft keys (PFL Clear,
-// mute groups), Copy / Paste / Reset + Sel, and the desk-lights meter style.
+// Labelled desk: worship preset, stems land on named channels, soft keys, Copy / Paste / Reset, desk-lights meters.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */

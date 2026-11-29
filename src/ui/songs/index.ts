@@ -1,10 +1,4 @@
-// Songs feature entry points for the rest of the UI.
-//
-// Hook-up (after the UI polish lands):
-//   top bar:      mountSongsButton(group, ctx)          a "Songs" key that opens the dialog
-//                 mountNowLoaded(bar)                   "Now loaded: Title by Artist (licence)"
-//   welcome card: a button calling openSongsDialog(ctx)
-//   More menu:    an item calling openSongsDialog(ctx)
+// Songs feature entry points: top bar key, now-loaded line, dialog opener.
 import type { UiContext } from '../context';
 import { createButton, type Button } from '../widgets/button';
 import { nowLoaded, nowLoadedText, onNowLoadedChange } from '../../songs/nowloaded';
@@ -58,11 +52,7 @@ export function mountNowLoaded(container: HTMLElement): () => void {
   };
 }
 
-/**
- * Install the feature: a window hook (window.__mixbenchSongs) that tests and
- * the console can use to open the dialog until the top-bar key exists, and
- * "#songs" in the URL opens it on load.
- */
+/** window.__mixbenchSongs for tests and the console; "#songs" in the URL opens the dialog. */
 export function mountSongs(ctx: UiContext): void {
   const api = { open: () => openSongsDialog(ctx), expandZipFiles, nowLoadedText };
   (window as unknown as { __mixbenchSongs: typeof api }).__mixbenchSongs = api;

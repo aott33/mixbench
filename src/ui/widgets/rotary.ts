@@ -1,11 +1,9 @@
-// Big touch-and-turn knob beside the screen. Edits whichever value box is
-// focused (see valuebox.ts). Drag or wheel to turn; arrow keys nudge the
-// focused value (Shift = fine). Shows "Touch a value" when nothing is focused.
+// Touch-and-turn knob at the end of the screen keys. Edits the focused value box (valuebox.ts).
 import type { UiContext } from '../context';
-import { dragPixelsForRange, getFocusedValueBox, onValueBoxFocus, RESET_HINT, wheelSteps, type ValueBox, type WheelAcc } from './valuebox';
+import { dragPixelsForRange, getFocusedValueBox, onValueBoxFocus, wheelSteps, type ValueBox, type WheelAcc } from './valuebox';
 import '../screen/screen.css';
 
-const KNOB_PX = 108;
+const KNOB_FALLBACK_PX = 52;
 const FINE_FACTOR = 0.1;
 const START_ANGLE = (135 * Math.PI) / 180; // 7:30 o'clock
 const SWEEP = (270 * Math.PI) / 180;
@@ -27,37 +25,33 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   root.className = 'rotary is-idle';
   root.tabIndex = -1;
 
-  const label = document.createElement('div');
-  label.className = 'rotary-label';
   const canvas = document.createElement('canvas');
   canvas.className = 'rotary-knob';
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'slider');
   canvas.setAttribute('aria-label', 'Rotary');
+  canvas.title = 'Touch a value, then drag or scroll here to turn it. Arrow keys nudge, Shift = fine, double-click resets.';
+  const text = document.createElement('div');
+  text.className = 'rotary-text';
+  const label = document.createElement('div');
+  label.className = 'rotary-label';
   const value = document.createElement('div');
   value.className = 'rotary-value';
-  const hint = document.createElement('div');
-  hint.className = 'rotary-hint';
-  hint.textContent = `Drag or scroll to turn. Arrows nudge, Shift = fine. ${RESET_HINT}.`;
-  canvas.title = `Drag up or down or scroll to turn the focused value. ${RESET_HINT}.`;
-
-  root.appendChild(label);
-  root.appendChild(canvas);
-  root.appendChild(value);
-  root.appendChild(hint);
+  text.append(label, value);
+  root.append(canvas, text);
   el.appendChild(root);
 
-  const g = canvas.getContext("2d");
+  const g = canvas.getContext('2d');
   if (!g) return;
   const cx: CanvasRenderingContext2D = g;
 
   let dpr = 1;
+  let size = KNOB_FALLBACK_PX;
   const resize = (): void => {
     dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(KNOB_PX * dpr);
-    canvas.height = Math.round(KNOB_PX * dpr);
-    canvas.style.width = `${KNOB_PX}px`;
-    canvas.style.height = `${KNOB_PX}px`;
+    size = Math.round(canvas.getBoundingClientRect().width) || KNOB_FALLBACK_PX;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
     draw();
   };
 
@@ -75,7 +69,7 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   let lastIdle = !box;
 
   function draw(): void {
-    const w = KNOB_PX;
+    const w = size;
     const c = w / 2;
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
     cx.clearRect(0, 0, w, w);
@@ -84,23 +78,20 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     lastT = t;
     lastIdle = idle;
 
-    const rTrack = c - 5;
-    // Track
-    cx.lineWidth = 5;
+    const rTrack = c - 3;
+    cx.lineWidth = 3;
     cx.lineCap = 'round';
     cx.strokeStyle = colours.track;
     cx.beginPath();
     cx.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP);
     cx.stroke();
-    // Value arc
     if (!idle && t > 0) {
       cx.strokeStyle = colours.arc;
       cx.beginPath();
       cx.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP * t);
       cx.stroke();
     }
-    // Knob body
-    const rBody = c - 14;
+    const rBody = c - 8;
     const grad = cx.createRadialGradient(c - rBody * 0.3, c - rBody * 0.4, rBody * 0.1, c, c, rBody);
     grad.addColorStop(0, '#343a44');
     grad.addColorStop(1, colours.body);
@@ -111,19 +102,17 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     cx.lineWidth = 1;
     cx.strokeStyle = colours.bodyEdge;
     cx.stroke();
-    // Grip ring
     cx.strokeStyle = 'rgba(0,0,0,0.35)';
     cx.beginPath();
-    cx.arc(c, c, rBody - 6, 0, Math.PI * 2);
+    cx.arc(c, c, rBody * 0.72, 0, Math.PI * 2);
     cx.stroke();
-    // Pointer
     const a = START_ANGLE + SWEEP * (idle ? 0.5 : t);
-    cx.lineWidth = 3;
+    cx.lineWidth = 2.5;
     cx.lineCap = 'round';
     cx.strokeStyle = idle ? colours.dim : colours.pointer;
     cx.beginPath();
-    cx.moveTo(c + Math.cos(a) * (rBody - 22), c + Math.sin(a) * (rBody - 22));
-    cx.lineTo(c + Math.cos(a) * (rBody - 5), c + Math.sin(a) * (rBody - 5));
+    cx.moveTo(c + Math.cos(a) * rBody * 0.3, c + Math.sin(a) * rBody * 0.3);
+    cx.lineTo(c + Math.cos(a) * (rBody - 3), c + Math.sin(a) * (rBody - 3));
     cx.stroke();
   }
 
@@ -166,7 +155,7 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     if (t !== lastT || lastIdle) draw();
   });
 
-  // ---- Pointer: vertical drag turns the knob --------------------------------
+  // Vertical drag turns the knob.
   let dragging = false;
   let startY = 0;
   let startT = 0;
@@ -203,7 +192,6 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   };
   canvas.addEventListener('pointerup', end);
   canvas.addEventListener('pointercancel', end);
-  // Double-click the knob resets the focused value, like a console knob press-and-hold; Alt-click too.
   canvas.addEventListener('dblclick', () => box?.reset());
 
   const wheelAcc: WheelAcc = { v: 0 };
@@ -217,7 +205,7 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
     { passive: false },
   );
 
-  // ---- Keyboard: arrows nudge the focused value anywhere on the page --------
+  // Arrow keys nudge the focused value from anywhere on the page.
   document.addEventListener('keydown', (e) => {
     if (!box || isTextInput(e.target)) return;
     if (e.metaKey || e.ctrlKey) return;

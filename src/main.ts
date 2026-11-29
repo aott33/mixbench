@@ -197,7 +197,7 @@ installKeyboard(ctx);
 installHistoryKeys(ctx);
 mountHints(ctx);
 mountWelcome(root, ctx);
-mountSongs(ctx); // songs hook: window.__mixbenchSongs (dialog opener for tests; the top bar button comes later)
+mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
 
 // Handy for debugging and e2e tests.
 (window as unknown as { __foh: unknown }).__foh = { store, engine };

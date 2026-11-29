@@ -1,12 +1,4 @@
-// Global keyboard shortcuts (see SPEC "Accessibility and input").
-// 1-8 select the first eight strips of the current layer, , and . move Sel to the
-// previous / next assigned strip on the layer, [ ] previous / next layer (A-F),
-// Q/W/E/R/T/Y tabs (signal order), M mute, S PAFL, Space play/pause,
-// V cycles view modes, F expands the PEQ/Comp graph, Esc disarms an armed
-// Copy / Paste / Reset key or collapses the graph.
-//
-// Arrow keys are deliberately not used here: the rotary (widgets/rotary.ts)
-// nudges the focused value box with them, and faders use them when focused.
+// Global keyboard shortcuts (SPEC "Accessibility and input"). Arrow keys belong to the rotary and faders.
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
 import { canExpandGraph, nextViewMode } from '../viewmode';

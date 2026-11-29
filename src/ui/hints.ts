@@ -1,6 +1,4 @@
-// One-off coaching hints. Currently: the "quiet first play" hint, shown once
-// per session the first time Play starts with stems loaded and every stem
-// channel still at Gain 0 dB (sources arrive about -12 on the meter).
+// One-off hints. The quiet-first-play hint shows once, when Play starts with every stem at Gain 0 dB.
 import type { AppState } from '../state/model';
 import type { UiContext } from './context';
 import { toast } from './toast';

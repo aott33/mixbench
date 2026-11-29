@@ -203,27 +203,26 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .app.mode-process { grid-template-rows: auto minmax(0, 1fr) clamp(216px, 30vh, 360px); }
 
 .region-topbar { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 48px; }
-/* Middle row: selected-channel knobs | touchscreen | EQ knobs over the rotary.
-   Mirrors the console: knobs left of the screen act on the selected channel,
-   the PEQ section and touch-and-turn rotary sit to its right. */
+/* Middle row, as on the console: selected-channel knobs | touchscreen | Main meter | PEQ knobs. */
 .region-middle {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 84px 156px;
+  grid-template-columns: 132px minmax(0, 1fr) 84px 170px;
   gap: var(--gap);
   min-height: 0;
 }
 .region-chan, .region-right, .region-mainmeter { min-height: 0; min-width: 0; }
 .region-chan, .region-eq, .region-rotary, .region-mainmeter, .region-screenkeys { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-.region-right { display: flex; flex-direction: column; gap: var(--gap); }
-.region-eq { flex: none; }
-.region-rotary { flex: 1 1 auto; min-height: 0; }
-/* Screen column: the touchscreen over its row of screen keys. */
+.region-right { display: flex; flex-direction: column; }
+.region-eq { flex: 1 1 auto; min-height: 0; }
+/* Screen column: the touchscreen over the screen keys, with the rotary at the right end of the key row. */
 .region-screen-col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
 .region-screen { flex: 1 1 auto; }
-.region-screenkeys { flex: none; min-height: 38px; }
+.region-screen-foot { display: flex; align-items: stretch; gap: var(--gap); flex: none; min-height: 38px; }
+.region-screenkeys { flex: 1 1 auto; min-width: 0; }
+.region-rotary { flex: none; }
 /* mix: faders take everything; the screen is a one-line readout strip, no panels. */
 .app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
-.app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screenkeys { display: none; }
+.app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screen-foot { display: none; }
 .region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
 .region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
 .region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
@@ -233,16 +232,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 @media (max-height: 820px) {
   .app { --gap: 6px; --pad: 6px; }
   .region-topbar { min-height: 42px; }
-  /* The rotary's hint line goes first when the right column is short. */
-  .app:not(.mode-process) .region-rotary .rotary-hint { display: none; }
-  .app:not(.mode-process) .region-rotary .rotary { gap: 6px; padding: 6px; }
+  .region-screen-foot { min-height: 32px; }
 }
 /* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
 @media (max-width: 1280px) {
-  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 148px; }
-}
-@media (max-height: 820px) {
-  .region-screenkeys { min-height: 32px; }
+  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 160px; }
 }
 
 /* ---- welcome ---- */

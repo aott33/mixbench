@@ -1,7 +1,5 @@
-// Top bar: app name, transport, position scrubber, PAFL chip, stem loading,
-// "Add test signal", mix export/import, a "More" menu and the view-mode switch.
-// Results and errors are reported with toasts (ui/toast.ts).
-// Every user gesture here makes sure the engine's AudioContext is started.
+// Top bar: transport, scrubber, PAFL chip, loading, export/import, More menu, bell and view mode.
+// Every gesture here makes sure the AudioContext is started.
 import './surface.css';
 import './topbar.css';
 import type { UiContext } from '../context';
@@ -18,8 +16,10 @@ import { applyPreset, currentPresetId, DESK_PRESETS, stemChannels } from '../../
 import type { DeskPreset } from '../../presets/worship24';
 import { openMuteGroupEditor } from '../softkeys/softkeys';
 import { otherStripMeters, STRIP_METERS_LABEL } from '../stripmeters';
+import { mountNowLoaded, mountSongsButton, openSongsDialog } from '../songs';
+import { isZipFile } from '../../songs/zip';
 
-export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.';
+export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.';
 
 /** Export/import plumbing supplied by main.ts (it knows the engine's stem names). */
 export interface MixIo {
@@ -92,10 +92,15 @@ function entryFile(entry: FileSystemFileEntry): Promise<File | null> {
   return new Promise((resolve) => entry.file(resolve, () => resolve(null)));
 }
 
+/** Audio files and zips of them are loadable; zips are unpacked by ctx.loadFiles. */
+export function isLoadableFile(f: File): boolean {
+  return isAudioFile(f) || isZipFile(f);
+}
+
 async function collect(entry: FileSystemEntry, out: File[], depth: number): Promise<void> {
   if (entry.isFile) {
     const f = await entryFile(entry as FileSystemFileEntry);
-    if (f && isAudioFile(f)) out.push(f);
+    if (f && isLoadableFile(f)) out.push(f);
   } else if (entry.isDirectory && depth < 6) {
     if (entry.name.startsWith('.')) return;
     const kids = await readAllEntries(entry as FileSystemDirectoryEntry);
@@ -103,7 +108,7 @@ async function collect(entry: FileSystemEntry, out: File[], depth: number): Prom
   }
 }
 
-/** Audio files from a drop, recursing into folders where the browser allows it. */
+/** Audio files and zips from a drop, recursing into folders where the browser allows it. */
 export async function filesFromDataTransfer(dt: DataTransfer): Promise<File[]> {
   const out: File[] = [];
   const items = Array.from(dt.items ?? []);
@@ -114,7 +119,7 @@ export async function filesFromDataTransfer(dt: DataTransfer): Promise<File[]> {
     for (const e of entries) if (e) await collect(e, out, 0);
     if (out.length > 0 || entries.some((e) => e)) return sortFiles(out);
   }
-  for (const f of Array.from(dt.files)) if (isAudioFile(f)) out.push(f);
+  for (const f of Array.from(dt.files)) if (isLoadableFile(f)) out.push(f);
   return sortFiles(out);
 }
 
@@ -268,9 +273,10 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
 
   // ---- add test signal ----
   const sigGroup = group();
+  sigGroup.classList.add('tb-group-sig');
   const sig = document.createElement('select');
   sig.className = 'tb-select';
-  sig.title = 'Put a test signal on the first empty channel and select it';
+  sig.title = 'Test signal on the first empty channel';
   sig.setAttribute('aria-label', 'Add test signal');
   sig.dataset['testid'] = 'add-test-signal';
   const placeholder = new Option('Add test signal…', '', true, true);
@@ -293,7 +299,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
   fileInput.multiple = true;
-  fileInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a';
+  fileInput.accept = 'audio/*,.wav,.flac,.mp3,.ogg,.aif,.aiff,.m4a,.zip';
   fileInput.hidden = true;
   fileInput.dataset['testid'] = 'load-files';
   const dirInput = document.createElement('input');
@@ -320,13 +326,14 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   dirInput.addEventListener('change', onPick(dirInput));
   const loadBtn = createButton('Load stems', {
     className: 'tb-btn',
-    title: 'Choose audio files (or drop them anywhere on the page)',
+    title: 'Choose audio files or a zip (or drop them anywhere on the page)',
     onClick: () => {
       void ensureStarted();
       fileInput.click();
     },
   });
   loadGroup.append(loadBtn.el, fileInput, dirInput);
+  mountSongsButton(loadGroup, ctx, 'tb-btn');
 
   // ---- export / import mix ----
   const mixGroup = group();
@@ -337,7 +344,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   importInput.dataset['testid'] = 'import-file';
   const exportBtn = createButton('Export', {
     className: 'tb-btn',
-    title: 'Save the mix (all channel settings) as a JSON file. Audio is not included.',
+    title: 'Save all channel settings as a JSON file (no audio)',
     onClick: () => {
       if (!io) return;
       try {
@@ -352,7 +359,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   exportBtn.el.dataset['testid'] = 'export-mix';
   const importBtn = createButton('Import', {
     className: 'tb-btn',
-    title: 'Load a mix saved with Export (.json). One undo step.',
+    title: 'Load a mix saved with Export',
     onClick: () => importInput.click(),
   });
   importBtn.el.dataset['testid'] = 'import-mix';
@@ -394,7 +401,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   moreWrap.className = 'tb-more';
   const moreBtn = createButton('More', {
     className: 'tb-btn tb-more-btn has-chevron',
-    title: 'Load folder, undo, redo, scenes',
+    title: 'Songs, load folder, undo, redo, desk presets',
     onClick: () => toggleMenu(),
   });
   moreBtn.el.setAttribute('aria-haspopup', 'menu');
@@ -423,14 +430,23 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     menu.appendChild(b);
     return b;
   };
+  mountNowLoaded(menu);
+  menuItem('Songs…', 'Load a song from a link, or how to get multitracks', () => openSongsDialog(ctx));
   menuItem('Load folder…', 'Choose a folder of stems', () => {
     void ensureStarted();
     dirInput.click();
   });
-  // Export / Import live here too; on narrow windows the bar buttons are hidden (topbar.css).
+  // Narrow windows: Export / Import and the test signals move in here (topbar.css).
   if (io) {
     menuItem('Export mix…', 'Save all channel settings as JSON', () => exportBtn.el.click(), false, 'tb-menu-item-narrow');
     menuItem('Import mix…', 'Load a mix saved with Export', () => importInput.click(), false, 'tb-menu-item-narrow');
+  }
+  for (const k of ['pink', 'sine', 'sweep'] as const) {
+    menuItem(`Add ${TEST_SIGNAL_LABEL[k].toLowerCase()}`, 'Test signal on the first empty channel', () => {
+      void (async () => {
+        if (await ensureStarted()) addTestSignal(ctx, k);
+      })();
+    }, false, 'tb-menu-item-narrow');
   }
   const undoItem = menuItem('Undo', 'Ctrl+Z', () => {
     if (!store.undo()) toast('Nothing to undo', { duration: 1500, id: 'history' });
@@ -480,15 +496,15 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     presetItems.set(p.id, item);
   }
   heading('Surface');
-  const groupsItem = menuItem('Edit mute groups…', 'Soft keys: name groups and tick their channels', () => openMuteGroupEditor(ctx));
+  const groupsItem = menuItem('Edit mute groups…', 'Name groups and tick their channels', () => openMuteGroupEditor(ctx));
   groupsItem.dataset['testid'] = 'edit-mute-groups';
   const metersItem = menuItem('Strip meters', '', () => {
     store.update((d) => (d.ui.stripMeters = otherStripMeters(d.ui.stripMeters)), { history: false });
   });
   metersItem.dataset['testid'] = 'toggle-strip-meters';
 
-  menuItem('Help: resetting values', 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset', () =>
-    toast('Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset.', { duration: 8000 }),
+  menuItem('Help: resetting values', 'Double-click a knob or fader to reset it', () =>
+    toast('Double-click a knob or fader to reset it. Double-click a value to type it, Alt-click to reset it.', { duration: 8000 }),
   );
   moreWrap.append(moreBtn.el, menu);
   bar.appendChild(moreWrap);
@@ -506,7 +522,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       }
       const mode = st.ui.stripMeters;
       const hint = metersItem.querySelector('.tb-menu-hint');
-      if (hint) hint.textContent = `${STRIP_METERS_LABEL[mode]} now. Switch to ${STRIP_METERS_LABEL[otherStripMeters(mode)].toLowerCase()}${mode === 'bars' ? ' lights (Pk and signal LEDs only)' : ' (bar meters beside the faders)'}`;
+      if (hint) hint.textContent = `${STRIP_METERS_LABEL[mode]} now. Switch to ${STRIP_METERS_LABEL[otherStripMeters(mode)].toLowerCase()}`;
     }
   }
   document.addEventListener('pointerdown', (e) => {
@@ -609,8 +625,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const viewButtons = new Map<ViewMode, HTMLButtonElement>();
   const VIEW_TITLE: Record<ViewMode, string> = {
     balanced: 'Screen and faders share the window',
-    mix: 'Tall faders, screen collapsed to a readout strip',
-    process: 'Tall screen, compact fader strips',
+    mix: 'Tall faders, one-line screen',
+    process: 'Tall screen, short faders',
   };
   for (const m of VIEW_MODES) {
     const b = document.createElement('button');

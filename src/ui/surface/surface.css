@@ -726,12 +726,10 @@ body.is-dragging .drop-overlay { display: grid; }
 /* Up to 1400 px the bar must also hold the PAFL chip: every control tightens by
    the same amount through the tokens, so the row stays uniform. */
 @media (max-width: 1400px) {
-  .topbar { gap: 8px; --ctl-pad-x: 8px; }
-  .tb-time { min-width: 104px; }
-  .scrub { min-width: 96px; }
-  .tb-pafl-text { max-width: 104px; }
-}
-@media (max-width: 1365px) {
+  .topbar { gap: 6px; --ctl-pad-x: 8px; }
+  .tb-time { min-width: 100px; }
+  .scrub { min-width: 72px; }
+  .tb-pafl-text { max-width: 88px; }
   .tb-scene { display: none; }
   .brand-sub { display: none; }
   .tb-status { max-width: 160px; }

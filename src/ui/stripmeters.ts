@@ -1,6 +1,4 @@
-// Strip meter style (bars / desk LEDs): parsing, per-viewer persistence and the
-// signal-LED colour rule. Pure apart from the storage helpers, which take the
-// storage object so they can be unit-tested without a DOM.
+// Strip meter style (bars / desk LEDs): parsing, persistence and the signal-LED colour rule.
 import { STRIP_METERS, type StripMeters } from '../state/model';
 import { toMeter, ZONE_RED, ZONE_YELLOW } from './meterscale';
 import { signalLit } from './widgets/meter';

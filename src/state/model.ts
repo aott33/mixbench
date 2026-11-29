@@ -1,9 +1,5 @@
-// Pure data types for the mix. No DOM or Web Audio in this file.
-//
-// Level conventions: the console's dynamics thresholds are in console units
-// (dBu-style, where 0 = -18 dBFS and +18 = full scale), the same scale the
-// meters display. The model stores them that way; the engine converts to dBFS
-// when it talks to the worklets (see CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
+// Pure data types for the mix. Dynamics thresholds are console meter units (0 = -18 dBFS);
+// the engine converts to dBFS (CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
 import type { MuteGroup } from './mutegroups';
 import { defaultLayers, type Layers } from './layers';
 

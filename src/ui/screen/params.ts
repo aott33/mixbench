@@ -1,10 +1,5 @@
-// Parameter descriptors for the selected channel. Ranges follow the console
-// (SQ Reference Guide) and SPEC.md. Each factory takes the channel index so
-// boxes bind to the selected channel. Exported factory names are stable: the
-// fader surface's knob panel imports them too.
-//
-// Level units: gate/comp thresholds are console units (0 = -18 dBFS, +18 = full
-// scale), the same scale the meters display. The engine converts to dBFS.
+// Parameter descriptors for the selected channel. Ranges follow the console and SPEC.md.
+// Gate/comp thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { AppState, BandType, ChannelState, HpfSlope } from '../../state/model';
 import { HPF_SLOPES } from '../../state/model';
 import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';

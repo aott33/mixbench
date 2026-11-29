@@ -64,7 +64,7 @@ test('a broken file reports an error, the others load, and the duration is kept'
 
   // Non-audio files: one clear message.
   await files.setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
-  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.' })).toBeVisible();
+  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.' })).toBeVisible();
   // Success toasts go after 5 s; errors stay until closed.
   await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 1 stem' })).toHaveCount(0, { timeout: 7000 });
   await page.waitForTimeout(5500);

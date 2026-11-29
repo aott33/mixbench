@@ -1,7 +1,4 @@
-// Test signal generators. Pure functions returning Float32Array so they can be
-// unit tested in Node. All generators are normalised to a peak of 1.0; the
-// channel trim then scales them (like stems) so they sit at TARGET_PEAK_DB
-// before the preamp.
+// Test signal generators. Pure Float32Array output, normalised to a peak of 1.0.
 import { dbToGain } from './dsp/math';
 
 /** Level every source is trimmed to before the preamp (see SPEC "Preamp"). */

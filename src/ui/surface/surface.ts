@@ -1,18 +1,5 @@
-// Fader surface: layer keys A-F (left, fixed), 24 channel strips of the current
-// layer (scroll horizontally when they don't fit), a minimap over the strips,
-// and the Main LR strip (right, fixed).
-// Reads state from the store, writes via store.update(); meters from ctx.engine.meters per rAF.
-//
-// Strip order follows the console top to bottom: name/colour display, Mute,
-// Sel, PAFL, then the meter (with Pk lamp) beside the fader. Pan lives on the
-// selected-channel panel, not on the strip.
-//
-// Horizontal scrolling inputs: the native scrollbar under the strips, trackpad
-// horizontal swipes (native), the minimap (click a cell, drag the window), and
-// the mouse wheel over any non-control part of a strip (head, keys, meters,
-// padding): plain or Shift+wheel both scroll the strips. Over a fader the wheel
-// keeps its hover-to-adjust meaning (Shift = fine), so Shift+wheel there does
-// not scroll; a horizontal-dominant swipe over a fader is left to the browser.
+// Fader surface: layer keys, 24 strips of the current layer (scroll sideways, minimap above) and Main LR.
+// Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
 import './surface.css';
 import type { UiContext } from '../context';
 import type { AppState, ArmedKey, ChannelState, SourceKind, StripMeters } from '../../state/model';

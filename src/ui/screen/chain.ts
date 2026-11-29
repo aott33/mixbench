@@ -1,7 +1,4 @@
-// Left column of the processing screen: the selected channel's signal chain as
-// touchable blocks with mini live views (name, source + gain, HPF, Gate, Insert,
-// PEQ, Comp, Pan), top to bottom in signal order, like the console. Touching a
-// block opens that page in the main area; blocks that are switched out are dimmed.
+// Signal-chain column of the processing screen: one touchable block per page with a mini live view.
 import type { AppState, ChannelState, ScreenTab, SourceKind } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
