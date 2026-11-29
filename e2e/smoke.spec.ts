@@ -36,14 +36,22 @@ test('loads, plays a test signal, meters move, Sel changes screen', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('loads stem files and assigns channels', async ({ page }) => {
+test('loads stem files onto the matching desk channels', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('welcome-files').setInputFiles([
     { name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) },
     { name: '02_LeadVox.wav', mimeType: 'audio/wav', buffer: sineWav(440, 1, 0.5) },
   ]);
+  // The desk starts as the worship-band layout: the kick goes to "Kick" (ch 1), the lead vocal to "VOX 1" (ch 16).
   await expect
-    .poll(() => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().mix.channels.slice(0, 2).map((c) => c.name)))
-    .toEqual(['Kick', 'Lead Vox']);
+    .poll(() =>
+      page.evaluate(() =>
+        (window as unknown as { __foh: Foh }).__foh.store
+          .get()
+          .mix.channels.map((c, i) => (c.source === 'stem' ? `${i + 1}:${c.name}` : null))
+          .filter((x) => x !== null),
+      ),
+    )
+    .toEqual(['1:Kick', '16:VOX 1']);
   await expect(page.locator('.region-surface')).toContainText('Kick');
 });

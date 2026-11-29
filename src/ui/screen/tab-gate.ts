@@ -15,7 +15,7 @@ const GR_MIN = -30;
 const Y_LO = -100;
 
 /** Static gate transfer: below threshold the output drops by `depth`, with a small 4 dB transition. */
-function gateOut(x: number, thr: number, depth: number): number {
+export function gateTransfer(x: number, thr: number, depth: number): number {
   const k = 4;
   if (x >= thr) return x;
   if (x <= thr - k) return x - depth;
@@ -63,7 +63,7 @@ export function createGateTab(tc: TabContext): TabView {
     g.beginPath();
     for (let i = 0; i <= n; i++) {
       const x = X_LO + ((X_HI - X_LO) * i) / n;
-      const y = gateOut(x, thr, depth);
+      const y = gateTransfer(x, thr, depth);
       const px = valToX(x, X_LO, X_HI, p.x0, p.x1);
       const py = valToY(y, Y_LO, X_HI, p.y0, p.y1);
       if (i === 0) g.moveTo(px, py);

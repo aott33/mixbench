@@ -1,31 +1,37 @@
-/* Toast stack (top centre). Tokens from ui/styles.css. */
+/* Toast stack. Tokens from ui/styles.css.
+   Anchored by ui/toast.ts over the screen-key row (balanced / process) or the
+   top of the fader surface (mix), right-aligned, so it never covers the
+   touchscreen, the knob panels or the master strip. Falls back to the bottom
+   right of the window on pages without those regions. */
 .toast-stack {
   position: fixed;
-  /* Top right, below the top bar, so tips never cover the screen tabs or header. */
-  top: 64px;
   right: 12px;
-  z-index: 200;
+  bottom: 12px;
+  z-index: 140; /* over dialogs (120), under the top bar's menu (150) */
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
   pointer-events: none;
-  max-width: min(460px, 90vw);
+  max-width: min(520px, 90vw);
 }
+.toast-stack.is-anchored { bottom: auto; }
 .toast {
+  --ctl-h: 24px;
   pointer-events: auto;
   display: flex;
   align-items: center;
   gap: 10px;
   max-width: 100%;
-  padding: 8px 10px 8px 12px;
+  min-height: 32px;
+  padding: 3px 6px 3px 12px;
   border-radius: 6px;
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--text);
   font-size: 12px;
   line-height: 1.35;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
   animation: toast-in 160ms ease-out;
 }
 .toast-msg { min-width: 0; overflow-wrap: anywhere; }
@@ -36,25 +42,16 @@
 .toast-info::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .toast-actions { display: flex; gap: 6px; flex: none; }
 .toast-actions:empty { display: none; }
-.toast-action {
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 4px;
-  border: 1px solid var(--accent);
-  background: transparent;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.toast-action:hover { background: rgba(62, 199, 193, 0.12); }
+/* Action key: outlined teal, the control height of the toast row. */
+.toast-action { border-color: var(--accent); background: transparent; color: var(--accent); box-shadow: none; }
+.toast-action:hover { background: rgba(62, 199, 193, 0.12); border-color: var(--accent); color: var(--accent); }
 .toast-close {
   flex: none;
-  width: 22px;
-  height: 22px;
-  border: none;
-  border-radius: 4px;
+  width: var(--ctl-h);
+  height: var(--ctl-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ctl-radius);
   background: transparent;
   color: var(--text-dim);
   font-size: 16px;
@@ -62,6 +59,7 @@
   cursor: pointer;
 }
 .toast-close:hover { color: var(--text); background: var(--panel-3); }
+.toast-close:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .toast.is-leaving { animation: toast-out 160ms ease-in forwards; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@keyframes toast-out { to { opacity: 0; transform: translateY(-6px); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(4px); } }

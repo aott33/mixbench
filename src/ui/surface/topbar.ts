@@ -14,6 +14,10 @@ import { clearAllPafl, paflChannels } from '../../state/pafl';
 import { mixFileName, type ImportResult, type MixFile } from '../../state/serialize';
 import { toast } from '../toast';
 import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
+import { applyPreset, currentPresetId, DESK_PRESETS, stemChannels } from '../../state/presets';
+import type { DeskPreset } from '../../presets/worship24';
+import { openMuteGroupEditor } from '../softkeys/softkeys';
+import { otherStripMeters, STRIP_METERS_LABEL } from '../stripmeters';
 
 export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.';
 
@@ -388,8 +392,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   // ---- "More" menu: less-used items ----
   const moreWrap = document.createElement('div');
   moreWrap.className = 'tb-more';
-  const moreBtn = createButton('More ▾', {
-    className: 'tb-btn tb-more-btn',
+  const moreBtn = createButton('More', {
+    className: 'tb-btn tb-more-btn has-chevron',
     title: 'Load folder, undo, redo, scenes',
     onClick: () => toggleMenu(),
   });
@@ -435,6 +439,54 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     if (!store.redo()) toast('Nothing to redo', { duration: 1500, id: 'history' });
   });
   menuItem('Scenes', 'Coming soon', () => undefined, true);
+
+  // Desk preset: channel names, colours and mute groups. Applying one over
+  // loaded stems renames those channels, so it asks first (toast action).
+  const heading = (text: string): void => {
+    const h = document.createElement('div');
+    h.className = 'tb-menu-heading';
+    h.setAttribute('role', 'presentation');
+    h.textContent = text;
+    menu.appendChild(h);
+  };
+  heading('Desk preset');
+  const presetItems = new Map<string, HTMLButtonElement>();
+  const applyDesk = (p: DeskPreset): void => {
+    store.update((d) => applyPreset(d, p), { coalesce: false });
+    toast(`Desk: ${p.title}`, { variant: 'success', id: 'desk' });
+  };
+  for (const p of DESK_PRESETS) {
+    const item = menuItem(
+      p.title,
+      p.channels.length > 0 ? 'Channel names, colours and mute groups' : 'Factory names, no mute groups',
+      () => {
+        if (currentPresetId(store.get().mix) === p.id) {
+          toast(`The desk already shows ${p.title}.`, { duration: 2500, id: 'desk' });
+          return;
+        }
+        const n = stemChannels(store.get().mix).length;
+        if (n > 0) {
+          toast(`Rename the channels to ${p.title}? Stems stay where they are (${n} channel${n === 1 ? '' : 's'} affected). One undo step.`, {
+            duration: null,
+            id: 'desk',
+            action: { label: 'Apply', onClick: () => applyDesk(p) },
+          });
+          return;
+        }
+        applyDesk(p);
+      },
+    );
+    item.dataset['testid'] = `preset-${p.id}`;
+    presetItems.set(p.id, item);
+  }
+  heading('Surface');
+  const groupsItem = menuItem('Edit mute groups…', 'Soft keys: name groups and tick their channels', () => openMuteGroupEditor(ctx));
+  groupsItem.dataset['testid'] = 'edit-mute-groups';
+  const metersItem = menuItem('Strip meters', '', () => {
+    store.update((d) => (d.ui.stripMeters = otherStripMeters(d.ui.stripMeters)), { history: false });
+  });
+  metersItem.dataset['testid'] = 'toggle-strip-meters';
+
   menuItem('Help: resetting values', 'Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset', () =>
     toast('Double-click a knob or fader to reset; double-click a value to type it; Alt-click a value to reset.', { duration: 8000 }),
   );
@@ -446,6 +498,15 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     if (open) {
       undoItem.disabled = !store.canUndo;
       redoItem.disabled = !store.canRedo;
+      const st = store.get();
+      const cur = currentPresetId(st.mix);
+      for (const [id, item] of presetItems) {
+        item.classList.toggle('is-current', id === cur);
+        item.setAttribute('aria-checked', String(id === cur));
+      }
+      const mode = st.ui.stripMeters;
+      const hint = metersItem.querySelector('.tb-menu-hint');
+      if (hint) hint.textContent = `${STRIP_METERS_LABEL[mode]} now. Switch to ${STRIP_METERS_LABEL[otherStripMeters(mode)].toLowerCase()}${mode === 'bars' ? ' lights (Pk and signal LEDs only)' : ' (bar meters beside the faders)'}`;
     }
   }
   document.addEventListener('pointerdown', (e) => {

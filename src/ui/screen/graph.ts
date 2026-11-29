@@ -149,6 +149,15 @@ export function gridStyle(): GridStyle {
   };
 }
 
+export interface FreqGridOpts {
+  /** Frequencies that get a label (default: 20, 50, 100 ... 20k). */
+  label?: ReadonlySet<number>;
+  /** dB lines that get a label (default: every line except the two edges). */
+  dbLabels?: ReadonlySet<number>;
+  /** Explicit dB lines instead of dbLo..dbHi in dbStep steps. */
+  dbLines?: readonly number[];
+}
+
 /** Log frequency grid with dB lines. */
 export function drawFreqDbGrid(
   g: CanvasRenderingContext2D,
@@ -159,7 +168,9 @@ export function drawFreqDbGrid(
   st: GridStyle,
   fMin = FREQ_MIN,
   fMax = FREQ_MAX,
+  opts: FreqGridOpts = {},
 ): void {
+  const labels = opts.label ?? FREQ_LABELS;
   g.save();
   g.lineWidth = 1;
   g.font = st.font;
@@ -174,21 +185,25 @@ export function drawFreqDbGrid(
     g.moveTo(x, p.y0);
     g.lineTo(x, p.y1);
     g.stroke();
-    if (FREQ_LABELS.has(f) && f > fMin && f < fMax) {
+    if (labels.has(f) && f > fMin && f < fMax) {
       g.fillStyle = st.text;
       g.fillText(fmtFreqTick(f), x, p.y1 + 3);
     }
   }
   g.textAlign = 'right';
   g.textBaseline = 'middle';
-  for (let db = dbLo; db <= dbHi + 1e-6; db += dbStep) {
+  const lines: number[] = [];
+  if (opts.dbLines) lines.push(...opts.dbLines);
+  else for (let db = dbLo; db <= dbHi + 1e-6; db += dbStep) lines.push(db);
+  for (const db of lines) {
     const y = Math.round(valToY(db, dbLo, dbHi, p.y0, p.y1)) + 0.5;
     g.strokeStyle = Math.abs(db) < 1e-6 ? st.gridStrong : st.grid;
     g.beginPath();
     g.moveTo(p.x0, y);
     g.lineTo(p.x1, y);
     g.stroke();
-    if (db !== dbLo && db !== dbHi) {
+    const show = opts.dbLabels ? opts.dbLabels.has(db) : db !== dbLo && db !== dbHi;
+    if (show) {
       g.fillStyle = st.text;
       g.fillText((db > 0 ? '+' : '') + db, p.x0 - 4, y);
     }

@@ -31,6 +31,8 @@ class FakeEngine implements EngineApi {
     mainPeakDb: [-Infinity, -Infinity],
     mainHoldDb: [-Infinity, -Infinity],
     mainRmsDb: [-Infinity, -Infinity],
+    paflPeakDb: [-120, -120],
+    paflHoldDb: [-120, -120],
     paflActive: false,
   };
   private pos = 0;
@@ -74,6 +76,12 @@ class FakeEngine implements EngineApi {
   }
   getHpfResponse(_channel: number, _freqs: Float32Array, outDb: Float32Array): void {
     outDb.fill(0);
+  }
+  getSpectrum(_channel: number, _outDb: Float32Array): boolean {
+    return false;
+  }
+  spectrumBinHz(): number {
+    return 48000 / 8192;
   }
 
   private step(): void {

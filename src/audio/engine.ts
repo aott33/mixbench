@@ -9,11 +9,15 @@ import { faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
 import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
 import { hpfResponse } from './dsp/hpf';
 import { logSweep, peakOf, pinkNoise, sine, trimGainForPeak } from './testsignals';
-import { METER_PROCESSOR } from './types';
+import { METER_PROCESSOR, SPECTRUM_BINS, SPECTRUM_FFT_SIZE } from './types';
 import { loadWorklets } from './worklets/index';
 import type { ChannelMeters, EngineApi, MeterSnapshot, MeterMessage, StemInfo } from './types';
 
 const PEAK_HOLD_MS = 1500;
+/** The RTA analyser is released when the UI has not asked for a spectrum for this long. */
+const SPECTRUM_IDLE_MS = 500;
+/** AnalyserNode smoothing between frames (~0.8 reads like a console RTA). */
+const SPECTRUM_SMOOTHING = 0.8;
 /** Seconds ahead of a loop boundary at which the next lap is scheduled. */
 const LAP_LOOKAHEAD = 0.5;
 const TICK_MS = 100;
@@ -106,10 +110,21 @@ export class Engine implements EngineApi {
   private mainToDest: GainNode | null = null;
   private paflBus: GainNode | null = null;
   private paflToDest: GainNode | null = null;
+  private paflMeter: AudioNode | null = null;
   private readonly mainHold = [
     { holdDb: MIN_DB, holdUntil: 0 },
     { holdDb: MIN_DB, holdUntil: 0 },
   ];
+  private readonly paflHold = [
+    { holdDb: MIN_DB, holdUntil: 0 },
+    { holdDb: MIN_DB, holdUntil: 0 },
+  ];
+
+  // RTA analyser: one node, tapped post-PEQ on whichever channel the UI asks about.
+  private analyser: AnalyserNode | null = null;
+  private analyserChannel = -1;
+  private analyserLastUsed = 0;
+  private analyserData: Float32Array<ArrayBuffer> = new Float32Array(SPECTRUM_BINS);
 
   // Transport
   private playing = false;
@@ -139,6 +154,8 @@ export class Engine implements EngineApi {
       mainPeakDb: [MIN_DB, MIN_DB],
       mainHoldDb: [MIN_DB, MIN_DB],
       mainRmsDb: [MIN_DB, MIN_DB],
+      paflPeakDb: [MIN_DB, MIN_DB],
+      paflHoldDb: [MIN_DB, MIN_DB],
       paflActive: false,
     };
     for (let i = 0; i < NUM_CHANNELS; i++) {
@@ -222,6 +239,8 @@ export class Engine implements EngineApi {
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.tickTimer = null;
     this.pause();
+    this.releaseAnalyser();
+    this.analyser = null;
     for (const rt of this.channels) this.teardownChannel(rt);
     const ctx = this.ctx;
     this.ctx = null;
@@ -242,6 +261,8 @@ export class Engine implements EngineApi {
     this.mainToDest = new GainNode(ctx, { gain: 1 });
     this.paflBus = stereoGain();
     this.paflToDest = new GainNode(ctx, { gain: 0 });
+    // Meters the PAFL feed as the headphones hear it (silent while no PAFL key is down).
+    this.paflMeter = this.workletsReady ? makeWorkletNode(ctx, METER_PROCESSOR, 2) : new GainNode(ctx);
 
     this.mainIn
       .connect(this.mainFader)
@@ -249,22 +270,33 @@ export class Engine implements EngineApi {
       .connect(this.mainMeter)
       .connect(this.mainToDest)
       .connect(ctx.destination);
-    this.paflBus.connect(this.paflToDest).connect(ctx.destination);
+    this.paflBus.connect(this.paflToDest).connect(this.paflMeter).connect(ctx.destination);
 
-    if (this.mainMeter instanceof AudioWorkletNode) {
-      this.mainMeter.port.onmessage = (e: MessageEvent<MeterMessage>) => {
-        const m = e.data;
-        if (!m || m.type !== 'meter') return;
-        const now = performance.now();
-        for (let c = 0; c < 2; c++) {
-          const peak = m.peakDb[Math.min(c, m.peakDb.length - 1)] ?? MIN_DB;
-          const rms = m.rmsDb[Math.min(c, m.rmsDb.length - 1)] ?? MIN_DB;
-          this.meters.mainPeakDb[c as 0 | 1] = Math.max(peak, MIN_DB);
-          this.meters.mainRmsDb[c as 0 | 1] = Math.max(rms, MIN_DB);
-          this.meters.mainHoldDb[c as 0 | 1] = updateHold(this.mainHold[c]!, Math.max(peak, MIN_DB), now);
-        }
-      };
-    }
+    this.listenBusMeter(this.mainMeter, this.meters.mainPeakDb, this.meters.mainHoldDb, this.meters.mainRmsDb, this.mainHold);
+    this.listenBusMeter(this.paflMeter, this.meters.paflPeakDb, this.meters.paflHoldDb, null, this.paflHold);
+  }
+
+  /** Route a stereo bus meter worklet's messages into the snapshot arrays (with 1.5 s hold). */
+  private listenBusMeter(
+    node: AudioNode,
+    peakOut: [number, number],
+    holdOut: [number, number],
+    rmsOut: [number, number] | null,
+    holders: Array<{ holdDb: number; holdUntil: number }>,
+  ): void {
+    if (!(node instanceof AudioWorkletNode)) return;
+    node.port.onmessage = (e: MessageEvent<MeterMessage>) => {
+      const m = e.data;
+      if (!m || m.type !== 'meter') return;
+      const now = performance.now();
+      for (let c = 0; c < 2; c++) {
+        const peak = Math.max(m.peakDb[Math.min(c, m.peakDb.length - 1)] ?? MIN_DB, MIN_DB);
+        const rms = Math.max(m.rmsDb[Math.min(c, m.rmsDb.length - 1)] ?? MIN_DB, MIN_DB);
+        peakOut[c as 0 | 1] = peak;
+        if (rmsOut) rmsOut[c as 0 | 1] = rms;
+        holdOut[c as 0 | 1] = updateHold(holders[c]!, peak, now);
+      }
+    };
   }
 
   // ---- store -> graph -------------------------------------------------------
@@ -371,8 +403,14 @@ export class Engine implements EngineApi {
       }
     }
     strip.apply(ch, true);
+    // The RTA was looking at this channel while its strip was rebuilt: re-tap it.
+    if (this.analyserChannel === ch.id && this.analyser) strip.peq[3].connect(this.analyser);
   }
 
+  /**
+   * Note: strip.dispose() also drops the analyser tap; analyserChannel is kept so
+   * buildChannel re-taps the replacement strip.
+   */
   private teardownChannel(rt: ChannelRuntime): void {
     for (const lap of rt.laps) stopSource(lap.source);
     rt.laps = [];
@@ -600,6 +638,10 @@ export class Engine implements EngineApi {
   }
 
   private tick(): void {
+    // RTA: nobody has asked for a spectrum lately (PEQ page hidden, RTA off): stop analysing.
+    if (this.analyserChannel >= 0 && performance.now() - this.analyserLastUsed > SPECTRUM_IDLE_MS) {
+      this.releaseAnalyser();
+    }
     if (!this.playing || !this.ctx) return;
     const dur = this.duration();
     if (dur <= 0) return;
@@ -673,6 +715,60 @@ export class Engine implements EngineApi {
     hpfResponse(ch.hpf.on, ch.hpf.freq, ch.hpf.slope, freqs, outDb, this.sampleRate);
     const n = Math.min(freqs.length, outDb.length);
     for (let i = 0; i < n; i++) if (outDb[i]! < MIN_DB) outDb[i] = MIN_DB;
+  }
+
+  // ---- RTA spectrum ------------------------------------------------------------
+
+  getSpectrum(channel: number, outDb: Float32Array): boolean {
+    const ctx = this.ctx;
+    if (!ctx || !this._started) return false;
+    const rt = this.channels[channel];
+    if (!rt?.strip) {
+      this.releaseAnalyser();
+      return false;
+    }
+    if (!this.analyser) {
+      this.analyser = new AnalyserNode(ctx, { fftSize: SPECTRUM_FFT_SIZE, smoothingTimeConstant: SPECTRUM_SMOOTHING });
+      if (this.analyserData.length !== this.analyser.frequencyBinCount) {
+        this.analyserData = new Float32Array(this.analyser.frequencyBinCount);
+      }
+    }
+    if (this.analyserChannel !== channel) {
+      this.releaseAnalyser();
+      rt.strip.peq[3].connect(this.analyser);
+      this.analyserChannel = channel;
+    }
+    this.analyserLastUsed = performance.now();
+    this.analyser.getFloatFrequencyData(this.analyserData);
+    const n = Math.min(outDb.length, this.analyserData.length);
+    for (let i = 0; i < n; i++) {
+      const v = this.analyserData[i]!;
+      outDb[i] = Number.isFinite(v) ? v : MIN_DB;
+    }
+    return true;
+  }
+
+  spectrumBinHz(): number {
+    return this.sampleRate / SPECTRUM_FFT_SIZE;
+  }
+
+  /** Channel the RTA analyser is currently tapping, or -1. Diagnostics and tests. */
+  get spectrumChannel(): number {
+    return this.analyserChannel;
+  }
+
+  /** Disconnect the analyser from its channel (the node itself is kept for reuse). */
+  private releaseAnalyser(): void {
+    if (this.analyserChannel < 0) return;
+    const rt = this.channels[this.analyserChannel];
+    if (rt?.strip && this.analyser) {
+      try {
+        rt.strip.peq[3].disconnect(this.analyser);
+      } catch {
+        /* strip was rebuilt; nothing to disconnect */
+      }
+    }
+    this.analyserChannel = -1;
   }
 
   private ensureEqScratch(): void {

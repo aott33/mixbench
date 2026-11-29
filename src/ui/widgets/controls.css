@@ -1,41 +1,14 @@
 /* Widget styles: fader, meter, knob, buttons. Imported by the widget modules. */
 
-/* ---- buttons ---- */
-.cbtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 22px;
-  min-width: 0;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  background: linear-gradient(#2d323b, #22262d);
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  white-space: nowrap;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 1px 2px rgba(0, 0, 0, 0.5);
-  transition: background-color 60ms, color 60ms, box-shadow 60ms;
-}
-.cbtn:hover { color: var(--text); border-color: #454c58; }
-.cbtn:active { background: #1c1f25; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) inset; }
-.cbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.cbtn:disabled { opacity: 0.4; cursor: default; }
-
-/* LED-style toggles. Active colour set per variant. */
-.cbtn.is-active { color: #0e0f12; border-color: transparent; }
-.cbtn-sel.is-active { background: var(--sel); box-shadow: 0 0 8px rgba(62, 199, 193, 0.45); }
-.cbtn-pafl.is-active { background: var(--pafl); box-shadow: 0 0 8px rgba(242, 201, 76, 0.45); }
-.cbtn-mute.is-active { background: var(--mute); color: #fff; box-shadow: 0 0 8px rgba(229, 72, 77, 0.5); }
-.cbtn-accent.is-active { background: var(--accent-2); box-shadow: 0 0 8px rgba(242, 165, 65, 0.45); }
-.cbtn-plain.is-active { background: var(--panel-3); color: var(--text); border-color: #4a515d; }
+/* ---- buttons ----
+   Box, font, hover, pressed, focus and disabled come from the control base in
+   ui/styles.css (@layer controls); the row a key sits in sets its height via
+   --ctl-h. Only the lit colours per variant live here. */
+.cbtn-sel.is-active { background: var(--lit-sel); color: var(--lit-sel-fg); box-shadow: 0 0 8px var(--lit-sel-glow); }
+.cbtn-pafl.is-active { background: var(--lit-pafl); color: var(--lit-pafl-fg); box-shadow: 0 0 8px var(--lit-pafl-glow); }
+.cbtn-mute.is-active { background: var(--lit-mute); color: var(--lit-mute-fg); box-shadow: 0 0 8px var(--lit-mute-glow); }
+.cbtn-accent.is-active { background: var(--lit-in); color: var(--lit-in-fg); box-shadow: 0 0 8px var(--lit-in-glow); }
+.cbtn-plain.is-active { background: var(--panel-3); color: var(--text); border-color: #4a515d; box-shadow: var(--ctl-shadow); }
 
 /* Two-line key (layer keys): label over a small subtitle. */
 .cbtn-stacked { flex-direction: column; gap: 1px; height: auto; line-height: 1.1; }
@@ -96,7 +69,7 @@
   outline: none;
   border-radius: 4px;
 }
-.fader-track:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.fader-track:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .fader-track::before {
   content: '';
   position: absolute;
@@ -170,7 +143,7 @@
   outline: none;
   border-radius: 4px;
 }
-.knob:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.knob:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .knob > canvas { display: block; }
 .knob-readout {
   font-family: var(--mono);
@@ -182,7 +155,6 @@
 }
 .knob-unit { margin-left: 2px; font-size: 8px; opacity: 0.8; }
 .knob-unit:empty { display: none; }
-.knob.is-disabled { opacity: 0.45; cursor: default; }
 .knob.is-disabled:hover { background: none; box-shadow: none; }
 .knob-label {
   font-size: 9px;

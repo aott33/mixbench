@@ -1,31 +1,70 @@
-// PEQ tab: big EQ curve (4 bands from the engine, with the channel HPF drawn
-// as a separate dashed line), draggable band points, and per-band value boxes.
+// PEQ page, laid out like the console: a big graph (log frequency grid, the
+// summed EQ curve with fill, square band markers, the HPF region shaded, a
+// 1/3-octave RTA behind the curve and a level meter on the right edge), then
+// four band columns (LF / LM / HM / HF) with Width, Freq and Gain boxes (each
+// with a position bar), type icons on LF and HF, and the RTA and In keys.
 // Width is shown in octaves; the model stores Q.
-import type { AppState, PeqBand } from '../../state/model';
+import type { AppState, BandType, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
-import { BAND_Q_MAX, BAND_Q_MIN, clamp } from '../../audio/dsp/math';
-import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq, yToVal } from './graph';
-import { addExpandButton, addResetButton, block, channelOf, el, outNotice, Widgets, type TabContext, type TabView } from './common';
+import { SPECTRUM_BINS } from '../../audio/types';
+import { BAND_Q_MAX, BAND_Q_MIN, clamp, invLogScale } from '../../audio/dsp/math';
+import { METER_MAX, METER_MIN, PK_DBFS, toMeter } from '../meterscale';
+import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, meterColours, plotArea, valToY, xToFreq, yToVal } from './graph';
+import { addExpandButton, addResetButton, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
-import type { ValueBox } from '../widgets/valuebox';
+import type { ParamDesc, ValueBox } from '../widgets/valuebox';
+import { RTA_BAND_COUNT, RTA_BANDS_HZ, rtaAggregate, rtaBandEdges, rtaBinRanges, rtaLoudest, RtaPeakHold } from './rta';
 
 const DB_LO = -15;
 const DB_HI = 15;
 const N_POINTS = 256;
 const HIT_RADIUS = 14;
 const BAND_COLOUR_VARS = ['--band-1', '--band-2', '--band-3', '--band-4'];
-const PAD = { l: 30, r: 12, t: 8, b: 16 };
+/** Plot padding: dB labels left, the level meter (bar + Pk/dB labels) right, Hz labels below. */
+export const PEQ_PAD = { l: 30, r: 46, t: 8, b: 16 };
+const METER_TICKS: readonly number[] = [10, 0, -10, -20, -30, -40];
+/** Added to AnalyserNode levels so a full-scale sine reads about 0 dBFS (Blackman window, 1/N scaling). */
+export const RTA_CAL_DB = 11;
+/** RTA redraw interval (~30 fps). */
+const RTA_FRAME_MS = 33;
 
 type BandIndex = 0 | 1 | 2 | 3;
 
+/** Debug/e2e hook: the latest RTA band levels of the visible PEQ page. */
+export interface RtaDebug {
+  bandsHz: readonly number[];
+  levels: number[];
+  loudest: number;
+  active: boolean;
+}
+
+/** Icons for the LF/HF band types (shelf, bell, HPF/LPF), as 24x14 polylines. */
+const TYPE_ICON: Record<BandType, string> = {
+  shelf: 'M2 11 L8 11 C 12 11, 12 3, 16 3 L22 3',
+  bell: 'M2 11 C 8 11, 9 3, 12 3 C 15 3, 16 11, 22 11',
+  hpf: 'M2 12 C 8 12, 9 3, 14 3 L22 3',
+  lpf: 'M2 3 L10 3 C 15 3, 16 12, 22 12',
+};
+const TYPE_TITLE: Record<BandType, string> = { shelf: 'Shelf', bell: 'Bell', hpf: 'High-pass (12 dB/oct)', lpf: 'Low-pass (12 dB/oct)' };
+
+/** Position of a value within its range (0..1), on the descriptor's scale. */
+export function paramFraction(d: Pick<ParamDesc, 'min' | 'max' | 'scale'>, v: number): number {
+  if (d.scale === 'log') return clamp(invLogScale(v, d.min, d.max), 0, 1);
+  return clamp((v - d.min) / (d.max - d.min), 0, 1);
+}
+
 export function createPeqTab(tc: TabContext): TabView {
   const { ctx, channel } = tc;
-  const root = el('div', 'screen-body');
+  const root = el('div', 'screen-body peq-page');
   const w = new Widgets(ctx);
   const st = gridStyle();
-  const curveCol = cssVar('--scr-curve', '#3ec7c1');
-  const fillCol = cssVar('--scr-curve-fill', 'rgba(62,199,193,0.14)');
-  const bandCols = BAND_COLOUR_VARS.map((v, i) => cssVar(v, ['#e5484d', '#f2a541', '#46a758', '#0090ff'][i] ?? '#fff'));
+  const mc = meterColours();
+  const curveCol = cssVar('--scr-curve', '#e9c84a');
+  const fillCol = cssVar('--scr-curve-fill', 'rgba(233,200,74,0.18)');
+  const rtaCol = cssVar('--rta-bar', '#b9d64a');
+  const rtaHot = cssVar('--rta-hot', '#e5484d');
+  const rtaHold = cssVar('--rta-hold', '#e6e8eb');
+  const bandCols = BAND_COLOUR_VARS.map((v, i) => cssVar(v, ['#d957c9', '#3fc8d8', '#4d8ef7', '#e5484d'][i] ?? '#fff'));
 
   // ---- Curve data -----------------------------------------------------------
   const freqs = new Float32Array(N_POINTS);
@@ -39,6 +78,22 @@ export function createPeqTab(tc: TabContext): TabView {
   let peqOn = true;
   let hover: BandIndex | -1 = -1;
   let dragging: BandIndex | -1 = -1;
+
+  // ---- RTA data -------------------------------------------------------------
+  const spectrum = new Float32Array(SPECTRUM_BINS);
+  const rtaLevels = new Float32Array(RTA_BAND_COUNT).fill(-120);
+  const rtaHoldState = new RtaPeakHold(RTA_BAND_COUNT);
+  let rtaRanges = rtaBinRanges(ctx.engine.spectrumBinHz(), SPECTRUM_BINS);
+  let rtaBinHz = ctx.engine.spectrumBinHz();
+  let rtaOn = false;
+  let rtaHasData = false;
+  let rtaLoud = -1;
+  let lastRtaFrame = 0;
+  // Level meter on the graph's right edge (channel input, console units).
+  let meterPeak = -120;
+  let meterHold = -120;
+  const debug: RtaDebug = { bandsHz: RTA_BANDS_HZ, levels: Array.from(rtaLevels), loudest: -1, active: false };
+  (window as unknown as { __fohRta?: RtaDebug }).__fohRta = debug;
 
   function recompute(state: Readonly<AppState>): void {
     const c = channelOf(state, channel);
@@ -71,17 +126,14 @@ export function createPeqTab(tc: TabContext): TabView {
   }
 
   // ---- Graph ----------------------------------------------------------------
-  const gb = block(root, 'Equaliser', { grow: true });
-  const gw = el('div', 'graph-wrap peq-graph', gb.el);
-  const legend = el('div', 'blk-hint', gb.head);
-  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click a point: reset gain. Dashed line: HPF. Double-click empty space or F: expand.';
-  gw.title = 'Drag a band point: frequency and gain. Wheel over a point: width.';
+  const top = el('div', 'peq-top', root);
+  const gw = el('div', 'graph-wrap peq-graph', top);
+  gw.title = 'Drag a band marker: frequency and gain. Wheel over a marker: width. Double-click a marker: reset gain. Double-click empty space or F: expand.';
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
   const notice = outNotice(gw, 'PEQ');
-  // Compact per-band readout shown in the block head while the graph is expanded
-  // (the value boxes are hidden then).
-  const bandLegend = el('div', 'peq-legend', gb.head);
+  // Compact per-band readout shown over the graph while expanded (the band columns are hidden then).
+  const bandLegend = el('div', 'peq-legend', gw);
   const bandLegendItems = [0, 1, 2, 3].map((i) => {
     const item = el('span', 'peq-legend-band', bandLegend);
     item.style.setProperty('--band', bandCols[i] ?? '#fff');
@@ -102,23 +154,52 @@ export function createPeqTab(tc: TabContext): TabView {
     });
   }
 
-  /** Gain shown for a band's point: filters (HPF/LPF) have none, so they sit on 0 dB. */
+  /** Gain shown for a band's marker: filters (HPF/LPF) have none, so they sit on 0 dB. */
   function pointGain(b: PeqBand): number {
     return P.isFilterBand(b.type) ? 0 : b.gainDb;
   }
   function pointXY(b: PeqBand, p: { x0: number; x1: number; y0: number; y1: number }): [number, number] {
     return [freqToX(b.freq, p.x0, p.x1), valToY(pointGain(b), DB_LO, DB_HI, p.y0, p.y1)];
   }
+  /** y for an RTA / meter level in console units, spanning the whole plot height. */
+  function levelY(meterUnits: number, p: { y0: number; y1: number }): number {
+    return valToY(meterUnits, METER_MIN, METER_MAX, p.y0, p.y1);
+  }
 
   graph.onDraw((g, cw, ch) => {
-    const p = plotArea(cw, ch, PAD);
-    drawFreqDbGrid(g, p, DB_LO, DB_HI, 5, st);
+    const p = plotArea(cw, ch, PEQ_PAD);
+    drawFreqDbGrid(g, p, DB_LO, DB_HI, 6, st, 20, 20000, { label: new Set([50, 100, 200, 500, 1000, 2000, 5000, 10000]), dbLines: [-12, -6, 0, 6, 12], dbLabels: new Set([-12, -6, 6, 12]) });
     g.save();
     g.beginPath();
     g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
     g.clip();
     const zeroY = valToY(0, DB_LO, DB_HI, p.y0, p.y1);
-    // HPF: its own block, drawn as a dashed line, not summed into the PEQ curve.
+
+    // RTA bars (behind everything), 1/3-octave, console units on the meter scale.
+    if (rtaOn && rtaHasData) {
+      for (let b = 0; b < RTA_BAND_COUNT; b++) {
+        const [lo, hi] = rtaBandEdges(b);
+        const x0 = freqToX(lo, p.x0, p.x1) + 1;
+        const x1 = freqToX(hi, p.x0, p.x1) - 1;
+        const lvl = toMeter(rtaLevels[b]!);
+        if (lvl > METER_MIN) {
+          const y = levelY(lvl, p);
+          g.fillStyle = b === rtaLoud ? rtaHot : rtaCol;
+          g.globalAlpha = 0.55;
+          g.fillRect(x0, y, Math.max(1, x1 - x0), p.y1 - y);
+        }
+        const hold = toMeter(rtaHoldState.hold[b]!);
+        if (hold > METER_MIN) {
+          const hy = Math.round(levelY(hold, p));
+          g.globalAlpha = 0.9;
+          g.fillStyle = rtaHold;
+          g.fillRect(x0, hy - 1, Math.max(1, x1 - x0), 2);
+        }
+      }
+      g.globalAlpha = 1;
+    }
+
+    // HPF: its own block. Shade the region it removes and draw its curve dashed.
     if (hpfOn) {
       g.beginPath();
       for (let i = 0; i < N_POINTS; i++) {
@@ -129,12 +210,18 @@ export function createPeqTab(tc: TabContext): TabView {
       }
       g.lineWidth = 1.5;
       g.strokeStyle = st.text;
-      g.globalAlpha = 0.8;
+      g.globalAlpha = 0.85;
       g.setLineDash([4, 4]);
       g.stroke();
       g.setLineDash([]);
+      g.lineTo(p.x1, p.y1);
+      g.lineTo(p.x0, p.y1);
+      g.closePath();
+      g.fillStyle = cssVar('--scr-hpf-fill', 'rgba(154,161,171,0.16)');
       g.globalAlpha = 1;
+      g.fill();
     }
+
     // PEQ curve
     g.beginPath();
     for (let i = 0; i < N_POINTS; i++) {
@@ -157,48 +244,62 @@ export function createPeqTab(tc: TabContext): TabView {
       g.fill();
     }
     g.globalAlpha = 1;
-    // Band points
+
+    // Band markers: small squares in the band colour.
     bands.forEach((b, i) => {
       const [x, y] = pointXY(b, p);
       const col = bandCols[i] ?? '#fff';
       const active = i === dragging || i === hover;
-      // Stem to 0 dB
-      g.strokeStyle = col;
-      g.globalAlpha = 0.5;
-      g.lineWidth = 1;
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x, zeroY);
-      g.stroke();
-      g.globalAlpha = 1;
-      g.beginPath();
-      g.arc(x, y, active ? 10 : 8, 0, Math.PI * 2);
+      const s = active ? 7 : 5;
       g.fillStyle = col;
-      g.fill();
-      g.lineWidth = active ? 2.5 : 1.5;
-      g.strokeStyle = active ? '#fff' : 'rgba(0,0,0,0.6)';
-      g.stroke();
-      g.fillStyle = '#0b0d10';
-      g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(String(i + 1), x, y + 0.5);
+      g.fillRect(Math.round(x) - s, Math.round(y) - s, 2 * s, 2 * s);
+      g.lineWidth = active ? 2 : 1;
+      g.strokeStyle = active ? '#fff' : 'rgba(0,0,0,0.7)';
+      g.strokeRect(Math.round(x) - s + 0.5, Math.round(y) - s + 0.5, 2 * s - 1, 2 * s - 1);
     });
     g.restore();
+
+    // Level meter on the right edge (channel input, console units).
+    const mx = p.x1 + 6;
+    const mw = 8;
+    g.fillStyle = mc.bg;
+    g.fillRect(mx, p.y0, mw, p.y1 - p.y0);
+    const lvl = toMeter(meterPeak);
+    if (lvl > METER_MIN) {
+      const y = levelY(clamp(lvl, METER_MIN, METER_MAX), p);
+      g.fillStyle = lvl > 12 ? mc.red : lvl > 0 ? mc.yellow : mc.green;
+      g.fillRect(mx, y, mw, p.y1 - y);
+    }
+    const hold = toMeter(meterHold);
+    if (hold > METER_MIN) {
+      const hy = Math.round(levelY(clamp(hold, METER_MIN, METER_MAX), p));
+      g.fillStyle = hold > 12 ? mc.red : hold > 0 ? mc.yellow : '#e6e8eb';
+      g.fillRect(mx, hy - 1, mw, 2);
+    }
+    g.font = mc.font;
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    const pk = meterHold >= PK_DBFS;
+    g.fillStyle = pk ? mc.red : mc.text;
+    g.fillText('Pk', mx + mw + 4, p.y0 + 5);
+    g.fillStyle = mc.text;
+    for (const t of METER_TICKS) {
+      const y = levelY(t, p);
+      if (y < p.y0 + 14) continue;
+      g.fillText(String(t), mx + mw + 4, y);
+    }
     if (!peqOn) {
-      g.save();
       g.font = `bold 11px ${cssVar('--font', 'sans-serif')}`;
       g.fillStyle = st.text;
       g.textAlign = 'right';
       g.textBaseline = 'top';
       g.fillText('PEQ OUT', p.x1 - 4, p.y0 + 4);
-      g.restore();
     }
   });
 
   // ---- Interaction ----------------------------------------------------------
   function plot(): { x0: number; x1: number; y0: number; y1: number } {
-    return plotArea(graph.width, graph.height, PAD);
+    return plotArea(graph.width, graph.height, PEQ_PAD);
   }
   function hitTest(px: number, py: number): BandIndex | -1 {
     const p = plot();
@@ -332,21 +433,88 @@ export function createPeqTab(tc: TabContext): TabView {
     { passive: false },
   );
 
-  // ---- Parameter boxes ------------------------------------------------------
-  const pb = block(root, 'PEQ', { width: 418 });
-  addResetButton(pb, ctx, channel, 'peq');
-  w.toggle(P.peqOn(channel), pb.head);
-  const grid = el('div', 'params-grid cols-4', pb.el);
+  // ---- Band columns ------------------------------------------------------------
+  const bottom = el('div', 'peq-bottom', root);
+  const bandIdx: BandIndex[] = [0, 1, 2, 3];
   const gainBoxes: ValueBox[] = [];
   const qBoxes: ValueBox[] = [];
-  const bandIdx: BandIndex[] = [0, 1, 2, 3];
-  for (const b of bandIdx) w.box(P.peqFreq(channel, b, P.bandColor(b)), grid);
-  for (const b of bandIdx) gainBoxes.push(w.box(P.peqGain(channel, b, P.bandColor(b)), grid));
-  for (const b of bandIdx) qBoxes.push(w.box(P.peqQ(channel, b, P.bandColor(b)), grid));
-  const lfType = w.choice(P.peqBandType(channel, 0), grid);
-  lfType.el.style.gridColumn = '1 / 3';
-  const hfType = w.choice(P.peqBandType(channel, 3), grid);
-  hfType.el.style.gridColumn = '3 / 5';
+  const bars: Array<{ fill: HTMLElement; desc: ParamDesc }> = [];
+  const typeButtons: Array<{ band: BandIndex; type: BandType; btn: HTMLButtonElement }> = [];
+
+  function boxWithBar(desc: ParamDesc, parent: HTMLElement, label: string): ValueBox {
+    const box = w.box(desc, parent, 'vb-compact');
+    const lbl = box.el.querySelector('.vb-label');
+    if (lbl) lbl.textContent = label;
+    const bar = el('div', 'vb-bar', box.el);
+    const fill = el('div', 'vb-bar-fill', bar);
+    bars.push({ fill, desc });
+    return box;
+  }
+
+  for (const b of bandIdx) {
+    const col = el('div', 'peq-band', bottom);
+    col.style.setProperty('--band', bandCols[b] ?? '#fff');
+    col.dataset['band'] = String(b);
+    const head = el('div', 'peq-band-head', col);
+    head.textContent = P.BAND_NAMES[b] ?? '';
+    qBoxes.push(boxWithBar(P.peqQ(channel, b, P.bandColor(b)), col, 'Width'));
+    boxWithBar(P.peqFreq(channel, b, P.bandColor(b)), col, 'Freq');
+    gainBoxes.push(boxWithBar(P.peqGain(channel, b, P.bandColor(b)), col, 'Gain'));
+    if (b === 0 || b === 3) {
+      const types = el('div', 'peq-types', col);
+      types.setAttribute('role', 'radiogroup');
+      types.setAttribute('aria-label', `${P.BAND_NAMES[b]} type`);
+      types.dataset['param'] = `peq.${b}.type`;
+      const options: BandType[] = ['shelf', 'bell', b === 0 ? 'hpf' : 'lpf'];
+      for (const type of options) {
+        const btn = el('button', 'peq-type', types);
+        btn.type = 'button';
+        btn.dataset['type'] = type;
+        btn.title = TYPE_TITLE[type];
+        btn.setAttribute('role', 'radio');
+        btn.setAttribute('aria-label', TYPE_TITLE[type]);
+        const path = TYPE_ICON[type];
+        // HF shelf is the mirror image of the LF shelf.
+        const transform = type === 'shelf' && b === 3 ? ' transform="translate(24 0) scale(-1 1)"' : '';
+        btn.innerHTML = `<svg viewBox="0 0 24 14" width="24" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"${transform}/></svg>`;
+        btn.addEventListener('click', () => {
+          ctx.store.update(
+            (d) => {
+              const c = d.mix.channels[channel];
+              if (c) c.peq.bands[b].type = type;
+            },
+            { coalesce: false },
+          );
+        });
+        typeButtons.push({ band: b, type, btn });
+      }
+    }
+  }
+
+  // ---- Side keys: RTA and In ----------------------------------------------------
+  const side = el('div', 'peq-side', bottom);
+  const rtaBtn = el('button', 'tg peq-rta', side);
+  rtaBtn.type = 'button';
+  rtaBtn.textContent = 'RTA';
+  rtaBtn.dataset['testid'] = 'rta-toggle';
+  rtaBtn.title = 'Real-time analyser: the channel’s spectrum (after the PEQ) behind the curve';
+  rtaBtn.setAttribute('aria-pressed', 'false');
+  rtaBtn.addEventListener('click', () => {
+    ctx.store.update((d) => {
+      d.ui.rta = !d.ui.rta;
+    }, { history: false });
+  });
+  const inBtn = w.toggle(P.peqOn(channel), side, 'tg-round');
+  inBtn.el.dataset['testid'] = 'peq-in';
+  const resetHost = el('div', 'peq-reset', side);
+  addResetButton({ el: resetHost, head: resetHost, title: resetHost }, ctx, channel, 'peq');
+
+  function updateBars(state: Readonly<AppState>): void {
+    for (const bar of bars) {
+      const f = paramFraction(bar.desc, bar.desc.get(state));
+      bar.fill.style.width = `${(f * 100).toFixed(1)}%`;
+    }
+  }
 
   const view: TabView = {
     el: root,
@@ -359,19 +527,64 @@ export function createPeqTab(tc: TabContext): TabView {
         qBoxes[b]?.setDisabled(P.hasNoWidth(t));
         gainBoxes[b]?.setDisabled(P.isFilterBand(t));
       }
+      for (const tb of typeButtons) {
+        const on = c.peq.bands[tb.band].type === tb.type;
+        tb.btn.classList.toggle('is-on', on);
+        tb.btn.setAttribute('aria-checked', String(on));
+      }
+      updateBars(state);
+      if (rtaOn !== state.ui.rta) {
+        rtaOn = state.ui.rta;
+        rtaBtn.classList.toggle('is-on', rtaOn);
+        rtaBtn.setAttribute('aria-pressed', String(rtaOn));
+        if (!rtaOn) {
+          rtaHasData = false;
+          rtaHoldState.reset();
+        }
+        debug.active = rtaOn;
+        graph.invalidate();
+      }
       expandBtn.refresh(state);
       notice.update(c.peq);
       updateLegend(c, state.ui.graphExpanded);
       recompute(state);
     },
-    frame(_meters: MeterSnapshot) {
-      // Nothing live on this tab; curve redraws only on state change.
+    frame(meters: MeterSnapshot) {
+      const now = performance.now();
+      if (now - lastRtaFrame < RTA_FRAME_MS) return;
+      lastRtaFrame = now;
+      const m = metersOf(meters, channel);
+      if (m) {
+        meterPeak = m.inPeakDb;
+        meterHold = m.inHoldDb;
+      }
+      if (rtaOn) {
+        const binHz = ctx.engine.spectrumBinHz();
+        if (binHz !== rtaBinHz) {
+          rtaBinHz = binHz;
+          rtaRanges = rtaBinRanges(binHz, SPECTRUM_BINS);
+        }
+        if (ctx.engine.getSpectrum(channel, spectrum)) {
+          rtaAggregate(spectrum, rtaRanges, rtaLevels, RTA_CAL_DB);
+          rtaHoldState.update(rtaLevels, now);
+          rtaLoud = rtaLoudest(rtaLevels);
+          rtaHasData = true;
+          for (let i = 0; i < RTA_BAND_COUNT; i++) debug.levels[i] = rtaLevels[i]!;
+          debug.loudest = rtaLoud;
+        } else if (rtaHasData) {
+          rtaHasData = false;
+          rtaHoldState.reset();
+          debug.loudest = -1;
+        }
+      }
+      graph.render();
     },
     destroy() {
       w.destroy();
       notice.destroy();
       expandBtn.destroy();
       graph.destroy();
+      debug.active = false;
       root.remove();
     },
   };

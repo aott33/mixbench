@@ -1,0 +1,33 @@
+/* Screen keys under the touchscreen. Base look and tokens from ui/styles.css. */
+.screenkeys {
+  --ctl-h: var(--ctl-h-key);
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  height: 100%;
+  align-items: center;
+}
+.skey {
+  flex: 1 1 0;
+  padding: 0 6px;
+  color: var(--text);
+  border-color: #3a4049;
+  background: linear-gradient(#3a3f48, #2a2e35);
+}
+.skey:hover { background: linear-gradient(#444a54, #30353d); border-color: var(--ctl-border-hover); }
+/* Teal caps like the desk's Processing / Routing keys. */
+.skey-teal { background: linear-gradient(#1f6d6a, #165452); border-color: #1d7b78; color: #d9f5f3; }
+.skey-teal:hover { background: linear-gradient(#247c79, #1a605d); border-color: #2a9a96; }
+/* The page that is showing: lit teal (selected), whatever the cap colour. */
+.skey.is-lit {
+  background: linear-gradient(#4fd8d1, #2fb3ad);
+  border-color: transparent;
+  color: var(--lit-sel-fg);
+  box-shadow: 0 0 10px var(--lit-sel-glow);
+}
+.skey.is-disabled:hover { background: linear-gradient(#3a3f48, #2a2e35); border-color: #3a4049; color: var(--text); }
+.skey-teal.is-disabled:hover { background: linear-gradient(#1f6d6a, #165452); border-color: #1d7b78; color: #d9f5f3; }
+
+@media (max-height: 820px) {
+  .screenkeys { padding: 4px 6px; gap: 4px; }
+}

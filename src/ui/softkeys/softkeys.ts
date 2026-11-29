@@ -1,0 +1,276 @@
+// Soft keys, as the row of assignable keys on the console: PFL Clear, one mute
+// key per mute group (lit red while the group is muted), and two keys the
+// desk has that Mixbench does not do yet (TAP tempo, REC), shown disabled so a
+// volunteer learns where they live. Also the mute-group editor dialog opened
+// from the topbar's More menu.
+import './softkeys.css';
+import type { UiContext } from '../context';
+import type { AppState } from '../../state/model';
+import { clearAllPafl } from '../../state/pafl';
+import {
+  addMuteGroup,
+  MAX_MUTE_GROUPS,
+  MUTE_GROUP_NAME_MAX,
+  removeMuteGroup,
+  renameMuteGroup,
+  setGroupChannel,
+  muteGroupTitle,
+  toggleMuteGroup,
+} from '../../state/mutegroups';
+import { createButton, type Button } from '../widgets/button';
+import { toast } from '../toast';
+
+function div(cls: string, parent?: HTMLElement): HTMLDivElement {
+  const d = document.createElement('div');
+  d.className = cls;
+  parent?.appendChild(d);
+  return d;
+}
+
+export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
+  const { store } = ctx;
+  host.innerHTML = '';
+  host.classList.add('softkeys');
+  host.setAttribute('role', 'group');
+  host.setAttribute('aria-label', 'Soft keys');
+  host.dataset['testid'] = 'softkeys';
+
+  const label = div('softkeys-label', host);
+  label.textContent = 'Soft keys';
+
+  const pflClear = createButton('PFL Clear', {
+    variant: 'pafl',
+    className: 'softkey softkey-pfl',
+    title: 'Clear every PAFL key',
+    onClick: () => store.update((d) => clearAllPafl(d), { coalesce: false }),
+  });
+  pflClear.el.dataset['testid'] = 'softkey-pfl-clear';
+  host.appendChild(pflClear.el);
+
+  const groupHost = div('softkeys-groups', host);
+  const groupKeys: Button[] = [];
+
+  for (const [name, what] of [
+    ['TAP', 'Tap tempo for the FX delay'],
+    ['REC', 'Record to USB'],
+  ] as const) {
+    const b = createButton(name, {
+      variant: 'plain',
+      className: 'softkey softkey-na',
+      title: `${what}: not in Mixbench yet`,
+    });
+    b.setDisabled(true);
+    b.el.dataset['testid'] = `softkey-${name.toLowerCase()}`;
+    host.appendChild(b.el);
+  }
+
+  const render = (st: Readonly<AppState>): void => {
+    const groups = st.mix.muteGroups;
+    // Grow / shrink the key list to match the groups.
+    while (groupKeys.length < groups.length) {
+      const i = groupKeys.length;
+      const b = createButton(groups[i]?.name ?? '', {
+        variant: 'mute',
+        toggle: true,
+        className: 'softkey softkey-group',
+        onClick: () =>
+          store.update(
+            (d) => {
+              toggleMuteGroup(d.mix.muteGroups, i);
+            },
+            { coalesce: false },
+          ),
+      });
+      b.el.dataset['group'] = String(i);
+      groupKeys.push(b);
+      groupHost.appendChild(b.el);
+    }
+    while (groupKeys.length > groups.length) groupKeys.pop()?.el.remove();
+    groups.forEach((g, i) => {
+      const b = groupKeys[i]!;
+      b.setLabel(g.name);
+      b.setActive(g.on);
+      const t = muteGroupTitle(g);
+      if (b.el.title !== t) b.el.title = t;
+    });
+  };
+  render(store.get());
+  store.subscribe(render);
+}
+
+// ---- Mute-group editor -------------------------------------------------------------
+
+/**
+ * Small dialog: one card per group (name field, remove key, a checkbox per
+ * channel by number and name), "Add group" up to MAX_MUTE_GROUPS. Edits go
+ * straight to the store (each one an undo step).
+ */
+export function openMuteGroupEditor(ctx: UiContext): void {
+  const { store } = ctx;
+  if (document.querySelector('.mg-overlay')) return;
+  const overlay = div('mg-overlay');
+  overlay.dataset['testid'] = 'mutegroup-editor';
+  const card = div('mg-card', overlay);
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'mg-title');
+  const head = div('mg-head', card);
+  const title = document.createElement('h2');
+  title.id = 'mg-title';
+  title.textContent = 'Mute groups';
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'mg-close';
+  closeBtn.setAttribute('aria-label', 'Close');
+  closeBtn.textContent = '×';
+  head.append(title, closeBtn);
+  const intro = document.createElement('p');
+  intro.className = 'mg-intro';
+  intro.textContent = `Each group gets a soft key. A channel in a muted group is silent until the group is unmuted; its own Mute key shows a red outline. Up to ${MAX_MUTE_GROUPS} groups.`;
+  card.appendChild(intro);
+  const list = div('mg-list', card);
+  const foot = div('mg-foot', card);
+  const addBtn = createButton('Add group', {
+    variant: 'accent',
+    className: 'mg-add',
+    onClick: () => {
+      store.update(
+        (d) => {
+          if (addMuteGroup(d.mix.muteGroups) < 0) toast(`Mixbench keeps ${MAX_MUTE_GROUPS} mute groups at most.`, { variant: 'error' });
+        },
+        { coalesce: false },
+      );
+    },
+  });
+  addBtn.el.dataset['testid'] = 'mg-add';
+  const done = createButton('Done', { variant: 'plain', className: 'mg-done', onClick: () => close() });
+  foot.append(addBtn.el, done.el);
+
+  let unsub: (() => void) | null = null;
+  const close = (): void => {
+    unsub?.();
+    unsub = null;
+    overlay.remove();
+    document.removeEventListener('keydown', onKey);
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      close();
+    }
+  };
+  closeBtn.addEventListener('click', close);
+  overlay.addEventListener('pointerdown', (e) => {
+    if (e.target === overlay) close();
+  });
+  document.addEventListener('keydown', onKey);
+
+  // Rebuild the list on every store change unless a name field has focus
+  // (typing must not be interrupted); the field commits on blur / Enter.
+  let typing = false;
+  const render = (st: Readonly<AppState>): void => {
+    if (typing) return;
+    list.innerHTML = '';
+    const groups = st.mix.muteGroups;
+    if (groups.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'mg-empty';
+      p.textContent = 'No mute groups. Add one, name it (VOX, BAND, FX...) and tick its channels.';
+      list.appendChild(p);
+    }
+    groups.forEach((g, gi) => {
+      const row = div('mg-group', list);
+      row.dataset['group'] = String(gi);
+      const top = div('mg-group-head', row);
+      const name = document.createElement('input');
+      name.className = 'mg-name';
+      name.value = g.name;
+      name.maxLength = MUTE_GROUP_NAME_MAX;
+      name.setAttribute('aria-label', `Name of group ${gi + 1}`);
+      name.placeholder = 'Name';
+      const commit = (): void => {
+        typing = false;
+        const v = name.value;
+        if (v.trim() && v.trim() !== g.name) {
+          store.update(
+            (d) => {
+              renameMuteGroup(d.mix.muteGroups, gi, v);
+            },
+            { coalesce: false },
+          );
+        } else render(store.get());
+      };
+      name.addEventListener('focus', () => (typing = true));
+      name.addEventListener('blur', commit);
+      name.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter') name.blur();
+        if (e.key === 'Escape') {
+          name.value = g.name;
+          name.blur();
+        }
+      });
+      const count = document.createElement('span');
+      count.className = 'mg-count';
+      count.textContent = `${g.channels.length} ch`;
+      const onKeyBtn = createButton('Muted', {
+        variant: 'mute',
+        toggle: true,
+        className: 'mg-on',
+        title: 'The group\'s soft key: mute / unmute these channels now',
+        onClick: () =>
+          store.update(
+            (d) => {
+              toggleMuteGroup(d.mix.muteGroups, gi);
+            },
+            { coalesce: false },
+          ),
+      });
+      onKeyBtn.setActive(g.on);
+      const remove = createButton('Remove', {
+        variant: 'plain',
+        className: 'mg-remove',
+        title: 'Delete this group (undoable)',
+        onClick: () =>
+          store.update(
+            (d) => {
+              removeMuteGroup(d.mix.muteGroups, gi);
+            },
+            { coalesce: false },
+          ),
+      });
+      top.append(name, count, onKeyBtn.el, remove.el);
+      const grid = div('mg-channels', row);
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', `Channels in ${g.name}`);
+      for (const ch of st.mix.channels) {
+        const lab = document.createElement('label');
+        lab.className = 'mg-ch' + (g.channels.includes(ch.id) ? ' is-in' : '') + (ch.source === 'none' ? ' is-empty' : '');
+        lab.style.setProperty('--ch-color', ch.color);
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = g.channels.includes(ch.id);
+        cb.dataset['channel'] = String(ch.id);
+        cb.addEventListener('change', () =>
+          store.update(
+            (d) => {
+              setGroupChannel(d.mix.muteGroups, gi, ch.id, cb.checked);
+            },
+            { coalesce: false },
+          ),
+        );
+        const num = document.createElement('b');
+        num.textContent = String(ch.id + 1);
+        const nm = document.createElement('span');
+        nm.textContent = ch.name;
+        lab.append(cb, num, nm);
+        grid.appendChild(lab);
+      }
+    });
+    addBtn.setDisabled(groups.length >= MAX_MUTE_GROUPS);
+  };
+  render(store.get());
+  unsub = store.subscribe(render);
+  document.body.appendChild(overlay);
+  closeBtn.focus();
+}

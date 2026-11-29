@@ -100,11 +100,28 @@ export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'library';
 export type ViewMode = 'balanced' | 'mix' | 'process';
 export const VIEW_MODES: readonly ViewMode[] = ['balanced', 'mix', 'process'];
 
+/**
+ * Which screen the screen keys under the touchscreen show. 'processing' is the
+ * selected-channel processing screen (pages = ScreenTab); 'meters' is the
+ * all-channels meter page. The other console screens are not in Mixbench yet.
+ */
+export type ScreenPage = 'processing' | 'meters';
+
 export interface TransportState {
   playing: boolean;
   loop: boolean;
   duration: number; // seconds, longest loaded buffer
 }
+
+/**
+ * Strip metering style. bars: bar meters beside the fader (Mixbench default).
+ * desk: only the Pk / signal LEDs, as on the console's fader strips.
+ */
+export type StripMeters = 'bars' | 'desk';
+export const STRIP_METERS: readonly StripMeters[] = ['bars', 'desk'];
+
+/** Copy / Paste / Reset key armed on the surface (see state/clipboard.ts). */
+export type ArmedKey = 'copy' | 'paste' | 'reset' | null;
 
 export interface UiState {
   selected: number; // selected channel id
@@ -116,6 +133,14 @@ export interface UiState {
   graphExpanded: boolean;
   /** PAFL mode. false (SQ default): pressing PAFL clears others. true: additive. */
   paflAdditive: boolean;
+  /** Strip meters: bar meters or desk-style LEDs only. Remembered per viewer. */
+  stripMeters: StripMeters;
+  /** Which of Copy / Paste / Reset is armed; the next Sel press acts on that channel. */
+  armed: ArmedKey;
+  /** Screen chosen with the screen keys under the touchscreen. */
+  screen: ScreenPage;
+  /** Real-time analyser drawn behind the PEQ curve. */
+  rta: boolean;
 }
 
 export interface MixState {
@@ -192,6 +217,17 @@ export function defaultAppState(): AppState {
       muteGroups: [],
     },
     transport: { playing: false, loop: true, duration: 0 },
-    ui: { selected: 0, layer: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },
+    ui: {
+      selected: 0,
+      layer: 0,
+      tab: 'preamp',
+      viewMode: 'balanced',
+      graphExpanded: false,
+      paflAdditive: false,
+      stripMeters: 'bars',
+      armed: null,
+      screen: 'processing',
+      rta: true,
+    },
   };
 }

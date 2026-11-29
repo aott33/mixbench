@@ -6,11 +6,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
-  padding: 0 4px 0 10px;
-  border-radius: 4px;
-  background: var(--pafl);
-  color: #1a1606;
+  height: var(--ctl-h);
+  padding: 0 3px 0 10px;
+  border-radius: var(--ctl-radius);
+  background: var(--lit-pafl);
+  color: var(--lit-pafl-fg);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -19,8 +19,9 @@
 }
 .tb-pafl[hidden] { display: none; }
 .tb-pafl-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
-.tb-pafl-clear.cbtn { height: 22px; padding: 0 8px; font-size: 11px; background: rgba(0, 0, 0, 0.35); color: #fff; border-color: transparent; }
-.tb-pafl-clear.cbtn:hover { background: rgba(0, 0, 0, 0.55); }
+/* Clear key inside the lit chip: a little shorter than the chip, dark on yellow. */
+.tb-pafl-clear.cbtn { height: calc(var(--ctl-h) - 6px); padding: 0 8px; background: rgba(0, 0, 0, 0.35); color: #fff; border-color: transparent; box-shadow: none; }
+.tb-pafl-clear.cbtn:hover { background: rgba(0, 0, 0, 0.55); border-color: transparent; }
 
 .tb-more { position: relative; flex: none; }
 .tb-menu {
@@ -55,6 +56,19 @@
 .tb-menu-item:hover:not(:disabled) { background: var(--panel-3); }
 .tb-menu-item:disabled { color: var(--text-dim); cursor: default; }
 .tb-menu-hint { font-size: 11px; color: var(--text-dim); }
+.tb-menu-heading {
+  margin: 4px 0 0;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+/* The desk preset the channels currently show. */
+.tb-menu-item.is-current { background: rgba(62, 199, 193, 0.1); }
+.tb-menu-item.is-current > span:first-child::before { content: '✓ '; color: var(--accent); }
 
 /* 1100 px minimum width: Export / Import move into the More menu and the rest
    tightens so the bar stays on one line (e2e/ux.spec.ts checks the page width). */
@@ -67,7 +81,7 @@
   .tb-pafl-text { max-width: 84px; }
   .tb-group-mix { display: none; }
   .tb-menu-item-narrow { display: flex; }
-  .tb-select { padding: 0 4px; font-size: 11px; }
-  .tb-seg > button { padding: 0 7px; letter-spacing: 0; }
-  .tb-btn.tb-more-btn { padding: 0 7px; }
+  /* Every control in the bar tightens by the same amount. */
+  .topbar { --ctl-pad-x: 7px; --ctl-tracking: 0.02em; }
+  .tb-select { font-size: 11px; }
 }

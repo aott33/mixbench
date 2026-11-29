@@ -2,7 +2,8 @@
 // 1-8 select the first eight strips of the current layer, , and . move Sel to the
 // previous / next assigned strip on the layer, [ ] previous / next layer (A-F),
 // Q/W/E/R/T/Y tabs (signal order), M mute, S PAFL, Space play/pause,
-// V cycles view modes, F expands the PEQ/Comp graph, Esc collapses it.
+// V cycles view modes, F expands the PEQ/Comp graph, Esc disarms an armed
+// Copy / Paste / Reset key or collapses the graph.
 //
 // Arrow keys are deliberately not used here: the rotary (widgets/rotary.ts)
 // nudges the focused value box with them, and faders use them when focused.
@@ -67,7 +68,14 @@ export function installKeyboard(ctx: UiContext): () => void {
     }
 
     if (key === 'Escape') {
-      if (!store.get().ui.graphExpanded) return;
+      // Esc disarms Copy / Paste / Reset first, then collapses an expanded graph.
+      const ui = store.get().ui;
+      if (ui.armed !== null) {
+        store.update((d) => (d.ui.armed = null), { history: false });
+        ev.preventDefault();
+        return;
+      }
+      if (!ui.graphExpanded) return;
       store.update((d) => (d.ui.graphExpanded = false));
       ev.preventDefault();
       return;
