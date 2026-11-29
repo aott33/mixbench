@@ -46,6 +46,9 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
   });
   pflClear.el.dataset['testid'] = 'softkey-pfl-clear';
   host.appendChild(pflClear.el);
+  const paflLearn = createLearnKey('pafl');
+  paflLearn.title = 'Learn: PAFL';
+  host.appendChild(paflLearn);
 
   const groupHost = div('softkeys-groups', host);
   const groupKeys: Button[] = [];
