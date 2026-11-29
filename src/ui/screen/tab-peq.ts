@@ -1,8 +1,9 @@
-// PEQ tab: big combined EQ curve (HPF + 4 bands from the engine), draggable
-// band points, and per-band value boxes.
+// PEQ tab: big EQ curve (4 bands from the engine, with the channel HPF drawn
+// as a separate dashed line), draggable band points, and per-band value boxes.
+// Width is shown in octaves; the model stores Q.
 import type { AppState, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
-import { clamp } from '../../audio/dsp/math';
+import { BAND_Q_MAX, BAND_Q_MIN, clamp } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq, yToVal } from './graph';
 import { addExpandButton, block, channelOf, el, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
@@ -29,8 +30,11 @@ export function createPeqTab(tc: TabContext): TabView {
   // ---- Curve data -----------------------------------------------------------
   const freqs = new Float32Array(N_POINTS);
   const outDb = new Float32Array(N_POINTS);
+  const hpfDb = new Float32Array(N_POINTS);
   for (let i = 0; i < N_POINTS; i++) freqs[i] = 20 * Math.pow(1000, i / (N_POINTS - 1));
   let curveKey = '';
+  let hpfKey = '';
+  let hpfOn = false;
   let bands: PeqBand[] = [];
   let peqOn = true;
   let hover: BandIndex | -1 = -1;
@@ -41,21 +45,35 @@ export function createPeqTab(tc: TabContext): TabView {
     if (!c) return;
     bands = c.peq.bands;
     peqOn = c.peq.on;
-    const key = JSON.stringify([c.hpf, c.peq]);
-    if (key === curveKey) return;
-    curveKey = key;
-    try {
-      ctx.engine.getEqResponse(channel, freqs, outDb);
-    } catch {
-      outDb.fill(0);
+    let dirty = false;
+    const key = JSON.stringify(c.peq);
+    if (key !== curveKey) {
+      curveKey = key;
+      try {
+        ctx.engine.getEqResponse(channel, freqs, outDb);
+      } catch {
+        outDb.fill(0);
+      }
+      dirty = true;
     }
-    graph.invalidate();
+    const hk = JSON.stringify(c.hpf);
+    if (hk !== hpfKey) {
+      hpfKey = hk;
+      hpfOn = c.hpf.on;
+      try {
+        ctx.engine.getHpfResponse(channel, freqs, hpfDb);
+      } catch {
+        hpfDb.fill(0);
+      }
+      dirty = true;
+    }
+    if (dirty) graph.invalidate();
   }
 
   // ---- Graph ----------------------------------------------------------------
   const gb = block(root, 'Equaliser', { grow: true });
   const legend = el('div', 'blk-hint', gb.head);
-  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click a point: reset gain. Double-click empty space or F: expand.';
+  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click a point: reset gain. Dashed line: HPF. Double-click empty space or F: expand.';
   const gw = el('div', 'graph-wrap is-draggable', gb.el);
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
@@ -76,13 +94,18 @@ export function createPeqTab(tc: TabContext): TabView {
     c.peq.bands.forEach((b, i) => {
       const item = bandLegendItems[i];
       if (!item) return;
-      const q = b.type === 'shelf' ? 'shelf' : `Q ${P.fmtQ(b.q)}`;
-      item.textContent = `${P.BAND_NAMES[i] ?? ''} ${P.fmtFreq(b.freq)} ${P.freqUnit(b.freq)} ${P.fmtDbSigned(b.gainDb)} dB ${q}`;
+      const width = b.type === 'bell' ? `${P.fmtWidthFromQ(b.q)} oct` : b.type.toUpperCase();
+      const gain = P.isFilterBand(b.type) ? '' : ` ${P.fmtDbSigned(b.gainDb)} dB`;
+      item.textContent = `${P.BAND_NAMES[i] ?? ''} ${P.fmtFreq(b.freq)} ${P.freqUnit(b.freq)}${gain} ${width}`;
     });
   }
 
+  /** Gain shown for a band's point: filters (HPF/LPF) have none, so they sit on 0 dB. */
+  function pointGain(b: PeqBand): number {
+    return P.isFilterBand(b.type) ? 0 : b.gainDb;
+  }
   function pointXY(b: PeqBand, p: { x0: number; x1: number; y0: number; y1: number }): [number, number] {
-    return [freqToX(b.freq, p.x0, p.x1), valToY(b.gainDb, DB_LO, DB_HI, p.y0, p.y1)];
+    return [freqToX(b.freq, p.x0, p.x1), valToY(pointGain(b), DB_LO, DB_HI, p.y0, p.y1)];
   }
 
   graph.onDraw((g, cw, ch) => {
@@ -92,8 +115,25 @@ export function createPeqTab(tc: TabContext): TabView {
     g.beginPath();
     g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
     g.clip();
-    // Combined curve
     const zeroY = valToY(0, DB_LO, DB_HI, p.y0, p.y1);
+    // HPF: its own block, drawn as a dashed line, not summed into the PEQ curve.
+    if (hpfOn) {
+      g.beginPath();
+      for (let i = 0; i < N_POINTS; i++) {
+        const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
+        const y = valToY(hpfDb[i] ?? 0, DB_LO, DB_HI, p.y0, p.y1);
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.lineWidth = 1.5;
+      g.strokeStyle = st.text;
+      g.globalAlpha = 0.8;
+      g.setLineDash([4, 4]);
+      g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha = 1;
+    }
+    // PEQ curve
     g.beginPath();
     for (let i = 0; i < N_POINTS; i++) {
       const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
@@ -224,13 +264,14 @@ export function createPeqTab(tc: TabContext): TabView {
     const curX = freqToX(band.freq, p.x0, p.x1);
     const curY = valToY(band.gainDb, DB_LO, DB_HI, p.y0, p.y1);
     const freq = xToFreq(curX + dx, p.x0, p.x1);
-    let gain = yToVal(curY + dy, DB_LO, DB_HI, p.y0, p.y1);
+    const filter = P.isFilterBand(band.type); // HPF/LPF: frequency only
+    let gain = filter ? band.gainDb : yToVal(curY + dy, DB_LO, DB_HI, p.y0, p.y1);
     gain = Math.round(gain * 10) / 10;
     const f = Math.round(freq * 10) / 10;
     if (f === band.freq && gain === band.gainDb) return;
     setBand(b, (bb) => {
       bb.freq = clamp(f, 20, 20000);
-      bb.gainDb = clamp(gain, DB_LO, DB_HI);
+      if (!filter) bb.gainDb = clamp(gain, DB_LO, DB_HI);
     });
   });
   const endDrag = (e: PointerEvent): void => {
@@ -259,6 +300,7 @@ export function createPeqTab(tc: TabContext): TabView {
       });
       return;
     }
+    if (P.isFilterBand(bands[b]?.type ?? 'bell')) return;
     setBand(b, (bb) => {
       bb.gainDb = 0;
     });
@@ -271,9 +313,10 @@ export function createPeqTab(tc: TabContext): TabView {
       if (b === -1) return;
       e.preventDefault();
       const band = bands[b];
-      if (!band || band.type === 'shelf') return;
+      if (!band || P.hasNoWidth(band.type)) return;
+      // Wheel up = narrower (higher Q), within the console's 1.5 .. 1/9 octave range.
       const factor = Math.pow(e.shiftKey ? 1.01 : 1.08, e.deltaY > 0 ? -1 : 1);
-      const q = clamp(Math.round(band.q * factor * 1000) / 1000, 0.1, 4);
+      const q = clamp(Math.round(band.q * factor * 1000) / 1000, BAND_Q_MIN, BAND_Q_MAX);
       if (q !== band.q) setBand(b, (bb) => {
         bb.q = q;
       });
@@ -291,10 +334,10 @@ export function createPeqTab(tc: TabContext): TabView {
   for (const b of bandIdx) w.box(P.peqFreq(channel, b, P.bandColor(b)), grid);
   for (const b of bandIdx) gainBoxes.push(w.box(P.peqGain(channel, b, P.bandColor(b)), grid));
   for (const b of bandIdx) qBoxes.push(w.box(P.peqQ(channel, b, P.bandColor(b)), grid));
-  w.toggle(P.peqShelf(channel, 0), grid);
+  w.choice(P.peqBandType(channel, 0), grid);
   const spacer = el('div', '', grid);
   spacer.style.gridColumn = '2 / 4';
-  w.toggle(P.peqShelf(channel, 3), grid);
+  w.choice(P.peqBandType(channel, 3), grid);
 
   const view: TabView = {
     el: root,
@@ -302,8 +345,11 @@ export function createPeqTab(tc: TabContext): TabView {
       w.refresh(state);
       const c = channelOf(state, channel);
       if (!c) return;
-      qBoxes[0]?.setDisabled(c.peq.bands[0].type === 'shelf');
-      qBoxes[3]?.setDisabled(c.peq.bands[3].type === 'shelf');
+      for (const b of bandIdx) {
+        const t = c.peq.bands[b].type;
+        qBoxes[b]?.setDisabled(P.hasNoWidth(t));
+        gainBoxes[b]?.setDisabled(P.isFilterBand(t));
+      }
       expandBtn.refresh(state);
       updateLegend(c, state.ui.graphExpanded);
       recompute(state);

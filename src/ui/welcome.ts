@@ -1,5 +1,6 @@
 // First-run card: get the user to sound within seconds.
 import type { UiContext } from './context';
+import { TARGET_TEXT } from './meterscale';
 
 export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   const hasSource = ctx.store.get().mix.channels.some((c) => c.source !== 'none');
@@ -13,8 +14,8 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
       <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio.</p>
       <ol>
         <li>Load a folder of stems (WAV, FLAC, MP3) or drop them anywhere on the page.</li>
-        <li>Press <b>Play</b>. Inputs arrive quiet (about -30 dBFS), like a real stagebox.</li>
-        <li>Press <b>Sel</b> on a channel, raise <b>Gain</b> on the Preamp tab until peaks sit between -18 and -6.</li>
+        <li>Press <b>Play</b>. Inputs arrive quiet (around -12 on the meter), like a real stagebox.</li>
+        <li>Press <b>Sel</b> on a channel and raise <b>Gain</b> on the Preamp tab. ${TARGET_TEXT}</li>
       </ol>
       <div class="welcome-actions">
         <label class="welcome-btn primary">Load stems…

@@ -1,7 +1,14 @@
-// Parameter descriptors for the selected channel. Ranges follow SPEC.md.
-// Each factory takes the channel index so boxes bind to the selected channel.
-import type { AppState, ChannelState } from '../../state/model';
-import type { ParamDesc, ToggleDesc } from '../widgets/valuebox';
+// Parameter descriptors for the selected channel. Ranges follow the console
+// (SQ Reference Guide) and SPEC.md. Each factory takes the channel index so
+// boxes bind to the selected channel. Exported factory names are stable: the
+// fader surface's knob panel imports them too.
+//
+// Level units: gate/comp thresholds are console units (0 = -18 dBFS, +18 = full
+// scale), the same scale the meters display. The engine converts to dBFS.
+import type { AppState, BandType, ChannelState, HpfSlope } from '../../state/model';
+import { HPF_SLOPES } from '../../state/model';
+import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
+import type { ChoiceDesc, ParamDesc, ToggleDesc } from '../widgets/valuebox';
 
 export const RATIO_VALUES: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 10, 20, 100];
 
@@ -23,15 +30,16 @@ export function fmtFreq(v: number): string {
 export function freqUnit(v: number): string {
   return v >= 1000 ? 'kHz' : 'Hz';
 }
-/** 3 significant digits for log-scaled times. */
+/** 3 significant digits for log-scaled times; sub-millisecond values are shown in microseconds. */
 export function fmtMs(v: number): string {
   if (v >= 1000) return (v / 1000).toFixed(2);
   if (v >= 100) return v.toFixed(0);
   if (v >= 10) return v.toFixed(1);
-  return v.toFixed(2);
+  if (v >= 1) return v.toFixed(2);
+  return Math.round(v * 1000).toFixed(0); // µs
 }
 export function msUnit(v: number): string {
-  return v >= 1000 ? 's' : 'ms';
+  return v >= 1000 ? 's' : v >= 1 ? 'ms' : 'µs';
 }
 export function fmtRatio(v: number): string {
   if (v >= 100) return '∞:1';
@@ -40,18 +48,50 @@ export function fmtRatio(v: number): string {
 export function fmtQ(v: number): string {
   return v.toFixed(2);
 }
+/**
+ * Bell width in octaves, console style: whole/half octaves as decimals
+ * ("1.5", "1", "0.5"), narrower widths as fractions ("1/3", "1/9").
+ */
+export function fmtOctaves(n: number): string {
+  if (n >= 0.5 - 1e-3) {
+    const r = Math.round(n * 100) / 100;
+    return Number.isInteger(r) ? r.toFixed(0) : String(r);
+  }
+  const inv = 1 / n;
+  const k = Math.round(inv);
+  if (Math.abs(inv - k) < 0.08 * k) return `1/${k}`;
+  return n.toFixed(2);
+}
+/** Width in octaves for a stored Q, formatted. */
+export function fmtWidthFromQ(q: number): string {
+  return fmtOctaves(qToOctaves(q));
+}
 
 function parseMs(text: string): number | null {
   const t = text.trim().toLowerCase();
-  const m = /^([+-]?\d*\.?\d+)\s*(ms|s)?$/.exec(t);
+  const m = /^([+-]?\d*\.?\d+)\s*(ms|s|us|µs|μs)?$/.exec(t);
   if (!m || m[1] === undefined) return null;
   const v = parseFloat(m[1]);
-  return m[2] === 's' ? v * 1000 : v;
+  if (m[2] === 's') return v * 1000;
+  if (m[2] === 'us' || m[2] === 'µs' || m[2] === 'μs') return v / 1000;
+  return v;
 }
 function parseRatio(text: string): number | null {
   const t = text.trim().toLowerCase();
   if (t.startsWith('inf') || t.startsWith('∞')) return 100;
   const m = /^(\d*\.?\d+)/.exec(t);
+  if (!m || m[1] === undefined) return null;
+  return parseFloat(m[1]);
+}
+/** Accepts "1/3", "0.33", "1.5 oct". */
+function parseOctaves(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(/oct.*$/, '').trim();
+  const frac = /^(\d*\.?\d+)\s*\/\s*(\d*\.?\d+)$/.exec(t);
+  if (frac && frac[1] !== undefined && frac[2] !== undefined) {
+    const d = parseFloat(frac[2]);
+    return d > 0 ? parseFloat(frac[1]) / d : null;
+  }
+  const m = /^(\d*\.?\d+)$/.exec(t);
   if (!m || m[1] === undefined) return null;
   return parseFloat(m[1]);
 }
@@ -71,15 +111,34 @@ export function preampGain(i: number): ParamDesc {
     id: 'preamp.gain',
     label: 'Gain',
     unit: 'dB',
-    min: -12,
+    min: 0,
     max: 60,
     default: 0,
     scale: 'lin',
     step: 1,
+    fineStep: 0.5,
     format: (v) => fmtDbSigned(v, 1),
     get: (s) => ch(s, i).preamp.gainDb,
     set: (d, v) => {
       ch(d, i).preamp.gainDb = v;
+    },
+  };
+}
+export function preampTrim(i: number): ParamDesc {
+  return {
+    id: 'preamp.trim',
+    label: 'Trim',
+    unit: 'dB',
+    min: -24,
+    max: 24,
+    default: 0,
+    scale: 'lin',
+    step: 1,
+    fineStep: 0.5,
+    format: (v) => fmtDbSigned(v, 1),
+    get: (s) => ch(s, i).preamp.trimDb,
+    set: (d, v) => {
+      ch(d, i).preamp.trimDb = v;
     },
   };
 }
@@ -97,7 +156,7 @@ export function preampPad(i: number): ToggleDesc {
 export function preampPolarity(i: number): ToggleDesc {
   return {
     id: 'preamp.polarity',
-    label: 'Ø',
+    label: 'Pol',
     title: 'Polarity invert',
     get: (s) => ch(s, i).preamp.polarity,
     set: (d, v) => {
@@ -136,6 +195,42 @@ export function hpfFreq(i: number): ParamDesc {
     },
   };
 }
+/** Slope as a stepped value (12 / 18 / 24) so the rotary and knobs can edit it. */
+export function hpfSlope(i: number): ParamDesc {
+  return {
+    id: 'hpf.slope',
+    label: 'Slope',
+    unit: 'dB/oct',
+    min: 12,
+    max: 24,
+    default: 12,
+    scale: 'lin',
+    step: 6,
+    values: HPF_SLOPES,
+    format: (v) => v.toFixed(0),
+    get: (s) => ch(s, i).hpf.slope,
+    set: (d, v) => {
+      ch(d, i).hpf.slope = (HPF_SLOPES.find((x) => x === v) ?? 12) as HpfSlope;
+    },
+  };
+}
+/** The same slope as a 3-way choice for touch. */
+export function hpfSlopeChoice(i: number): ChoiceDesc<'12' | '18' | '24'> {
+  return {
+    id: 'hpf.slope',
+    label: 'Slope',
+    caption: true,
+    options: [
+      { value: '12', label: '12' },
+      { value: '18', label: '18' },
+      { value: '24', label: '24' },
+    ],
+    get: (s) => String(ch(s, i).hpf.slope) as '12' | '18' | '24',
+    set: (d, v) => {
+      ch(d, i).hpf.slope = Number(v) as HpfSlope;
+    },
+  };
+}
 
 // ---- Gate -------------------------------------------------------------------
 
@@ -156,11 +251,11 @@ export function gateThreshold(i: number): ParamDesc {
     label: 'Threshold',
     unit: 'dB',
     min: -72,
-    max: 0,
-    default: -50,
+    max: 18,
+    default: -40,
     scale: 'lin',
     step: 1,
-    format: (v) => fmtDb(v, 1),
+    format: (v) => fmtDbSigned(v, 1),
     get: (s) => ch(s, i).gate.thresholdDb,
     set: (d, v) => {
       ch(d, i).gate.thresholdDb = v;
@@ -255,6 +350,14 @@ export function peqOn(i: number): ToggleDesc {
 export function bandColor(b: number): string {
   return `var(--band-${b + 1})`;
 }
+/** Band types that have no gain control (the band is a filter). */
+export function isFilterBand(type: BandType): boolean {
+  return type === 'hpf' || type === 'lpf';
+}
+/** Band types that have no width control. */
+export function hasNoWidth(type: BandType): boolean {
+  return type !== 'bell';
+}
 export function peqFreq(i: number, b: 0 | 1 | 2 | 3, color?: string): ParamDesc {
   const defaults = [100, 400, 2500, 8000];
   return {
@@ -292,25 +395,33 @@ export function peqGain(i: number, b: 0 | 1 | 2 | 3, color?: string): ParamDesc 
     ...(color ? { color } : {}),
   };
 }
+/**
+ * Bell width, shown and edited in octaves (1.5 widest .. 1/9 narrowest) like the
+ * console. The model keeps Q; this descriptor converts both ways.
+ */
 export function peqQ(i: number, b: 0 | 1 | 2 | 3, color?: string): ParamDesc {
   return {
     id: `peq.${b}.q`,
     label: `${BAND_NAMES[b]} Width`,
-    unit: 'Q',
-    min: 0.1,
-    max: 4,
-    default: b === 0 || b === 3 ? 0.7 : 1.0,
+    unit: 'oct',
+    min: WIDTH_OCT_MIN,
+    max: WIDTH_OCT_MAX,
+    default: 1,
     scale: 'log',
     step: 0.05,
-    format: fmtQ,
-    get: (s) => ch(s, i).peq.bands[b].q,
+    format: fmtOctaves,
+    parse: parseOctaves,
+    get: (s) => qToOctaves(ch(s, i).peq.bands[b].q),
     set: (d, v) => {
-      ch(d, i).peq.bands[b].q = v;
+      ch(d, i).peq.bands[b].q = octavesToQ(v);
     },
     ...(color ? { color } : {}),
   };
 }
-/** Shelf/bell selector; only valid for LF (0) and HF (3). on = shelf. */
+/** Alias with the console's name. */
+export const peqWidth = peqQ;
+
+/** Legacy two-way shelf/bell switch; only valid for LF (0) and HF (3). on = shelf. */
 export function peqShelf(i: number, b: 0 | 3): ToggleDesc {
   return {
     id: `peq.${b}.type`,
@@ -320,6 +431,24 @@ export function peqShelf(i: number, b: 0 | 3): ToggleDesc {
     get: (s) => ch(s, i).peq.bands[b].type === 'shelf',
     set: (d, v) => {
       ch(d, i).peq.bands[b].type = v ? 'shelf' : 'bell';
+    },
+  };
+}
+/** Band type: LF is Shelf | Bell | HPF, HF is Shelf | Bell | LPF. */
+export function peqBandType(i: number, b: 0 | 3): ChoiceDesc<BandType> {
+  const filter: BandType = b === 0 ? 'hpf' : 'lpf';
+  return {
+    id: `peq.${b}.type`,
+    label: `${BAND_NAMES[b]} Type`,
+    caption: true,
+    options: [
+      { value: 'shelf', label: 'Shelf' },
+      { value: 'bell', label: 'Bell' },
+      { value: filter, label: filter.toUpperCase() },
+    ],
+    get: (s) => ch(s, i).peq.bands[b].type,
+    set: (d, v) => {
+      ch(d, i).peq.bands[b].type = v;
     },
   };
 }
@@ -344,7 +473,7 @@ export function compThreshold(i: number): ParamDesc {
     unit: 'dB',
     min: -46,
     max: 18,
-    default: -10,
+    default: 0,
     scale: 'lin',
     step: 1,
     format: (v) => fmtDbSigned(v, 1),
@@ -377,7 +506,7 @@ export function compAttack(i: number): ParamDesc {
     id: 'comp.attack',
     label: 'Attack',
     unit: msUnit,
-    min: 0.3,
+    min: 0.03, // 30 µs
     max: 300,
     default: 10,
     scale: 'log',
@@ -395,7 +524,7 @@ export function compRelease(i: number): ParamDesc {
     id: 'comp.release',
     label: 'Release',
     unit: msUnit,
-    min: 100,
+    min: 50,
     max: 2000,
     default: 200,
     scale: 'log',
@@ -408,10 +537,11 @@ export function compRelease(i: number): ParamDesc {
     },
   };
 }
+/** Make-up gain, labelled "Gain" as on the console. */
 export function compMakeup(i: number): ParamDesc {
   return {
     id: 'comp.makeup',
-    label: 'Makeup',
+    label: 'Gain',
     unit: 'dB',
     min: 0,
     max: 18,
@@ -425,6 +555,8 @@ export function compMakeup(i: number): ParamDesc {
     },
   };
 }
+/** Alias with the console's name. */
+export const compGain = compMakeup;
 /** on = soft knee */
 export function compKnee(i: number): ToggleDesc {
   return {

@@ -1,14 +1,18 @@
 // Gate tab: transfer graph with live dot, open LED, GR bar, and parameters.
+// Levels on this tab are console units (0 = -18 dBFS, +18 = full scale), the
+// same scale as the meters and the threshold.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
 import { block, channelOf, el, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { toMeter } from '../meterscale';
 import * as P from './params';
 
 const X_LO = -80;
-const X_HI = 0;
-const GR_MIN = -60;
-const Y_LO = -120;
+const X_HI = 20;
+/** GR meter bottom, as on the console's gate GR meter. */
+const GR_MIN = -30;
+const Y_LO = -100;
 
 /** Static gate transfer: below threshold the output drops by `depth`, with a small 4 dB transition. */
 function gateOut(x: number, thr: number, depth: number): number {
@@ -32,7 +36,7 @@ export function createGateTab(tc: TabContext): TabView {
   const gb = block(root, 'Transfer', { grow: true });
   const gw = el('div', 'graph-wrap', gb.el);
   const graph = new Canvas2D(gw, 'graph');
-  let thr = -50;
+  let thr = -40;
   let depth = 40;
   let on = false;
   let dotIn = -120;
@@ -126,7 +130,7 @@ export function createGateTab(tc: TabContext): TabView {
     g.fillStyle = mc.text;
     g.textAlign = 'left';
     g.textBaseline = 'middle';
-    for (const tick of [0, -10, -20, -30, -40, -50, -60]) {
+    for (const tick of [0, -5, -10, -15, -20, -25, -30]) {
       g.fillText(String(tick), x + barW + 4, y + (tick / GR_MIN) * h);
     }
   });
@@ -141,7 +145,7 @@ export function createGateTab(tc: TabContext): TabView {
   w.box(P.gateHold(channel), grid);
   w.box(P.gateRelease(channel), grid);
   const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'Signal below threshold is turned down by Depth. Hold keeps it open after the signal drops.';
+  hint.textContent = 'Signal below threshold is turned down by Depth. Hold keeps it open after the signal drops. Threshold is on the meter scale (0 = meter 0).';
 
   let lastOpen: boolean | null = null;
   let lastCap = '';
@@ -161,7 +165,7 @@ export function createGateTab(tc: TabContext): TabView {
     frame(meters: MeterSnapshot) {
       const m = metersOf(meters, channel);
       if (!m) return;
-      dotIn = m.inPeakDb;
+      dotIn = toMeter(m.inPeakDb);
       dotGr = m.gateGrDb;
       gr = m.gateGrDb;
       open = m.gateOpen;

@@ -1,5 +1,5 @@
 // Global keyboard shortcuts (see SPEC "Accessibility and input").
-// 1-8 select strip in bank, Q/W/E/R/T tabs, M mute, S PAFL, Space play/pause, [ ] bank,
+// 1-8 select strip in bank, Q/W/E/R/T/Y tabs (signal order), M mute, S PAFL, Space play/pause, [ ] bank,
 // V cycles view modes, F expands the PEQ/Comp graph, Esc collapses it.
 import type { UiContext } from '../context';
 import type { ScreenTab } from '../../state/model';
@@ -8,10 +8,11 @@ import { togglePafl } from '../../state/pafl';
 
 const TAB_KEYS: Record<string, ScreenTab> = {
   q: 'preamp',
-  w: 'gate',
-  e: 'peq',
-  r: 'comp',
-  t: 'library',
+  w: 'hpf',
+  e: 'gate',
+  r: 'peq',
+  t: 'comp',
+  y: 'library',
 };
 
 function isTextTarget(t: EventTarget | null): boolean {

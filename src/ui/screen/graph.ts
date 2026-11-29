@@ -1,6 +1,7 @@
 // Crisp Canvas 2D helpers for the screen: DPR-aware canvas, axis mapping,
 // grid drawing and a vertical zone meter. No audio here.
 import { clamp } from '../../audio/dsp/math';
+import { METER_MAX, METER_MIN, METER_TICKS, PK_DBFS, toMeter, ZONE_RED, ZONE_YELLOW } from '../meterscale';
 
 export function cssVar(name: string, fallback: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -329,4 +330,51 @@ export function drawZoneMeter(
     }
   }
   g.restore();
+}
+
+/**
+ * Vertical console-scale meter: takes dBFS levels, draws in console units
+ * (-40..+18, 0 = -18 dBFS) with the shared zone colours, a peak-hold line,
+ * tick labels and a Pk lamp above the bar (lit while the hold is >= -3 dBFS).
+ */
+export function drawConsoleMeter(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  peakDbfs: number,
+  holdDbfs: number,
+  c: MeterColours,
+  opts: { showScale?: boolean; pkLamp?: boolean } = {},
+): void {
+  const lampH = opts.pkLamp === false ? 0 : 16;
+  const barW = opts.showScale === false ? w : Math.max(8, w - 26);
+  if (lampH) {
+    const lit = holdDbfs >= PK_DBFS;
+    g.save();
+    g.font = `bold 9px ${cssVar('--font', 'sans-serif')}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = lit ? c.red : c.bg;
+    g.fillRect(x, y, barW, lampH - 4);
+    g.fillStyle = lit ? '#fff' : c.text;
+    g.fillText('Pk', x + barW / 2, y + (lampH - 4) / 2 + 0.5);
+    g.restore();
+  }
+  drawZoneMeter(g, x, y + lampH, w, h - lampH, toMeter(peakDbfs), toMeter(holdDbfs), c, {
+    min: METER_MIN,
+    max: METER_MAX,
+    yellowFrom: ZONE_YELLOW,
+    redFrom: ZONE_RED,
+    ticks: [...METER_TICKS, METER_MAX],
+    showScale: opts.showScale !== false,
+  });
+}
+
+/** Console-units readout for a dBFS level, e.g. "+3.2" or "-inf". */
+export function fmtMeter(dbfs: number): string {
+  const m = toMeter(dbfs);
+  if (m <= METER_MIN) return '-inf';
+  return (m > 0 ? '+' : '') + m.toFixed(1);
 }

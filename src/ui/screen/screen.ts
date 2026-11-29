@@ -6,6 +6,7 @@ import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
 import { el, type TabContext, type TabView } from './common';
 import { createPreampTab } from './tab-preamp';
+import { createHpfTab } from './tab-hpf';
 import { createGateTab } from './tab-gate';
 import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
@@ -13,12 +14,14 @@ import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
+/** Tabs in signal order, keys Q W E R T Y (keep in step with surface/keyboard.ts TAB_KEYS). */
 const TABS: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
   { id: 'preamp', label: 'Preamp', key: 'q' },
-  { id: 'gate', label: 'Gate', key: 'w' },
-  { id: 'peq', label: 'PEQ', key: 'e' },
-  { id: 'comp', label: 'Comp', key: 'r' },
-  { id: 'library', label: 'Library', key: 't' },
+  { id: 'hpf', label: 'HPF', key: 'w' },
+  { id: 'gate', label: 'Gate', key: 'e' },
+  { id: 'peq', label: 'PEQ', key: 'r' },
+  { id: 'comp', label: 'Comp', key: 't' },
+  { id: 'library', label: 'Library', key: 'y' },
 ];
 
 function sourceLabel(kind: SourceKind, stemId: string | null): string {
@@ -42,6 +45,8 @@ function tabOnState(state: Readonly<AppState>, tab: ScreenTab, ch: number): bool
   if (!c) return null;
   switch (tab) {
     case 'preamp':
+      return null;
+    case 'hpf':
       return c.hpf.on;
     case 'gate':
       return c.gate.on;
@@ -161,7 +166,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     const dot = el('span', 'screen-tab-state', btn);
     const txt = el('span', '', btn);
     txt.textContent = t.label;
-    if (t.id === 'library') dot.style.visibility = 'hidden';
+    if (t.id === 'library' || t.id === 'preamp') dot.style.visibility = 'hidden';
     btn.addEventListener('click', () => {
       ctx.store.update((d) => {
         d.ui.tab = t.id;
@@ -197,6 +202,9 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     switch (curTab) {
       case 'preamp':
         view = createPreampTab(tc);
+        break;
+      case 'hpf':
+        view = createHpfTab(tc);
         break;
       case 'gate':
         view = createGateTab(tc);
@@ -237,7 +245,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   ctx.store.subscribe((state) => onState(state));
   onState(ctx.store.get());
 
-  // Q/W/E/R/T switch tabs (SPEC keyboard map).
+  // Q/W/E/R/T/Y switch tabs (SPEC keyboard map).
   document.addEventListener('keydown', (e) => {
     if (isTextInput(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = TABS.find((x) => x.key === e.key.toLowerCase());

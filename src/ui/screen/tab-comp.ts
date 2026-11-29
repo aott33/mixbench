@@ -1,10 +1,12 @@
 // Compressor tab: transfer curve with live dot, vertical GR meter, scrolling
-// GR history strip, and parameters.
+// GR history strip, and parameters. Levels are console units (0 = -18 dBFS,
+// +18 = full scale), the same scale as the meters and the threshold.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
 import { addExpandButton, block, channelOf, el, History, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { toMeter } from '../meterscale';
 import * as P from './params';
 
 const LO = -60;
@@ -23,7 +25,7 @@ export function createCompTab(tc: TabContext): TabView {
   const grCol = cssVar('--accent-2', '#f2a541');
   const dotCol = cssVar('--scr-dot', '#ffffff');
 
-  let thr = -10;
+  let thr = 0;
   let ratio = 3;
   let knee = 6;
   let on = false;
@@ -195,7 +197,7 @@ export function createCompTab(tc: TabContext): TabView {
   w.toggle(P.compKnee(channel), toggles);
   w.toggle(P.compDetector(channel), toggles);
   const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'For a lead vocal aim for 3 to 8 dB of gain reduction on loud phrases, then add makeup.';
+  hint.textContent = 'For a lead vocal aim for 3 to 8 dB of gain reduction on loud phrases, then add Gain to make up for it. Threshold is on the meter scale.';
 
   let lastCap = '';
   const view: TabView = {
@@ -212,7 +214,7 @@ export function createCompTab(tc: TabContext): TabView {
           summary.textContent =
             `Thr ${P.fmtDbSigned(c.comp.thresholdDb)} dB · ${P.fmtRatio(c.comp.ratio)} · ` +
             `Att ${P.fmtMs(c.comp.attackMs)} ${P.msUnit(c.comp.attackMs)} · Rel ${P.fmtMs(c.comp.releaseMs)} ${P.msUnit(c.comp.releaseMs)} · ` +
-            `Makeup ${P.fmtDbSigned(c.comp.makeupDb)} dB · ${c.comp.knee} knee · ${c.comp.detector.toUpperCase()}`;
+            `Gain ${P.fmtDbSigned(c.comp.makeupDb)} dB · ${c.comp.knee} knee · ${c.comp.detector.toUpperCase()}`;
         }
       }
       const k = c.comp.knee === 'soft' ? 6 : 0;
@@ -227,7 +229,7 @@ export function createCompTab(tc: TabContext): TabView {
     frame(meters: MeterSnapshot) {
       const m = metersOf(meters, channel);
       if (!m) return;
-      inDb = m.compInDb;
+      inDb = toMeter(m.compInDb);
       grDb = Math.min(0, m.compGrDb);
       history.push(grDb);
       graph.render();

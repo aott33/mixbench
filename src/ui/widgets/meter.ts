@@ -151,11 +151,17 @@ export function drawMeterTicks(
     g.font = '9px ui-monospace, Menlo, Consolas, monospace';
     g.textBaseline = 'middle';
     g.textAlign = 'left';
+    // Short meters: drop labels that would overprint a neighbour (0 always wins).
+    const yOf = (m: number): number => clamp(y + h - ((m - min) / span) * h, y + 4, y + h - 4);
+    const y0 = yOf(0);
+    let lastY = Infinity;
     for (const m of ticks) {
       if (m < min || m > max) continue;
-      const ty = y + h - ((m - min) / span) * h;
+      const ty = yOf(m);
+      if (m !== 0 && (Math.abs(ty - lastY) < 10 || Math.abs(ty - y0) < 10)) continue;
+      lastY = ty;
       g.fillStyle = m === 0 ? c.hold : c.text;
-      g.fillText(tickLabel(m), x + 5, clamp(ty, y + 4, y + h - 4));
+      g.fillText(tickLabel(m), x + 5, ty);
     }
   }
 }

@@ -1,5 +1,6 @@
 // Dev harness for the touchscreen + rotary. Real Store, fake engine that
-// animates meters and answers getEqResponse with analytic biquad magnitudes.
+// animates meters and answers getEqResponse / getHpfResponse with analytic
+// biquad magnitudes.
 // Not part of the app build; open /src/ui/screen/dev.html with `npm run dev`.
 import '../styles.css';
 import './screen.css';
@@ -7,7 +8,8 @@ import { createLayout } from '../layout';
 import { Store } from '../../state/store';
 import { defaultAppState, NUM_CHANNELS, type ChannelState, type PeqBand } from '../../state/model';
 import type { ChannelMeters, EngineApi, MeterSnapshot, StemInfo } from '../../audio/types';
-import { gainComputer, onePoleCoeff } from '../../audio/dsp/math';
+import { consoleToDbfs, gainComputer, onePoleCoeff } from '../../audio/dsp/math';
+import { BUTTERWORTH_Q_DB, hpfResponse } from '../../audio/dsp/hpf';
 import type { UiContext } from '../context';
 import { mountScreen } from './screen';
 import { mountRotary } from '../widgets/rotary';
@@ -45,6 +47,12 @@ function highpass(fc: number, q: number): Coeffs {
   const alpha = Math.sin(w) / (2 * q);
   return { b0: (1 + cw) / 2, b1: -(1 + cw), b2: (1 + cw) / 2, a0: 1 + alpha, a1: -2 * cw, a2: 1 - alpha };
 }
+function lowpass(fc: number, q: number): Coeffs {
+  const w = (2 * Math.PI * fc) / FS;
+  const cw = Math.cos(w);
+  const alpha = Math.sin(w) / (2 * q);
+  return { b0: (1 - cw) / 2, b1: 1 - cw, b2: (1 - cw) / 2, a0: 1 + alpha, a1: -2 * cw, a2: 1 - alpha };
+}
 function peaking(fc: number, q: number, db: number): Coeffs {
   const A = Math.pow(10, db / 40);
   const w = (2 * Math.PI * fc) / FS;
@@ -79,7 +87,10 @@ function shelf(fc: number, db: number, high: boolean): Coeffs {
   };
 }
 function bandCoeffs(b: PeqBand, i: number): Coeffs {
+  const bwQ = Math.pow(10, BUTTERWORTH_Q_DB / 20);
   if (b.type === 'shelf') return shelf(b.freq, b.gainDb, i === 3);
+  if (b.type === 'hpf' && i === 0) return highpass(b.freq, bwQ);
+  if (b.type === 'lpf' && i === 3) return lowpass(b.freq, bwQ);
   return peaking(b.freq, b.q, b.gainDb);
 }
 
@@ -126,7 +137,6 @@ class FakeEngine implements EngineApi {
       return;
     }
     const coeffs: Coeffs[] = [];
-    if (c.hpf.on) coeffs.push(highpass(c.hpf.freq, Math.SQRT1_2));
     if (c.peq.on) c.peq.bands.forEach((b, i) => coeffs.push(bandCoeffs(b, i)));
     for (let i = 0; i < freqs.length; i++) {
       let db = 0;
@@ -134,6 +144,15 @@ class FakeEngine implements EngineApi {
       for (const k of coeffs) db += magDb(k, f);
       outDb[i] = db;
     }
+  }
+
+  getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void {
+    const c = this.store.get().mix.channels[channel];
+    if (!c) {
+      outDb.fill(0);
+      return;
+    }
+    hpfResponse(c.hpf.on, c.hpf.freq, c.hpf.slope, freqs, outDb, FS);
   }
 
   private tick(): void {
@@ -152,18 +171,20 @@ class FakeEngine implements EngineApi {
       // A "vocal phrase" envelope: slow swell, fast syllables, occasional rests.
       const phrase = Math.sin(now * 0.9 + i) > -0.6 ? 1 : 0;
       const env = -26 + 10 * Math.sin(now * 1.7 + i) + 5 * Math.sin(now * 9.1 + i * 2) + 2 * (Math.random() - 0.5);
-      const pre = phrase ? env + c.preamp.gainDb - (c.preamp.pad ? 20 : 0) : -70 + 3 * Math.random();
+      const pre = phrase ? env + c.preamp.gainDb + c.preamp.trimDb - (c.preamp.pad ? 20 : 0) : -70 + 3 * Math.random();
       m.inPeakDb = pre;
       m.inRmsDb = pre - 9;
       if (pre >= m.inHoldDb || now > (this.holdUntil[i] ?? 0)) {
         m.inHoldDb = pre;
         this.holdUntil[i] = now + 1.5;
       }
-      m.gateOpen = !c.gate.on || pre > c.gate.thresholdDb;
+      m.gateOpen = !c.gate.on || pre > consoleToDbfs(c.gate.thresholdDb);
       m.gateGrDb = c.gate.on && !m.gateOpen ? -c.gate.depthDb : 0;
       const compIn = pre + m.gateGrDb;
       m.compInDb = compIn;
-      const target = c.comp.on ? gainComputer(compIn, c.comp.thresholdDb, c.comp.ratio, c.comp.knee === 'soft' ? 6 : 0) - compIn : 0;
+      const target = c.comp.on
+        ? gainComputer(compIn, consoleToDbfs(c.comp.thresholdDb), c.comp.ratio, c.comp.knee === 'soft' ? 6 : 0) - compIn
+        : 0;
       const prev = this.gr[i] ?? 0;
       const coeff = target < prev ? aC : rC;
       const gr = target + (prev - target) * coeff;
@@ -183,13 +204,13 @@ vox.name = 'Vox 1';
 vox.source = 'stem';
 vox.stemId = 'lead_vox.wav';
 vox.preamp.gainDb = 8;
-vox.hpf = { on: true, freq: 120 };
-vox.peq.bands[0] = { freq: 100, gainDb: -3, q: 0.7, type: 'shelf' };
+vox.hpf = { on: true, freq: 120, slope: 18 };
+vox.peq.bands[0] = { freq: 100, gainDb: -3, q: 1.41, type: 'shelf' };
 vox.peq.bands[1] = { freq: 350, gainDb: -2.5, q: 1.2, type: 'bell' };
-vox.peq.bands[2] = { freq: 3200, gainDb: 2.5, q: 1.0, type: 'bell' };
-vox.peq.bands[3] = { freq: 10000, gainDb: 2, q: 0.7, type: 'shelf' };
-vox.comp = { on: true, thresholdDb: -18, ratio: 4, attackMs: 10, releaseMs: 200, makeupDb: 4, knee: 'soft', detector: 'peak' };
-vox.gate = { on: true, thresholdDb: -40, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 };
+vox.peq.bands[2] = { freq: 3200, gainDb: 2.5, q: 1.41, type: 'bell' };
+vox.peq.bands[3] = { freq: 10000, gainDb: 2, q: 1.41, type: 'shelf' };
+vox.comp = { on: true, thresholdDb: 0, ratio: 4, attackMs: 10, releaseMs: 200, makeupDb: 4, knee: 'soft', detector: 'peak' };
+vox.gate = { on: true, thresholdDb: -22, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 };
 const kick = initial.mix.channels[0] as ChannelState;
 kick.name = 'Kick';
 kick.source = 'stem';
@@ -211,7 +232,7 @@ regions.topbar.style.display = 'flex';
 regions.topbar.style.alignItems = 'center';
 regions.topbar.style.padding = '0 12px';
 regions.topbar.style.color = 'var(--text-dim)';
-regions.topbar.textContent = 'Screen dev harness. Keys: Q W E R T tabs, 1-8 select channel.';
+regions.topbar.textContent = 'Screen dev harness. Keys: Q W E R T Y tabs, 1-8 select channel.';
 regions.surface.style.display = 'flex';
 regions.surface.style.alignItems = 'center';
 regions.surface.style.justifyContent = 'center';
