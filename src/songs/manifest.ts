@@ -34,6 +34,8 @@ export interface SongStem {
   stereo?: boolean;
   /** File size in bytes, for the size column and download progress before headers arrive. */
   bytes?: number;
+  /** A .zip of stems (a link to one, not a manifest field): expanded after download. */
+  archive?: boolean;
 }
 
 export interface Song {
