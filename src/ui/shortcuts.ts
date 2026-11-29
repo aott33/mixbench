@@ -6,7 +6,7 @@ export const SHORTCUTS: ReadonlyArray<[keys: string[], what: string]> = [
   [['1 – 8'], 'Sel strip 1 to 8 of the layer'],
   [[',', '.'], 'Sel previous / next strip'],
   [['[', ']'], 'Previous / next layer'],
-  [['Q', 'W', 'E', 'R', 'T', 'Y'], 'Preamp, HPF, Gate, PEQ, Comp, Library'],
+  [['Q', 'W', 'E', 'R', 'T'], 'Preamp, HPF, Gate, PEQ, Comp'],
   [['M'], 'Mute the selected channel'],
   [['S'], 'PAFL the selected channel'],
   [['Space'], 'Play / pause'],

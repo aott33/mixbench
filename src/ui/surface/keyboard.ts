@@ -12,7 +12,7 @@ const TAB_KEYS: Record<string, ScreenTab> = {
   e: 'gate',
   r: 'peq',
   t: 'comp',
-  y: 'library',
+  // 'library' (Y) comes back with channel libraries in M3.
 };
 
 function isTextTarget(t: EventTarget | null): boolean {

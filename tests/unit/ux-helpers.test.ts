@@ -58,7 +58,7 @@ describe('PAFL chip text', () => {
     expect(paflChipText(st)).toBe('PAFL: Lead Vox');
     st.mix.channels[5]!.pafl = true;
     st.mix.channels[7]!.pafl = true;
-    expect(paflChipText(st)).toBe('PAFL: 3 channels');
+    expect(paflChipText(st)).toBe('PAFL: 3');
   });
 });
 

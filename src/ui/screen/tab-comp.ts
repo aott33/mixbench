@@ -30,7 +30,7 @@ export function createCompTab(tc: TabContext): TabView {
   let inDb = -120;
   let grDb = 0;
 
-  const tb = block(root, 'Transfer', { grow: true });
+  const tb = block(root, 'Comp', { grow: true });
   const row = el('div', 'blk-row blk-fill', tb.el);
   const gw = el('div', 'graph-wrap', row);
   gw.style.flex = '0 0 auto';
@@ -38,7 +38,8 @@ export function createCompTab(tc: TabContext): TabView {
   const graph = new Canvas2D(gw, 'graph');
   const histCol = el('div', 'blk-col blk-fill', row);
   const histCap = el('div', 'blk-subtitle', histCol);
-  histCap.textContent = `Gain reduction, last ${HISTORY_SECONDS} s`;
+  histCap.append('GR ');
+  el('small', 'blk-subtitle-note', histCap).textContent = `last ${HISTORY_SECONDS} s`;
   const hw = el('div', 'graph-wrap', histCol);
   const hist = new Canvas2D(hw, 'graph');
   const history = new History(HISTORY_SAMPLES, 0);
@@ -176,7 +177,7 @@ export function createCompTab(tc: TabContext): TabView {
     }
   });
 
-  const pb = block(root, 'Compressor', { width: 330 });
+  const pb = block(root, '', { width: 330 });
   addResetButton(pb, ctx, channel, 'comp');
   w.toggle(P.compOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-3', pb.el);

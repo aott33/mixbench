@@ -15,14 +15,14 @@ import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
-/** Pages in signal order, keys Q W E R T Y (keep in step with surface/keyboard.ts TAB_KEYS). */
+/** Pages in signal order, keys Q W E R T (keep in step with surface/keyboard.ts TAB_KEYS). */
 export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
   { id: 'preamp', label: 'Preamp', key: 'q' },
   { id: 'hpf', label: 'HPF', key: 'w' },
   { id: 'gate', label: 'Gate', key: 'e' },
   { id: 'peq', label: 'PEQ', key: 'r' },
   { id: 'comp', label: 'Comp', key: 't' },
-  { id: 'library', label: 'Library', key: 'y' },
+  // Library (Y) comes back with channel libraries in M3: createLibraryTab below is ready.
 ];
 
 export function pageLabel(tab: ScreenTab): string {
@@ -216,7 +216,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   ctx.store.subscribe((state) => onState(state));
   onState(ctx.store.get());
 
-  // Q/W/E/R/T/Y switch pages (SPEC keyboard map) and bring the processing screen back.
+  // Q/W/E/R/T switch pages (SPEC keyboard map) and bring the processing screen back.
   document.addEventListener('keydown', (e) => {
     if (isTextInput(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = PAGES.find((x) => x.key === e.key.toLowerCase());

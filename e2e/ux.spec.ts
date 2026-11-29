@@ -298,7 +298,7 @@ test('export then import round trip, with missing-stem notice and a single undo 
   expect((await ch(page, 3)).name).toBe('Keys');
 });
 
-test('PAFL chip names the listened channel and Clear turns PAFL off', async ({ page }) => {
+test('PAFL chip names the listened channel and PFL Clear turns PAFL off', async ({ page }) => {
   await openEmpty(page);
   await addSignal(page, 'pink');
   await addSignal(page, 'sine');
@@ -309,13 +309,13 @@ test('PAFL chip names the listened channel and Clear turns PAFL off', async ({ p
   await expect(chip).toContainText('PAFL: Pink');
   await page.getByTestId('pafl-additive').click();
   await page.locator('.strip[data-strip="1"] .strip-pafl').click();
-  await expect(chip).toContainText('PAFL: 2 channels');
-  await chip.getByText('Clear').click();
+  await expect(chip).toContainText('PAFL: 2');
+  await page.getByTestId('softkey-pfl-clear').click();
   await expect(chip).toBeHidden();
   expect((await state(page)).mix.channels.some((c) => c.pafl)).toBe(false);
 });
 
-test('quiet first play hint shows once, library placeholder, top bar fits at 1100, shortcuts sheet', async ({ page }) => {
+test('quiet first play hint shows once, top bar fits at 1100, shortcuts sheet', async ({ page }) => {
   await openEmpty(page);
   await page.getByTestId('load-files').setInputFiles([{ name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) }]);
   await expect.poll(async () => (await ch(page, 0)).stemId).toBe('01_Kick.wav');
@@ -326,9 +326,6 @@ test('quiet first play hint shows once, library placeholder, top bar fits at 110
   await page.keyboard.press(' ');
   await page.waitForTimeout(100);
   await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
-
-  await page.keyboard.press('y');
-  await expect(page.locator('.region-screen')).toContainText('Channel libraries are coming soon.');
 
   await page.setViewportSize({ width: 1100, height: 768 });
   await page.locator('.strip[data-strip="0"] .strip-pafl').click();

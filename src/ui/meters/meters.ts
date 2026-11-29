@@ -29,15 +29,17 @@ export interface MetersLayout {
 }
 
 /**
- * Pure layout: one row per layer that has an assigned strip (factory layout:
- * A and B), 24 cells per row. Cells carry the channel id they meter.
+ * Pure layout: one row per layer that has at least one channel with a source
+ * (Layer A always shows), 24 cells per row. Cells carry the channel id they meter.
  */
 export function metersLayout(state: Readonly<AppState>): MetersLayout {
   const rows: MetersLayout['rows'] = [];
   const cells: Cell[] = [];
   for (let l = 0; l < NUM_LAYERS; l++) {
     const slots = state.mix.layers[l];
-    if (!slots || !slots.some((s) => s !== null)) continue;
+    if (!slots) continue;
+    const used = slots.some((id) => id !== null && state.mix.channels[id]?.source !== 'none');
+    if (!used && l !== 0) continue;
     const row = rows.length;
     rows.push({ layer: l, label: `Layer ${layerName(l)}` });
     for (let i = 0; i < STRIPS_PER_LAYER; i++) {
@@ -50,6 +52,7 @@ export function metersLayout(state: Readonly<AppState>): MetersLayout {
 
 const PK_H = 6;
 const NAME_H = 28;
+const ROT_MAX = 96;
 const ROW_LABEL_W = 56;
 const MAIN_W = 72;
 const SCALE_W = 30;
@@ -72,6 +75,17 @@ export function createMetersPage(ctx: UiContext): MetersPage {
   let colours: string[] = [];
   let lastState: Readonly<AppState> | null = null;
 
+  const measure = document.createElement('canvas').getContext('2d');
+  /** Names that do not fit the cell width are drawn vertically; the name area grows to fit. */
+  function nameArea(cellW: number): { rotated: boolean; h: number } {
+    if (!measure) return { rotated: false, h: NAME_H };
+    measure.font = `11px ${cssVar('--font', 'sans-serif')}`;
+    let widest = 0;
+    for (const c of layout.cells) widest = Math.max(widest, measure.measureText(names[c.channel] ?? '').width);
+    if (widest <= cellW - 4) return { rotated: false, h: NAME_H };
+    return { rotated: true, h: Math.min(ROT_MAX, Math.ceil(widest) + 26) };
+  }
+
   /** Geometry shared by both layers (CSS px). */
   function geom(w: number, h: number) {
     const rows = Math.max(1, layout.rows.length);
@@ -79,14 +93,15 @@ export function createMetersPage(ctx: UiContext): MetersPage {
     const x0 = PAD + ROW_LABEL_W;
     const x1 = w - PAD - MAIN_W - SCALE_W;
     const cellW = (x1 - x0) / STRIPS_PER_LAYER;
-    return { rows, rowH, x0, x1, cellW, barH: rowH - NAME_H - PK_H - 2 };
+    const na = nameArea(cellW);
+    return { rows, rowH, x0, x1, cellW, rotated: na.rotated, nameH: na.h, barH: rowH - na.h - PK_H - 2 };
   }
   function cellRect(c: Cell, g: ReturnType<typeof geom>) {
     const x = g.x0 + c.x * g.cellW;
     const y = PAD + c.row * (g.rowH + GAP);
     const barW = Math.max(4, Math.floor(g.cellW * 0.5));
     const bx = Math.round(x + (g.cellW - barW) / 2);
-    return { x, y, barW, bx, barY: y + PK_H + 2, barH: g.barH, nameY: y + g.rowH - NAME_H };
+    return { x, y, barW, bx, barY: y + PK_H + 2, barH: g.barH, nameY: y + g.rowH - g.nameH };
   }
 
   staticCanvas.onDraw((g, w, h) => {
@@ -122,10 +137,21 @@ export function createMetersPage(ctx: UiContext): MetersPage {
       g.fillRect(Math.round(r.x + 2), Math.round(r.nameY + 2), Math.round(G.cellW - 4), 3);
       g.fillStyle = '#e6e8eb';
       g.textBaseline = 'top';
-      g.fillText(fitText(g, name, G.cellW - 4), r.x + G.cellW / 2, r.nameY + 7);
+      if (G.rotated) {
+        // Name reads bottom to top, number under it.
+        g.save();
+        g.translate(r.x + G.cellW / 2 - 6, r.nameY + G.nameH - 18);
+        g.rotate(-Math.PI / 2);
+        g.textAlign = 'left';
+        g.fillText(name, 0, 0);
+        g.restore();
+        g.textAlign = 'center';
+      } else {
+        g.fillText(fitText(g, name, G.cellW - 4), r.x + G.cellW / 2, r.nameY + 7);
+      }
       g.fillStyle = dim;
       g.font = `11px ${mono}`;
-      g.fillText(String(c.channel + 1), r.x + G.cellW / 2, r.nameY + 18);
+      g.fillText(String(c.channel + 1), r.x + G.cellW / 2, r.nameY + G.nameH - 14);
       g.font = `11px ${font}`;
       g.textBaseline = 'middle';
     }
@@ -135,9 +161,9 @@ export function createMetersPage(ctx: UiContext): MetersPage {
     g.textAlign = 'center';
     g.textBaseline = 'top';
     g.font = `bold 11px ${font}`;
-    g.fillText('Main LR', mx + 20, PAD + G.rowH - NAME_H + 7);
+    g.fillText('Main LR', mx + 20, PAD + G.rowH - G.nameH + 7);
     g.font = `11px ${mono}`;
-    g.fillText('L   R', mx + 20, PAD + G.rowH - NAME_H + 18);
+    g.fillText('L   R', mx + 20, PAD + G.rowH - G.nameH + 18);
     drawMeterTicks(g, mx + 44, PAD + PK_H + 2, G.barH, true, METER_MIN, METER_MAX, MAIN_METER_TICKS);
   });
 
@@ -173,7 +199,7 @@ export function createMetersPage(ctx: UiContext): MetersPage {
 
   function update(state: Readonly<AppState>): void {
     lastState = state;
-    const key = JSON.stringify([state.mix.layers, state.mix.channels.map((c) => [c.name, c.color])]);
+    const key = JSON.stringify([state.mix.layers, state.mix.channels.map((c) => [c.name, c.color, c.source !== 'none'])]);
     if (key === staticKey) return;
     staticKey = key;
     layout = metersLayout(state);

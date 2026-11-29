@@ -9,7 +9,7 @@ import './songs.css';
 export { openSongsDialog } from './dialog';
 export { expandZipFiles } from './unzip';
 export { nowLoadedText } from '../../songs/nowloaded';
-export { HOW_TO_GET_SONGS_INTRO, HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE, howToGetSongsText } from '../../songs/howto';
+export { HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE, howToGetSongsText } from '../../songs/howto';
 
 /** A "Songs" key in the shared control style; `className` lets the top bar add tb-btn. */
 export function mountSongsButton(container: HTMLElement, ctx: UiContext, className = 'tb-btn'): Button {

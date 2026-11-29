@@ -3,7 +3,7 @@
 import './surface.css';
 import type { UiContext } from '../context';
 import type { AppState, ArmedKey, ChannelState, SourceKind, StripMeters } from '../../state/model';
-import { clearAllPafl, togglePafl } from '../../state/pafl';
+import { togglePafl } from '../../state/pafl';
 import { groupsMuting } from '../../state/mutegroups';
 import {
   channelLabel,
@@ -176,9 +176,6 @@ class Strip {
       onChange: (pos) => this.update((ch) => (ch.fader = pos)),
     });
     body.appendChild(this.fader.el);
-    const tag = div('strip-tag', body);
-    tag.textContent = 'Drop stem';
-    tag.title = 'No source yet: drop a stem on the page or pick a test signal';
 
     // Placeholder for a slot with no channel on this layer.
     const empty = div('strip-placeholder', this.el);
@@ -469,7 +466,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     if (armed === 'copy') {
       clipboard = copyProcessing(ch);
       store.update((d) => (d.ui.selected = id), { history: false });
-      toast(`Copied ${label} processing. Arm Paste, then press Sel on another channel.`, { variant: 'success', id: 'clipboard' });
+      toast(`Copied ${ch.name}`, { variant: 'success', id: 'clipboard' });
       done();
       return;
     }
@@ -487,7 +484,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
         },
         { coalesce: false },
       );
-      toast(`Pasted processing to ${label}`, { variant: 'success', id: 'clipboard' });
+      toast(`Pasted to ${ch.name}`, { variant: 'success', id: 'clipboard' });
       done();
       return;
     }
@@ -554,12 +551,10 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const title = div('master-title', master);
   title.textContent = 'Main LR';
   const paflRow = div('master-pafl-row', master);
-  const paflInd = document.createElement('button');
-  paflInd.type = 'button';
+  const paflInd = document.createElement('div');
   paflInd.className = 'master-pafl';
   paflInd.textContent = 'PAFL';
-  paflInd.title = 'Lit when the headphones hear a PAFL solo instead of Main LR. Click to clear all PAFL keys.';
-  paflInd.addEventListener('click', () => store.update((d) => clearAllPafl(d)));
+  paflInd.title = 'PAFL active';
   paflRow.appendChild(paflInd);
   const additive = createButton('Add', {
     variant: 'plain',

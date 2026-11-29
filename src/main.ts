@@ -79,7 +79,6 @@ const ctx: UiContext = {
       }
     }
     const newIds = new Set(stems.map((s) => s.id));
-    let onNamed = 0;
     let replaced: string[] = [];
 
     if (stems.length > 0) {
@@ -103,7 +102,6 @@ const ctx: UiContext = {
           if (rest.length > 0) {
             // songs hook: pack stems carry channel / name hints
             const placed = opts.hints ? placeSongStems(d, rest, opts.hints) : { pinned: 0, ...assignStemsToDesk(d, rest) };
-            onNamed = placed.matched + placed.pinned;
             const first = placed.channels[0];
             if (first !== undefined && d.mix.channels[d.ui.selected]?.source === 'none') d.ui.selected = first;
           }
@@ -123,8 +121,7 @@ const ctx: UiContext = {
     }
 
     if (stems.length > 0) {
-      const named = onNamed > 0 ? ` (${onNamed} on named channel${onNamed === 1 ? '' : 's'})` : '';
-      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}${named}`, { variant: 'success', duration: 4000 });
+      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}`, { variant: 'success', duration: 4000 });
     } else {
       progress.close();
     }

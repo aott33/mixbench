@@ -136,7 +136,7 @@ test('selecting a channel scrolls its strip into view; off-layer selection does 
   await expect(page.locator('.strip[data-strip="5"] .strip-num')).toHaveText('30');
 });
 
-test('layer keys A-F: B shows 25-48 as "Drop stem" channels, C-F are unassigned slots', async ({ page }) => {
+test('layer keys A-F: B shows 25-48 as dimmed empty channels, C-F are unassigned slots', async ({ page }) => {
   await openWith24(page);
   const keys = page.locator('.layer-key');
   await expect(keys).toHaveCount(6);
@@ -145,7 +145,7 @@ test('layer keys A-F: B shows 25-48 as "Drop stem" channels, C-F are unassigned 
   expect((await state(page)).ui.layer).toBe(1);
   await expect(page.locator('.strip[data-strip="0"] .strip-num')).toHaveText('25');
   await expect(page.locator('.strip[data-strip="0"]')).toHaveClass(/is-empty/);
-  await expect(page.locator('.strip[data-strip="0"] .strip-tag')).toHaveText('Drop stem');
+  await expect(page.locator('.strip-tag')).toHaveCount(0);
   await expect(page.locator('.strip.is-unassigned')).toHaveCount(0);
   // A channel without a source is still usable: Sel works.
   await page.locator('.strip[data-strip="3"] .strip-sel').click();

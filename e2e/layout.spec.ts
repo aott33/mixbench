@@ -54,7 +54,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await open(page);
     for (const mode of MODES) {
-      for (const tab of ['preamp', 'hpf', 'gate', 'peq', 'comp', 'library', 'meters']) {
+      for (const tab of ['preamp', 'hpf', 'gate', 'peq', 'comp', 'meters']) {
         await page.evaluate(
           ([m, t]) =>
             (window as unknown as { __foh: Foh }).__foh.store.update((d) => {

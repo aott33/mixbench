@@ -1,7 +1,6 @@
 // Main L/R meter column beside the screen: two LED ladders, a PAFL lamp and a Talk key (not in Mixbench yet).
 import './meters.css';
 import type { UiContext } from '../context';
-import { clearAllPafl } from '../../state/pafl';
 import { PK_DBFS, toMeter } from '../meterscale';
 import { MAIN_METER_TICKS, tickLabel } from '../widgets/meter';
 import { Canvas2D, cssVar } from '../screen/graph';
@@ -45,13 +44,11 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   root.appendChild(wrap);
   const canvas = new Canvas2D(wrap, 'mainmeter-canvas');
 
-  const pafl = document.createElement('button');
-  pafl.type = 'button';
+  const pafl = document.createElement('div');
   pafl.className = 'mainmeter-pafl';
   pafl.textContent = 'PAFL';
   pafl.dataset['testid'] = 'main-pafl-lamp';
-  pafl.title = 'Lit while the headphones hear a PAFL solo; the meter then shows the PAFL bus. Click to clear all PAFL keys.';
-  pafl.addEventListener('click', () => ctx.store.update((d) => clearAllPafl(d)));
+  pafl.title = 'PAFL active';
   root.appendChild(pafl);
 
   const talk = document.createElement('button');

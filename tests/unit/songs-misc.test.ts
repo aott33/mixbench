@@ -88,13 +88,11 @@ describe('now loaded', () => {
 });
 
 describe('how to get songs', () => {
-  it('has three steps and mentions the zip drop, the console recorder and CORS', () => {
-    expect(HOW_TO_GET_SONGS_STEPS).toHaveLength(3);
+  it('has two steps: the zip drop and the console recorder', () => {
+    expect(HOW_TO_GET_SONGS_STEPS).toHaveLength(2);
     const text = howToGetSongsText();
     expect(text).toMatch(/cambridge-mt\.com\/ms\/mtk/);
     expect(text).toMatch(/no need to unzip/i);
     expect(text).toMatch(/USB/);
-    expect(text).toMatch(/CORS/);
-    expect(text).toMatch(/stays on your computer/);
   });
 });

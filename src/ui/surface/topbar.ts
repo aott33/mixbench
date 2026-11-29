@@ -7,14 +7,14 @@ import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
 import { clamp } from '../../audio/dsp/math';
 import { VIEW_MODES, VIEW_MODE_LABEL } from '../viewmode';
-import type { ViewMode } from '../../state/model';
-import { clearAllPafl, paflChannels } from '../../state/pafl';
+import type { StripMeters, ViewMode } from '../../state/model';
+import { paflChannels } from '../../state/pafl';
 import { mixFileName, type ImportResult, type MixFile } from '../../state/serialize';
 import { clearToastHistory, markToastsRead, onToastHistory, relativeTime, toast, toastHistory, toastIcon, unreadToastCount } from '../toast';
 import { applyPreset, currentPresetId, DESK_PRESETS, stemChannels } from '../../state/presets';
 import type { DeskPreset } from '../../presets/worship24';
 import { openMuteGroupEditor } from '../softkeys/softkeys';
-import { otherStripMeters, STRIP_METERS_LABEL } from '../stripmeters';
+import { STRIP_METERS_LABEL } from '../stripmeters';
 import { mountNowLoaded, mountSongsButton } from '../songs';
 import { isZipFile } from '../../songs/zip';
 import { openShortcuts } from '../shortcuts';
@@ -27,7 +27,7 @@ export interface MixIo {
   importText(text: string): ImportResult;
 }
 
-/** "PAFL: Lead Vox" / "PAFL: 3 channels" / '' when none. Pure for unit tests. */
+/** "PAFL: Lead Vox" / "PAFL: 3" / '' when none. Pure for unit tests. */
 export function paflChipText(state: Readonly<AppState>): string {
   const ids = paflChannels(state);
   if (ids.length === 0) return '';
@@ -35,7 +35,7 @@ export function paflChipText(state: Readonly<AppState>): string {
     const c = state.mix.channels[ids[0] ?? -1];
     return `PAFL: ${c?.name ?? `Ch ${(ids[0] ?? 0) + 1}`}`;
   }
-  return `PAFL: ${ids.length} channels`;
+  return `PAFL: ${ids.length}`;
 }
 
 /** Trigger a browser download of a JSON document. */
@@ -153,10 +153,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const brandName = document.createElement('span');
   brandName.className = 'brand-name';
   brandName.textContent = APP_NAME;
-  const brandSub = document.createElement('span');
-  brandSub.className = 'brand-sub';
-  brandSub.textContent = 'practice mixer';
-  brand.append(brandName, brandSub);
+  brand.append(brandName);
   bar.appendChild(brand);
 
   // ---- transport ----
@@ -265,12 +262,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   paflChip.hidden = true;
   const paflText = document.createElement('span');
   paflText.className = 'tb-pafl-text';
-  const paflClear = createButton('Clear', {
-    className: 'tb-btn tb-pafl-clear',
-    title: 'Clear every PAFL key',
-    onClick: () => store.update((d) => clearAllPafl(d), { coalesce: false }),
-  });
-  paflChip.append(paflText, paflClear.el);
+  paflChip.title = 'PAFL active';
+  paflChip.append(paflText);
   bar.appendChild(paflChip);
 
   // ---- hidden file inputs (the Songs dialog and tests use them) ----
@@ -413,7 +406,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   moreWrap.className = 'tb-more';
   const moreBtn = createButton('More', {
     className: 'tb-btn tb-more-btn has-chevron',
-    title: 'Undo, export, import, desk presets, shortcuts',
+    title: 'More',
     onClick: () => toggleMenu(),
   });
   moreBtn.el.setAttribute('aria-haspopup', 'menu');
@@ -430,10 +423,14 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     b.setAttribute('role', 'menuitem');
     const l = document.createElement('span');
     l.textContent = label;
-    const h = document.createElement('span');
-    h.className = 'tb-menu-hint';
-    h.textContent = hint;
-    b.append(l, h);
+    b.append(l);
+    // Only shortcut keys are shown beside an item.
+    if (hint) {
+      const h = document.createElement('span');
+      h.className = 'tb-menu-hint';
+      h.textContent = hint;
+      b.append(h);
+    }
     b.addEventListener('click', () => {
       toggleMenu(false);
       onClick();
@@ -457,7 +454,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   if (io) {
     heading('Mix');
-    const exportItem = menuItem('Export mix…', 'All channel settings as JSON, no audio', () => {
+    const exportItem = menuItem('Export mix…', '', () => {
       try {
         const name = mixFileName();
         downloadJson(name, io.exportFile());
@@ -467,7 +464,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       }
     });
     exportItem.dataset['testid'] = 'export-mix';
-    const importItem = menuItem('Import mix…', 'A mix saved with Export', () => importInput.click());
+    const importItem = menuItem('Import mix…', '', () => importInput.click());
     importItem.dataset['testid'] = 'import-mix';
     importInput.addEventListener('change', () => {
       const f = importInput.files?.[0];
@@ -508,14 +505,13 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     toast(`Desk: ${p.title}`, { variant: 'success', id: 'desk' });
   };
   for (const p of DESK_PRESETS) {
-    const item = menuItem(p.title, p.channels.length > 0 ? 'Names, colours and mute groups' : 'Factory names', () => {
+    const item = menuItem(p.title, '', () => {
       if (currentPresetId(store.get().mix) === p.id) {
         toast(`The desk already shows ${p.title}.`, { duration: 2500, id: 'desk' });
         return;
       }
-      const n = stemChannels(store.get().mix).length;
-      if (n > 0) {
-        toast(`Rename the channels to ${p.title}? Stems stay where they are (${n} channel${n === 1 ? '' : 's'} affected). One undo step.`, {
+      if (stemChannels(store.get().mix).length > 0) {
+        toast(`Rename channels to ${p.title.replace(/\s*\(.*\)$/, '')}?`, {
           duration: null,
           id: 'desk',
           action: { label: 'Apply', onClick: () => applyDesk(p) },
@@ -528,12 +524,32 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     presetItems.set(p.id, item);
   }
   heading('Surface');
-  const groupsItem = menuItem('Edit mute groups…', 'Name groups and tick their channels', () => openMuteGroupEditor(ctx));
+  const groupsItem = menuItem('Edit mute groups…', '', () => openMuteGroupEditor(ctx));
   groupsItem.dataset['testid'] = 'edit-mute-groups';
-  const metersItem = menuItem('Strip meters', '', () => {
-    store.update((d) => (d.ui.stripMeters = otherStripMeters(d.ui.stripMeters)), { history: false });
-  });
-  metersItem.dataset['testid'] = 'toggle-strip-meters';
+  // Two-option item: "Strip meters" with Bars / Desk, the current one ticked.
+  const metersRow = document.createElement('div');
+  metersRow.className = 'tb-menu-row';
+  metersRow.setAttribute('role', 'group');
+  metersRow.setAttribute('aria-label', 'Strip meters');
+  const metersLabel = document.createElement('span');
+  metersLabel.textContent = 'Strip meters';
+  metersRow.appendChild(metersLabel);
+  const meterOpts = new Map<StripMeters, HTMLButtonElement>();
+  for (const mode of ['bars', 'desk'] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tb-menu-opt';
+    b.setAttribute('role', 'menuitemradio');
+    b.dataset['testid'] = `strip-meters-${mode}`;
+    b.textContent = STRIP_METERS_LABEL[mode];
+    b.addEventListener('click', () => {
+      toggleMenu(false);
+      store.update((d) => (d.ui.stripMeters = mode), { history: false });
+    });
+    metersRow.appendChild(b);
+    meterOpts.set(mode, b);
+  }
+  menu.appendChild(metersRow);
   const keysItem = menuItem('Keyboard shortcuts', '?', () => openShortcuts());
   keysItem.dataset['testid'] = 'shortcuts-open';
   moreWrap.append(moreBtn.el, menu);
@@ -551,9 +567,10 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       item.classList.toggle('is-current', id === cur);
       item.setAttribute('aria-checked', String(id === cur));
     }
-    const mode = st.ui.stripMeters;
-    const hint = metersItem.querySelector('.tb-menu-hint');
-    if (hint) hint.textContent = `${STRIP_METERS_LABEL[mode]} now. Switch to ${STRIP_METERS_LABEL[otherStripMeters(mode)].toLowerCase()}`;
+    for (const [mode, b] of meterOpts) {
+      b.classList.toggle('is-current', mode === st.ui.stripMeters);
+      b.setAttribute('aria-checked', String(mode === st.ui.stripMeters));
+    }
   }
   document.addEventListener('pointerdown', (e) => {
     const t = e.target as Node;

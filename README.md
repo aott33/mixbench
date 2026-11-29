@@ -40,11 +40,8 @@ Not yet: channel libraries, scenes, persistence, practice scenarios, Learn panel
 
 ## How to get songs
 
-Mixbench ships without songs. Bring your own multitracks; the audio stays on your computer.
-
 1. Download a free multitrack: the Cambridge Music Technology library (https://cambridge-mt.com/ms/mtk/) has free multitracks. Drop the zip on the page; no need to unzip.
 2. Record your own band: most digital consoles record every input to a USB drive. Copy the folder to your computer and load it.
-3. Load from a link: paste a link to a song pack, a zip of stems or an audio file in the Songs dialog. If the site blocks it (CORS), download the files and drop them in.
 
 ## Keyboard shortcuts
 
@@ -55,7 +52,7 @@ Press `?` in the app for the full list.
 | 1 to 8 | Sel strip 1 to 8 of the layer |
 | , . | Sel previous / next strip |
 | [ ] | Previous / next layer |
-| Q W E R T Y | Preamp, HPF, Gate, PEQ, Comp, Library |
+| Q W E R T | Preamp, HPF, Gate, PEQ, Comp |
 | M, S | Mute, PAFL the selected channel |
 | Space | Play / pause |
 | V | Next view mode |

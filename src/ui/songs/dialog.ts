@@ -5,7 +5,7 @@ import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
 import { toast } from '../toast';
 import { cacheAvailable, cachedBytes, clearSongCache, deleteSong, isCached } from '../../songs/cache';
 import { DEFAULT_PACK_URL, normaliseLink, onCatalogueChange, packSources, removePackUrl, savePackUrl } from '../../songs/catalogue';
-import { HOW_TO_GET_SONGS_INTRO, HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE } from '../../songs/howto';
+import { HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE } from '../../songs/howto';
 import { downloadSong, fetchPack, loadSongIntoDesk, SongLoadError, type DownloadProgress } from '../../songs/loader';
 import { formatBytes, formatDuration, isHttpUrl, songBytes, type Song, type SongPack } from '../../songs/manifest';
 import { nowLoaded, onNowLoadedChange } from '../../songs/nowloaded';
@@ -204,7 +204,7 @@ export function openSongsDialog(ctx: UiContext): void {
     filesInput,
     folderInput,
   );
-  local.append(localRow, el('p', 'songs-note', 'Or drop audio files, a folder or a zip anywhere on the page. Audio never leaves your computer.'));
+  local.append(localRow, el('p', 'songs-note', 'Or drop files, a folder or a zip anywhere on the page. Audio stays on your computer.'));
 
   // ---- From a link ----
   const linkSection = el('section', 'songs-section');
@@ -251,7 +251,7 @@ export function openSongsDialog(ctx: UiContext): void {
     }
   });
   linkRow.append(url, loadBtn);
-  const linkNote = el('p', 'songs-note', 'Links are remembered in this browser. If a site blocks the download (CORS), download the files and drop them on the page.');
+  const linkNote = el('p', 'songs-note', 'Links are remembered in this browser.');
   const packList = el('div', 'songs-section');
   packList.dataset['testid'] = 'songs-packs';
   linkSection.append(linkRow, linkError, linkNote, packList);
@@ -259,7 +259,7 @@ export function openSongsDialog(ctx: UiContext): void {
   // ---- How to get songs ----
   const howto = el('section', 'songs-section');
   howto.dataset['testid'] = 'songs-howto';
-  howto.append(el('h3', '', HOW_TO_GET_SONGS_TITLE), el('p', 'songs-intro', HOW_TO_GET_SONGS_INTRO));
+  howto.append(el('h3', '', HOW_TO_GET_SONGS_TITLE));
   const steps = el('ol', 'songs-howto');
   for (const s of HOW_TO_GET_SONGS_STEPS) {
     const li = el('li');
@@ -305,8 +305,11 @@ export function openSongsDialog(ctx: UiContext): void {
   });
   modal.foot.append(note, clearBtn, key('Close', { onClick: () => modal.close() }));
   const renderFoot = (): void => {
+    // Offline-copy line only while a song list is showing.
+    const listing = packSources().some((u) => packs.get(u)?.status === 'ok');
+    note.hidden = !listing;
     if (!cacheAvailable()) {
-      note.textContent = CACHE_OFF_NOTE;
+      note.textContent = listing ? CACHE_OFF_NOTE : '';
       clearBtn.hidden = true;
       return;
     }

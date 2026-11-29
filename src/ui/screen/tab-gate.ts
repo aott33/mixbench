@@ -30,7 +30,7 @@ export function createGateTab(tc: TabContext): TabView {
   const curveCol = cssVar('--scr-curve', '#3ec7c1');
   const dotCol = cssVar('--scr-dot', '#ffffff');
 
-  const gb = block(root, 'Transfer', { grow: true });
+  const gb = block(root, 'Gate', { grow: true });
   const gw = el('div', 'graph-wrap', gb.el);
   const graph = new Canvas2D(gw, 'graph');
   const notice = outNotice(gw, 'Gate');
@@ -127,7 +127,7 @@ export function createGateTab(tc: TabContext): TabView {
     }
   });
 
-  const pb = block(root, 'Gate', { width: 236 });
+  const pb = block(root, '', { width: 236 });
   addResetButton(pb, ctx, channel, 'gate');
   w.toggle(P.gateOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-2', pb.el);

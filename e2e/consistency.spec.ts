@@ -34,9 +34,9 @@ const SIZES = [
   { width: 1920, height: 1080 },
 ];
 
-/** Rows to check: [row container, controls inside it]. Nested keys (Clear inside the PAFL chip) are left out. */
+/** Rows to check: [row container, controls inside it].  */
 const ROWS: Array<[string, string]> = [
-  ['.topbar', '.tb-btn:not(.tb-pafl-clear), .tb-seg, .tb-pafl'],
+  ['.topbar', '.tb-btn, .tb-seg, .tb-pafl'],
   ['.surface-row', '.arm-key, .softkey'],
   ['.screenkeys', '.skey'],
   ['.ep-bands', '.ep-band'],

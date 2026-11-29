@@ -1,4 +1,4 @@
-// HPF tab: In, Freq, Slope and the response graph (curve from the engine, so it matches the audio).
+// HPF tab: In, Freq, the 12/18/24 slope switch and the response graph (curve from the engine, so it matches the audio).
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq } from './graph';
@@ -28,9 +28,7 @@ export function createHpfTab(tc: TabContext): TabView {
   let hpfOn = false;
   let slope = 12;
 
-  const gb = block(root, 'High-pass filter', { grow: true });
-  const legend = el('div', 'blk-hint', gb.head);
-  legend.textContent = 'Removes rumble, stage noise and mic handling below the cutoff.';
+  const gb = block(root, 'HPF', { grow: true });
   const graphWrap = el('div', 'graph-wrap hpf-graph', gb.el);
   graphWrap.title = 'Drag left or right to move the cutoff';
   const graph = new Canvas2D(graphWrap, 'graph');
@@ -123,14 +121,13 @@ export function createHpfTab(tc: TabContext): TabView {
   graph.el.addEventListener('pointerup', endDrag);
   graph.el.addEventListener('pointercancel', endDrag);
 
-  const pb = block(root, 'HPF', { width: 236 });
+  const pb = block(root, '', { width: 236 });
   addResetButton(pb, ctx, channel, 'hpf');
   w.toggle(P.hpfOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-2', pb.el);
-  w.box(P.hpfFreq(channel), grid);
-  w.box(P.hpfSlope(channel), grid);
-  const choice = w.choice(P.hpfSlopeChoice(channel), grid);
-  choice.el.style.gridColumn = '1 / -1';
+  const freqBoxEl = w.box(P.hpfFreq(channel), grid);
+  freqBoxEl.el.style.gridColumn = '1 / -1';
+  w.choice(P.hpfSlopeChoice(channel), grid).el.style.gridColumn = '1 / -1';
   const hint = el('div', 'blk-hint', pb.el);
   hint.textContent = 'Vocals: raise the cutoff until the voice thins, then back off (80 to 150 Hz).';
 

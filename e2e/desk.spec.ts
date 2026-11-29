@@ -96,7 +96,7 @@ test('stems land on the channels whose names fit; the rest fill empty channels',
       buffer: sineWav(200 + i * 50, 0.4, 0.5),
     })),
   );
-  await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 7 stems (6 on named channels)' })).toBeVisible();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 7 stems' })).toBeVisible();
   const st = await state(page);
   const on = (name: string) => st.mix.channels.find((c) => c.name === name)?.stemId;
   expect(on('Kick')).toBe('01_Kick.wav');
@@ -119,8 +119,8 @@ test('stems land on the channels whose names fit; the rest fill empty channels',
   // On a blank desk the old filename-order behaviour remains.
   await page.getByTestId('more-menu').click();
   await page.getByTestId('preset-blank-48').click();
-  await expect(page.getByTestId('toast').filter({ hasText: 'Rename the channels to Blank desk' })).toBeVisible();
-  await page.getByTestId('toast').filter({ hasText: 'Rename the channels' }).getByText('Apply').click();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Rename channels to Blank desk?' })).toBeVisible();
+  await page.getByTestId('toast').filter({ hasText: 'Rename channels' }).getByText('Apply').click();
   await expect.poll(async () => (await ch(page, 0)).name).toBe('Ch 1');
   expect((await ch(page, 0)).stemId).toBe('01_Kick.wav'); // stems stay put
   await page.keyboard.press('Control+z');
@@ -214,7 +214,7 @@ test('Copy + Sel, Paste + Sel copies processing between channels (not name, sour
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.surface')).toHaveClass(/is-armed-copy/);
   await page.locator('.strip[data-channel="0"] .strip-sel').click();
-  await expect(page.getByTestId('toast').filter({ hasText: 'Copied Ch 1 Kick processing' })).toBeVisible();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Copied Kick' })).toBeVisible();
   expect((await state(page)).ui.armed).toBeNull();
   await expect(copy).toHaveAttribute('aria-pressed', 'false');
   // Nothing in the mix changed on copy.
@@ -223,7 +223,7 @@ test('Copy + Sel, Paste + Sel copies processing between channels (not name, sour
   await paste.click();
   expect((await state(page)).ui.armed).toBe('paste');
   await page.locator('.strip[data-channel="5"] .strip-sel').click();
-  await expect(page.getByTestId('toast').filter({ hasText: 'Pasted processing to Ch 6 Bass' })).toBeVisible();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Pasted to Bass' })).toBeVisible();
   const bass = await ch(page, 5);
   expect(bass.preamp.gainDb).toBe(30);
   expect(bass.hpf).toEqual({ on: true, freq: 120, slope: 18 });
@@ -304,8 +304,8 @@ test('desk-lights meter style hides the bars, colours the signal LED by level an
   const lampBefore = await page.locator('.strip[data-strip="0"] .strip-led-sig .strip-led-lamp').evaluate((el) => el.getBoundingClientRect().width);
 
   await page.getByTestId('more-menu').click();
-  await expect(page.getByTestId('toggle-strip-meters')).toContainText('Bars now');
-  await page.getByTestId('toggle-strip-meters').click();
+  await expect(page.getByTestId('strip-meters-bars')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('strip-meters-desk').click();
   expect((await state(page)).ui.stripMeters).toBe('desk');
   await expect(page.locator('.surface')).toHaveClass(/meters-desk/);
   await expect(page.locator('.strip[data-strip="0"] .strip-meters')).toBeHidden();
@@ -333,8 +333,8 @@ test('desk-lights meter style hides the bars, colours the signal LED by level an
   await page.locator('.welcome-close').click();
   await expect(page.locator('.surface')).toHaveClass(/meters-desk/);
   await page.getByTestId('more-menu').click();
-  await expect(page.getByTestId('toggle-strip-meters')).toContainText('Desk now');
-  await page.getByTestId('toggle-strip-meters').click();
+  await expect(page.getByTestId('strip-meters-desk')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('strip-meters-bars').click();
   await expect(page.locator('.surface')).not.toHaveClass(/meters-desk/);
   await expect(page.locator('.strip[data-strip="0"] .strip-meters')).toBeVisible();
   expect((await state(page)).ui.stripMeters).toBe('bars');
