@@ -1,0 +1,193 @@
+// Pure data types for the mix. No DOM or Web Audio in this file.
+//
+// Level conventions: the console's dynamics thresholds are in console units
+// (dBu-style, where 0 = -18 dBFS and +18 = full scale), the same scale the
+// meters display. The model stores them that way; the engine converts to dBFS
+// when it talks to the worklets (see CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
+import { defaultLayers, type Layers } from './layers';
+
+/** LF band: shelf | bell | hpf. HF band: shelf | bell | lpf. LM/HM: bell only. */
+export type BandType = 'bell' | 'shelf' | 'hpf' | 'lpf';
+
+export type HpfSlope = 12 | 18 | 24;
+export const HPF_SLOPES: readonly HpfSlope[] = [12, 18, 24];
+
+export interface PreampState {
+  gainDb: number; // 0..+60 (1 dB steps on the console)
+  trimDb: number; // -24..+24 digital trim after the preamp
+  pad: boolean; // -20 dB
+  polarity: boolean; // true = inverted ("Pol")
+}
+
+export interface HpfState {
+  on: boolean;
+  freq: number; // 20..2000 Hz
+  slope: HpfSlope; // dB/oct
+}
+
+export interface GateState {
+  on: boolean;
+  thresholdDb: number; // -72..+18 console units (0 = -18 dBFS)
+  depthDb: number; // 0..60
+  attackMs: number; // 0.05..300
+  holdMs: number; // 10..5000
+  releaseMs: number; // 10..1000
+}
+
+export interface PeqBand {
+  freq: number; // 20..20000
+  gainDb: number; // -15..+15 (ignored for hpf/lpf)
+  /**
+   * Bell Q. The UI shows and edits width in octaves (1.5 oct widest to 1/9 oct
+   * narrowest, so Q 0.92..12.97); see octavesToQ / qToOctaves in audio/dsp/math.ts.
+   */
+  q: number;
+  type: BandType; // only LF (0) may be 'shelf' | 'hpf'; only HF (3) may be 'shelf' | 'lpf'
+}
+
+export interface PeqState {
+  on: boolean;
+  bands: [PeqBand, PeqBand, PeqBand, PeqBand]; // LF, LM, HM, HF
+}
+
+export type Detector = 'peak' | 'rms';
+
+export interface CompState {
+  on: boolean;
+  thresholdDb: number; // -46..+18 console units (0 = -18 dBFS)
+  ratio: number; // 1..Infinity (store Infinity as 100 for serialisation safety; >=100 means inf)
+  attackMs: number; // 0.03..300 (30 us to 300 ms)
+  releaseMs: number; // 50..2000
+  makeupDb: number; // 0..18, labelled "Gain" on the console
+  knee: 'hard' | 'soft';
+  detector: Detector;
+}
+
+export type SourceKind = 'none' | 'stem' | 'pink' | 'sine' | 'sweep';
+
+export interface ChannelState {
+  id: number; // 0..NUM_CHANNELS-1
+  name: string;
+  color: string; // CSS colour
+  source: SourceKind;
+  stemId: string | null; // key into engine's buffer map when source === 'stem'
+  stereo: boolean;
+  preamp: PreampState;
+  hpf: HpfState;
+  gate: GateState;
+  peq: PeqState;
+  comp: CompState;
+  mute: boolean;
+  pafl: boolean;
+  fader: number; // 0..1 fader position (see faderPosToDb)
+  pan: number; // -1..1
+}
+
+export interface MainState {
+  fader: number; // 0..1
+  mute: boolean;
+}
+
+/** Screen tabs in signal order (keys Q W E R T Y). */
+export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'library';
+
+/**
+ * How the page splits between the touchscreen and the fader surface.
+ * balanced: roughly even. mix: tall faders, screen collapses to a readout strip.
+ * process: tall screen, compact strips.
+ */
+export type ViewMode = 'balanced' | 'mix' | 'process';
+export const VIEW_MODES: readonly ViewMode[] = ['balanced', 'mix', 'process'];
+
+export interface TransportState {
+  playing: boolean;
+  loop: boolean;
+  duration: number; // seconds, longest loaded buffer
+}
+
+export interface UiState {
+  selected: number; // selected channel id
+  /** Fader layer shown on the strips: 0 = A .. 5 = F (see state/layers.ts). */
+  layer: number;
+  tab: ScreenTab;
+  viewMode: ViewMode;
+  /** PEQ / Comp graph fills the screen region (F, double-click on empty graph). */
+  graphExpanded: boolean;
+  /** PAFL mode. false (SQ default): pressing PAFL clears others. true: additive. */
+  paflAdditive: boolean;
+}
+
+export interface MixState {
+  channels: ChannelState[];
+  main: MainState;
+  /** Which channel each strip slot of each layer shows; part of the mix so presets can set it. */
+  layers: Layers;
+}
+
+export interface AppState {
+  mix: MixState;
+  transport: TransportState;
+  ui: UiState;
+}
+
+/** Input channels (the console has 48). The surface shows 24 per layer, 6 layers. */
+export const NUM_CHANNELS = 48;
+
+/** Bell Q for a 1 octave wide band: sqrt(2) / (2 - 1). The default width. */
+export const DEFAULT_BAND_Q = Math.SQRT2;
+
+export const CHANNEL_COLORS = [
+  '#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#6e56cf', '#d6409f',
+  '#8d8d8d', '#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#6e56cf',
+];
+
+export function defaultChannel(id: number): ChannelState {
+  return {
+    id,
+    name: `Ch ${id + 1}`,
+    color: CHANNEL_COLORS[id % CHANNEL_COLORS.length] ?? '#8d8d8d',
+    source: 'none',
+    stemId: null,
+    stereo: false,
+    // Gain 0 dB: stems arrive trimmed to about -30 dBFS (-12 on the meter), so
+    // the tech has to add gain, like on a real stagebox.
+    preamp: { gainDb: 0, trimDb: 0, pad: false, polarity: false },
+    hpf: { on: false, freq: 80, slope: 12 },
+    gate: { on: false, thresholdDb: -40, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 },
+    peq: {
+      on: true,
+      bands: [
+        { freq: 100, gainDb: 0, q: DEFAULT_BAND_Q, type: 'shelf' },
+        { freq: 400, gainDb: 0, q: DEFAULT_BAND_Q, type: 'bell' },
+        { freq: 2500, gainDb: 0, q: DEFAULT_BAND_Q, type: 'bell' },
+        { freq: 8000, gainDb: 0, q: DEFAULT_BAND_Q, type: 'shelf' },
+      ],
+    },
+    comp: {
+      on: false,
+      thresholdDb: 0, // console 0 = -18 dBFS
+      ratio: 3,
+      attackMs: 10,
+      releaseMs: 200,
+      makeupDb: 0,
+      knee: 'soft',
+      detector: 'peak',
+    },
+    mute: false,
+    pafl: false,
+    fader: 0, // -inf until a source is assigned
+    pan: 0,
+  };
+}
+
+export function defaultAppState(): AppState {
+  return {
+    mix: {
+      channels: Array.from({ length: NUM_CHANNELS }, (_, i) => defaultChannel(i)),
+      main: { fader: 0.75, mute: false },
+      layers: defaultLayers(NUM_CHANNELS),
+    },
+    transport: { playing: false, loop: true, duration: 0 },
+    ui: { selected: 0, layer: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },
+  };
+}

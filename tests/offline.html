@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Offline DSP checks</title>
+    <style>
+      body { font: 14px/1.4 ui-monospace, monospace; background: #111; color: #ddd; padding: 16px; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Offline DSP checks</h1>
+    <p>Dev-only page. Renders channel strips through OfflineAudioContext and reports levels in dB.
+       Playwright calls <code>window.runDspChecks()</code>; click the button to run by hand.</p>
+    <button id="run">Run</button>
+    <pre id="out">(not run)</pre>
+    <script type="module" src="/tests/offline.ts"></script>
+  </body>
+</html>

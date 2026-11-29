@@ -1,0 +1,717 @@
+/* Surface (fader strips, banks, master) and topbar. Uses tokens from ui/styles.css. */
+
+/* ---- layer keys + strips ---- */
+.surface {
+  --strip-gap: 4px;
+  --strip-pad: 5px;
+  --strip-min: 64px;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+  min-width: 0;
+}
+/* Layer keys A-F sit left of strip 1, like the console's layer keys. */
+.layer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  width: 56px;
+  min-height: 0;
+}
+.layer-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+}
+.layer-key {
+  width: 100%;
+  height: 34px;
+  padding: 0 3px;
+}
+.layer-key .cbtn-label { font-size: 13px; }
+.layer-key .cbtn-sub { font-size: 11px; font-weight: 500; letter-spacing: 0; }
+.layer-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  line-height: 14px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.layer-hint kbd {
+  font-family: var(--mono);
+  font-size: 9px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* Minimap over the strips, then the scrolling strip row. */
+.strip-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---- minimap ---- */
+.minimap {
+  position: relative;
+  flex: none;
+  height: 16px;
+  min-width: 0;
+  background: #0b0d10;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  overflow: hidden;
+  user-select: none;
+}
+.minimap-cells {
+  display: flex;
+  height: 100%;
+}
+.mm-cell {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-right: 1px solid #1d2127;
+  background: none;
+  color: var(--text-dim);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mm-cell:last-child { border-right: none; }
+/* Group of four: a brighter divider after strips 4, 8, 12, ... */
+.mm-cell:nth-child(4n) { border-right-color: #363c46; }
+.mm-cell:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+.mm-cell:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.mm-cell.is-empty { color: #4d5460; }
+.mm-cell.is-selected { color: var(--sel); box-shadow: inset 0 -2px 0 var(--sel); }
+.mm-num { position: relative; z-index: 1; }
+.mm-dot {
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  margin-top: -2.5px;
+  border-radius: 50%;
+  opacity: 0;
+}
+.mm-mute { left: 3px; background: var(--mute); }
+.mm-pafl { right: 3px; background: var(--pafl); }
+.mm-cell.is-muted .mm-mute, .mm-cell.is-pafl .mm-pafl { opacity: 1; }
+.minimap-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  background: rgba(62, 199, 193, 0.14);
+  border-left: 1px solid rgba(62, 199, 193, 0.7);
+  border-right: 1px solid rgba(62, 199, 193, 0.7);
+  cursor: grab;
+  touch-action: none;
+}
+.minimap-window:hover, .minimap-window.is-dragging { background: rgba(62, 199, 193, 0.22); }
+.minimap-window.is-dragging { cursor: grabbing; }
+/* Everything fits: no window needed. */
+.minimap.is-full .minimap-window { display: none; }
+
+/* ---- strips: a flex row that scrolls sideways when 24 don't fit ---- */
+.strips {
+  position: relative;
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: var(--strip-gap);
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* Standard scrollbar styling (Chrome 121+, Firefox): always-visible, thin, dark. */
+  scrollbar-width: thin;
+  scrollbar-color: #4d5460 #0b0d10;
+  /* Space for the group-head extension above the strips (see .strip-head). */
+  padding-top: 0;
+}
+/* WebKit (Safari): the same look. Chrome ignores these once scrollbar-color is set. */
+.strips::-webkit-scrollbar { height: 8px; }
+.strips::-webkit-scrollbar-track { background: #0b0d10; border-radius: 4px; }
+.strips::-webkit-scrollbar-thumb { background: #4d5460; border-radius: 4px; }
+
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: var(--strip-min);
+  min-height: 0;
+  padding: var(--strip-pad);
+  background: linear-gradient(var(--panel-2), #1f2329);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  position: relative;
+  container-type: inline-size;
+}
+/* Groups of four, as the console panels: a divider line before strips 5, 9, 13 ... */
+.strip:nth-child(4n+1):not(:first-child) { margin-left: 6px; }
+.strip:nth-child(4n+1):not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(-1 * (var(--strip-gap) + 6px) / 2 - 1px);
+  width: 2px;
+  border-radius: 1px;
+  background: #3f4652;
+}
+.strip.is-selected {
+  border-color: var(--sel);
+  box-shadow: 0 0 0 1px rgba(62, 199, 193, 0.35), inset 0 0 24px rgba(62, 199, 193, 0.06);
+}
+/* No source yet: dimmed but usable, with a "Drop stem" tag over the body. */
+.strip.is-empty .strip-head { filter: saturate(0.35) brightness(0.75); }
+.strip.is-empty .fader,
+.strip.is-empty .strip-meters,
+.strip.is-empty .strip-leds { opacity: 0.45; }
+.strip.is-empty:hover .fader,
+.strip.is-empty:hover .strip-meters,
+.strip.is-empty:focus-within .fader,
+.strip.is-empty:focus-within .strip-meters { opacity: 0.85; }
+.strip-tag {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 38%;
+  padding: 0 2px;
+  text-align: center;
+  font-size: 11px;
+  line-height: 13px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-shadow: 0 0 6px #000, 0 0 2px #000;
+  pointer-events: none;
+}
+.strip.is-empty .strip-tag { display: block; }
+/* Slot with no channel on this layer: placeholder only. */
+.strip.is-unassigned { background: #1a1d22; border-style: dashed; opacity: 0.6; }
+.strip.is-unassigned .strip-head { background: #2a2f37; color: var(--text-dim); }
+.strip.is-unassigned .strip-keys .cbtn { opacity: 0.3; }
+.strip.is-unassigned .strip-leds,
+.strip.is-unassigned .strip-body { display: none; }
+.strip-placeholder {
+  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text-dim);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.strip.is-unassigned .strip-placeholder { display: flex; }
+
+/* Scribble strip: an LCD cell filled with the channel colour, dark text,
+   monospace. Cells in a group of four run into one continuous panel: each head
+   spills over the strip padding and the gap, and only the group's outer corners
+   are rounded. */
+.strip-head {
+  --strip-color: #8d8d8d;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  height: 24px;
+  min-width: 0;
+  /* Spill over the padding, the 1 px strip border and half the gap so neighbours meet. */
+  margin: calc(-1 * var(--strip-pad) - 1px) calc(-1 * var(--strip-pad) - 1px - var(--strip-gap) / 2) 0;
+  padding: 0 3px 0 0;
+  color: #0e0f12;
+  background: var(--strip-color);
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-top-color: rgba(255, 255, 255, 0.18);
+  border-radius: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 -8px 12px rgba(0, 0, 0, 0.12);
+  position: relative;
+  z-index: 1;
+}
+.strip:nth-child(4n+1) .strip-head { margin-left: calc(-1 * var(--strip-pad) - 1px); border-radius: 4px 0 0 0; }
+.strip:nth-child(4n) .strip-head,
+.strip:last-child .strip-head { margin-right: calc(-1 * var(--strip-pad) - 1px); border-radius: 0 4px 0 0; }
+.strip:nth-child(4n+1):last-child .strip-head { border-radius: 4px 4px 0 0; }
+.strip-num {
+  flex: none;
+  width: 18px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: inherit;
+  background: rgba(0, 0, 0, 0.18);
+  border-right: 1px solid rgba(0, 0, 0, 0.25);
+}
+.strip-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 2px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-radius: 2px;
+  cursor: text;
+}
+.strip-name:hover { background: rgba(255, 255, 255, 0.18); }
+.strip-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  padding: 0 2px;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--screen-bg);
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  outline: none;
+}
+.strip-src {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: inherit;
+  opacity: 0.7;
+  text-transform: uppercase;
+}
+.strip-src:empty { display: none; }
+/* Narrow strips: no room for the source tag beside the name. */
+@container (max-width: 95px) {
+  .strip-src { display: none; }
+}
+
+/* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights
+   green), PAFL (round grey key with its label beside it). */
+.strip-keys {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: none;
+  min-width: 0;
+}
+.strip-keys .cbtn { width: 100%; padding: 0 2px; }
+.strip-sel { border-radius: 11px; border-color: rgba(62, 199, 193, 0.45); color: #8fd8d4; }
+.strip-sel:hover { border-color: var(--sel); }
+.cbtn-sel.strip-sel.is-active {
+  background: var(--meter-green);
+  color: #06200c;
+  border-color: transparent;
+  box-shadow: 0 0 8px rgba(70, 167, 88, 0.55);
+}
+.strip-pafl {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 0 2px 0 3px !important;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-dim);
+}
+.strip-pafl::before {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #5b6271, #353a44 70%);
+  border: 1px solid #15181c;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.strip-pafl:hover { background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+.cbtn-pafl.strip-pafl.is-active { background: none; color: var(--pafl); border-color: transparent; box-shadow: none; }
+.cbtn-pafl.strip-pafl.is-active::before {
+  background: radial-gradient(circle at 40% 35%, #fff0b8, var(--pafl) 65%);
+  box-shadow: 0 0 8px rgba(242, 201, 76, 0.7);
+}
+
+/* Pk / signal LED pair. */
+.strip-leds {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: none;
+  min-width: 0;
+  padding-left: 3px;
+  overflow: hidden;
+}
+.strip-led {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 11px;
+  font-size: 11px;
+  line-height: 11px;
+  color: var(--text-dim);
+  font-family: var(--mono);
+}
+.strip-led-lamp {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2a1416;
+  box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.6);
+}
+.strip-led-sig .strip-led-lamp { background: #14281a; }
+.strip-led-pk .strip-led-lamp.is-on { background: var(--meter-red); box-shadow: 0 0 5px rgba(229, 72, 77, 0.9); }
+.strip-led-sig .strip-led-lamp.is-on { background: var(--meter-green); box-shadow: 0 0 5px rgba(70, 167, 88, 0.8); }
+
+.strip-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 4px;
+  justify-content: center;
+}
+.strip-body .fader { flex: 1 1 auto; }
+.strip-meters {
+  display: flex;
+  gap: 2px;
+  flex: none;
+  min-height: 0;
+  padding-bottom: 18px; /* align bottom with fader travel, above the readout */
+}
+.strip-meters > .meter { height: 100%; }
+.strip-meter-in { width: 10px; }
+.strip-meter-out { width: 5px; }
+/* The dB scale beside the fader only fits on wide strips. */
+@container (max-width: 95px) {
+  .strip .fader-scale { display: none; }
+}
+
+/* ---- master ---- */
+.master {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  padding: 8px;
+  min-width: 0;
+}
+.master-title {
+  flex: none;
+  height: 24px;
+  line-height: 24px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+.master-pafl-row {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.master-pafl {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  line-height: 20px;
+  padding: 0;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  color: var(--text-dim);
+  background: #1a1c21;
+  cursor: pointer;
+}
+.master-pafl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.master-pafl.is-on {
+  color: #0e0f12;
+  background: var(--pafl);
+  border-color: transparent;
+  box-shadow: 0 0 10px rgba(242, 201, 76, 0.55);
+}
+.master-additive { flex: none; padding: 0 5px; font-size: 9px; }
+.master-mute { width: 100%; flex: none; }
+.master-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 4px;
+  justify-content: center;
+}
+.master-meter-wrap {
+  flex: none;
+  width: 46px;
+  min-height: 0;
+  padding-bottom: 18px;
+}
+.master-meter-wrap > .meter { height: 100%; }
+
+/* ---- topbar ---- */
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+}
+.brand {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  line-height: 1.1;
+  padding-right: 6px;
+}
+.brand-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.brand-name { color: var(--accent); }
+.brand-sub {
+  font-size: 10px;
+  color: var(--text-dim);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.tb-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.tb-sep {
+  flex: none;
+  width: 1px;
+  height: 26px;
+  background: var(--line);
+}
+.tb-btn { height: 28px; padding: 0 10px; }
+.tb-btn-icon { width: 34px; padding: 0; font-size: 13px; }
+.tb-btn-play.is-active { background: var(--meter-green); color: #0e0f12; border-color: transparent; }
+.tb-time {
+  flex: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  min-width: 120px;
+  text-align: center;
+}
+.tb-time .dim { color: var(--text-dim); }
+.scrub {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 120px;
+  height: 28px;
+  cursor: pointer;
+  touch-action: none;
+}
+.scrub-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  background: #07080a;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #2a2f37;
+  overflow: hidden;
+}
+.scrub-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--accent);
+  opacity: 0.8;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+.scrub-head {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 16px;
+  margin-left: -5px;
+  transform: translateY(-50%);
+  background: linear-gradient(#e6e8eb, #b8bec8);
+  border-radius: 2px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.scrub.is-disabled { opacity: 0.4; cursor: default; }
+.tb-select {
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: linear-gradient(#2d323b, #22262d);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tb-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tb-status {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 260px;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tb-scene {
+  flex: none;
+  font-size: 11px;
+  color: var(--text-dim);
+  padding: 0 8px;
+  height: 28px;
+  line-height: 26px;
+  border: 1px dashed var(--line);
+  border-radius: 3px;
+}
+.tb-scene b { color: var(--text); font-weight: 600; }
+
+/* Whole-window drop target. */
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  place-items: center;
+  background: rgba(13, 16, 19, 0.82);
+  border: 3px dashed var(--accent);
+  pointer-events: none;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.02em;
+}
+.drop-overlay small {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+body.is-dragging .drop-overlay { display: grid; }
+
+/* ---- view-mode segmented control (topbar) ---- */
+.tb-seg {
+  display: inline-flex;
+  flex: none;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.tb-seg > button {
+  border: none;
+  padding: 0 10px;
+  background: linear-gradient(#2d323b, #22262d);
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb-seg > button + button { border-left: 1px solid var(--line); }
+.tb-seg > button:hover { color: var(--text); background: var(--panel-3); }
+.tb-seg > button.is-on { background: var(--accent); color: #06201f; }
+.tb-seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* The topbar must fit at the 1100 px minimum width: drop the scene placeholder
+   and the brand subtitle on narrow windows. */
+@media (max-width: 1365px) {
+  .tb-scene { display: none; }
+  .brand-sub { display: none; }
+  .tb-status { max-width: 160px; }
+}
+
+/* ---- view modes ---- */
+/* Short windows: tighter strip chrome. */
+@media (max-height: 820px) {
+  .surface, .master { padding: 6px; gap: 5px; }
+  .surface { --strip-pad: 4px; }
+  .strip { gap: 3px; }
+  .layer-col { gap: 5px; }
+  .layer-key { height: 32px; }
+}
+
+/* process: compact strips. Same key order, shorter keys and a short fader
+   beside narrower meters; strips may go down to 52 px wide. */
+.mode-process .surface { --strip-min: 52px; }
+.mode-process .strip-keys { gap: 3px; }
+.mode-process .strip-keys .cbtn { height: 18px; font-size: 11px; letter-spacing: 0; }
+.mode-process .strip-pafl::before { width: 13px; height: 13px; }
+.mode-process .strip-leds { flex-direction: row; gap: 8px; padding-left: 4px; }
+.mode-process .strip-led-label { display: none; } /* lamps only; labels are in the tooltips */
+.mode-process .strip .fader { --fader-cap-h: 22px; }
+.mode-process .strip .fader-track { width: 22px; }
+.mode-process .strip .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }
+.mode-process .strip-meters { padding-bottom: 14px; gap: 1px; }
+.mode-process .strip-meter-in { width: 8px; }
+.mode-process .strip-meter-out { width: 4px; }
+.mode-process .master .fader { --fader-cap-h: 22px; }
+.mode-process .master .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }
+.mode-process .master-meter-wrap { padding-bottom: 14px; }
+.mode-process .master-title { height: 20px; line-height: 20px; }
+.mode-process .layer-hint { display: none; }
+.mode-process .layer-key { height: 28px; }
+.mode-process .layer-key .cbtn-sub { display: none; }
+/* Short throw: only the unity mark fits legibly beside the track. */
+.mode-process .fader-mark:not(.is-unity) { display: none; }
+.mode-process .fader-scale { width: 18px; }
