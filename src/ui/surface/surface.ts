@@ -375,11 +375,11 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   }
   const hint = div('layer-hint', layerCol);
   hint.innerHTML = [
-    ['1</kbd>-<kbd>8', 'Sel'],
-    [',</kbd> <kbd>.', 'Sel ±'],
+    ['1-8', 'Sel'],
+    [', .', 'Sel ±'],
     ['M', 'Mute'],
     ['S', 'PAFL'],
-    ['[</kbd> <kbd>]', 'Layer'],
+    ['[ ]', 'Layer'],
     ['Spc', 'Play'],
     ['V', 'View'],
   ]

@@ -3,7 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type Ch = { pafl: boolean; mute: boolean; pan: number; preamp: { gainDb: number }; hpf: { on: boolean; freq: number }; comp: { thresholdDb: number }; peq: { bands: { freq: number; gainDb: number }[] } };
-type Foh = { store: { get(): { ui: { selected: number; bank: number; tab: string; paflAdditive: boolean }; mix: { channels: Ch[] } } } };
+type Foh = { store: { get(): { ui: { selected: number; layer: number; tab: string; paflAdditive: boolean }; mix: { channels: Ch[] } } } };
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get());
 const pafls = async (page: Page): Promise<number[]> => (await state(page)).mix.channels.map((c, i) => (c.pafl ? i : -1)).filter((i) => i >= 0);
@@ -47,15 +47,18 @@ test('PAFL is one at a time by default, additive when the Add key is lit', async
   expect(await pafls(page)).toEqual([]);
 });
 
-test('layer keys switch the strips between channels 1-8 and 9-16', async ({ page }) => {
+test('layer keys switch the strips between channels 1-24 and 25-48', async ({ page }) => {
   await open(page);
-  await expect(page.locator('.layer-key').nth(0)).toContainText('Layer A');
-  await expect(page.locator('.layer-key').nth(1)).toContainText('9-16');
+  await expect(page.locator('.layer-key')).toHaveCount(6);
+  await expect(page.locator('.layer-key').nth(0)).toContainText('A');
+  await expect(page.locator('.layer-key').nth(0)).toContainText('1-24');
+  await expect(page.locator('.layer-key').nth(1)).toContainText('25-48');
   await page.locator('.layer-key').nth(1).click();
-  expect((await state(page)).ui.bank).toBe(1);
-  await expect(page.locator('.strip[data-strip="0"] .strip-num')).toHaveText('9');
+  expect((await state(page)).ui.layer).toBe(1);
+  await expect(page.locator('.strip[data-strip="0"] .strip-num')).toHaveText('25');
   await page.keyboard.press('[');
-  expect((await state(page)).ui.bank).toBe(0);
+  expect((await state(page)).ui.layer).toBe(0);
+  await expect(page.locator('.strip[data-strip="0"] .strip-num')).toHaveText('1');
   // Strips carry no pan knob; the keys read Mute, Sel, PAFL top to bottom.
   await expect(page.locator('.strip[data-strip="0"] .knob')).toHaveCount(0);
   const keys = await page.locator('.strip[data-strip="0"] .strip-keys .cbtn').allTextContents();

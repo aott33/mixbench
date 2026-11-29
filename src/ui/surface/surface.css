@@ -37,7 +37,7 @@
 .layer-hint {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1 1 auto;
   min-height: 0;
   padding-top: 6px;
@@ -379,7 +379,9 @@
   flex-direction: column;
   gap: 1px;
   flex: none;
+  min-width: 0;
   padding-left: 3px;
+  overflow: hidden;
 }
 .strip-led {
   display: flex;
@@ -695,7 +697,8 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .strip-keys { gap: 3px; }
 .mode-process .strip-keys .cbtn { height: 18px; font-size: 11px; letter-spacing: 0; }
 .mode-process .strip-pafl::before { width: 13px; height: 13px; }
-.mode-process .strip-leds { flex-direction: row; gap: 6px; }
+.mode-process .strip-leds { flex-direction: row; gap: 8px; padding-left: 4px; }
+.mode-process .strip-led-label { display: none; } /* lamps only; labels are in the tooltips */
 .mode-process .strip .fader { --fader-cap-h: 22px; }
 .mode-process .strip .fader-track { width: 22px; }
 .mode-process .strip .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }

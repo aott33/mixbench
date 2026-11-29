@@ -265,9 +265,13 @@ function findStem(name: string, loaded: readonly LoadedStem[]): LoadedStem | und
  */
 export function importMix(json: unknown, current: Readonly<AppState>, loadedStems?: readonly LoadedStem[]): ImportResult {
   if (!isRec(json)) throw new Error('This is not a Mixbench mix file.');
-  if (json['app'] !== MIX_FILE_APP || json['kind'] !== MIX_FILE_KIND) {
-    const what = typeof json['app'] === 'string' ? `a ${json['app']} file` : 'not a Mixbench mix file';
+  if (json['app'] !== MIX_FILE_APP) {
+    const what = typeof json['app'] === 'string' ? `a ${json['app']} file, not a Mixbench mix file` : 'not a Mixbench mix file';
     throw new Error(`This is ${what}. Mixbench can only import mixes it exported.`);
+  }
+  if (json['kind'] !== MIX_FILE_KIND) {
+    const kind = typeof json['kind'] === 'string' ? json['kind'] : 'unknown';
+    throw new Error(`This is a Mixbench ${kind} file, not a Mixbench mix file.`);
   }
   const warnings: string[] = [];
   const version = typeof json['version'] === 'number' ? json['version'] : 0;
