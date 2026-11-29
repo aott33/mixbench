@@ -455,3 +455,170 @@
   opacity: 0.8;
   line-height: 1.4;
 }
+
+/* ---- Compact readout strip (mix view) -------------------------------- */
+.screen-compact { display: none; }
+.sc-readout {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+}
+.sc-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.sc-value {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  min-width: 3.2ch;
+  text-align: right;
+}
+.sc-unit { font-size: 10px; color: var(--text-dim); }
+.sc-flag {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 1px 4px;
+  min-width: 2.4em;
+  text-align: center;
+}
+.sc-flag:empty { display: none; }
+.sc-flag.is-on { color: #1a1206; background: var(--accent-2); border-color: transparent; }
+
+.mode-mix .screen {
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 52px;
+}
+.mode-mix .screen-header {
+  border-bottom: none;
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  flex: 0 1 auto;
+  max-width: 40%;
+}
+.mode-mix .screen-source { display: none; }
+.mode-mix .screen-chname { font-size: 15px; }
+.mode-mix .screen-compact {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 14px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.mode-mix .screen-tabs {
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px 0 12px;
+  border-bottom: none;
+  border-left: 1px solid var(--line);
+  background: transparent;
+}
+.mode-mix .screen-tab {
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 10px 6px;
+  margin: 0;
+  font-size: 12px;
+}
+.mode-mix .screen-tab.is-active { padding-bottom: 6px; background: var(--panel-3); }
+.mode-mix .screen-tab.is-active::before { display: none; }
+.mode-mix .screen-body { display: none; }
+
+/* ---- Expanded graph (F / double-click empty graph area) -------------- */
+.graph-expand {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: rgba(27, 30, 35, 0.85);
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 80ms;
+}
+.graph-wrap:hover .graph-expand, .graph-expand:focus-visible, .graph-expand.is-on { opacity: 1; }
+.graph-expand:hover { color: var(--text); background: var(--panel-3); }
+.graph-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.graph-expand .ico-collapse { display: none; }
+.graph-expand.is-on .ico-expand { display: none; }
+.graph-expand.is-on .ico-collapse { display: block; }
+
+.screen.is-expanded .screen-tabs { display: none; }
+.screen.is-expanded .screen-body { padding: 6px; }
+.screen.is-expanded .screen-body > .blk:not(.blk-grow) { display: none; }
+.screen.is-expanded .screen-body > .blk-grow { border-color: transparent; padding: 0 2px 2px; }
+.screen.is-expanded .blk-head .blk-hint { display: none; }
+
+.peq-legend, .comp-summary { display: none; }
+.screen.is-expanded .peq-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.peq-legend-band::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  background: var(--band);
+  vertical-align: 0;
+}
+.screen.is-expanded .comp-summary {
+  display: block;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The GR meter stays beside the expanded transfer graph. */
+.screen.is-expanded .screen-body > .blk.comp-gr { display: flex; }
+
+/* ---- Short windows: trim screen chrome so the tabs fit beside the faders */
+@media (max-height: 820px) {
+  .screen-header { min-height: 34px; padding: 4px 10px; }
+  .screen-chname { font-size: 15px; }
+  .screen-swatch { height: 18px; }
+  .screen-tabs { padding: 4px 8px 0; }
+  .screen-tab { padding: 5px 8px 6px; font-size: 12px; }
+  .screen-tab.is-active { padding-bottom: 7px; }
+  .screen-body { gap: 8px; padding: 8px; }
+  .blk { padding: 6px 8px 8px; gap: 6px; }
+  .blk-head { min-height: 22px; }
+  .params-grid { gap: 6px; }
+  .vb { min-height: 44px; padding: 4px 8px; }
+  .vb-value { font-size: 15px; }
+  .tg-tall { height: 44px; }
+  .blk-hint { line-height: 1.25; }
+  .mode-mix .screen { min-height: 46px; }
+}

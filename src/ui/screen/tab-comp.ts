@@ -157,6 +157,7 @@ export function createCompTab(tc: TabContext): TabView {
 
   // ---- GR meter block -------------------------------------------------------
   const mb = block(root, 'GR', { width: 96 });
+  mb.el.classList.add('comp-gr');
   const grWrap = el('div', 'meter-wrap blk-fill', mb.el);
   const grMeter = new Canvas2D(grWrap, 'graph');
   const grCap = el('div', 'meter-readout', mb.el);
