@@ -38,7 +38,6 @@ button { font: inherit; color: inherit; }
   grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--gap);
   padding: var(--pad);
-  overflow: hidden;
 }
 /* mix: faders take everything; the screen is a one-line readout strip. */
 .app.mode-mix { grid-template-rows: auto auto minmax(0, 1fr); }
