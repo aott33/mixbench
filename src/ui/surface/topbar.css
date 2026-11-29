@@ -76,9 +76,9 @@
 @media (max-width: 1280px) {
   .topbar { gap: 8px; padding: 6px 10px; }
   .tb-time { min-width: 96px; font-size: 11px; }
-  .scrub { min-width: 60px; }
+  .scrub { min-width: 44px; }
   .tb-pafl { padding-left: 8px; }
-  .tb-pafl-text { max-width: 84px; }
+  .tb-pafl-text { max-width: 72px; }
   .tb-group-mix { display: none; }
   .tb-menu-item-narrow { display: flex; }
   /* Every control in the bar tightens by the same amount. */

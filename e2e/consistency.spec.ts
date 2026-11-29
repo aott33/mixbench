@@ -169,7 +169,7 @@ for (const size of SIZES) {
     await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
     for (const mode of ['balanced', 'process', 'mix'] as const) {
       await setUi(page, mode, 'peq');
-      await page.waitForTimeout(80);
+      await page.waitForTimeout(300); // slide-in done
       const r = await page.evaluate(toastPlacement);
       expect(r.toasts, mode).toBeGreaterThanOrEqual(2);
       expect(r.toasts, mode).toBeLessThanOrEqual(3);

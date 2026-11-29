@@ -728,7 +728,8 @@ body.is-dragging .drop-overlay { display: grid; }
 @media (max-width: 1400px) {
   .topbar { gap: 8px; --ctl-pad-x: 8px; }
   .tb-time { min-width: 104px; }
-  .tb-pafl-text { max-width: 120px; }
+  .scrub { min-width: 96px; }
+  .tb-pafl-text { max-width: 104px; }
 }
 @media (max-width: 1365px) {
   .tb-scene { display: none; }

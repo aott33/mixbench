@@ -313,7 +313,7 @@ test('PAFL chip names the listened channel and Clear turns PAFL off', async ({ p
 test('quiet first play hint shows once, library placeholder text, topbar fits at 1100', async ({ page }) => {
   await openEmpty(page);
   await page.getByTestId('load-files').setInputFiles([{ name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 1, 0.9) }]);
-  await expect.poll(async () => (await ch(page, 0)).name).toBe('Kick');
+  await expect.poll(async () => (await ch(page, 0)).stemId).toBe('01_Kick.wav');
   await page.keyboard.press(' ');
   await expect(page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' })).toBeVisible();
   await page.getByTestId('toast').filter({ hasText: 'Inputs arrive quiet' }).locator('.toast-close').click();
