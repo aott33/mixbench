@@ -1,0 +1,87 @@
+// Contract between the audio engine, worklets and UI.
+// UI may read MeterSnapshot and call EngineApi methods, but never touches AudioNodes.
+import type { CompState, GateState } from '../state/model';
+
+// ---- Worklet protocol -------------------------------------------------------
+
+export const COMP_PROCESSOR = 'foh-compressor';
+export const GATE_PROCESSOR = 'foh-gate';
+export const METER_PROCESSOR = 'foh-meter';
+
+/** main -> compressor worklet */
+export interface CompParamsMessage {
+  type: 'params';
+  params: CompState & { scHpfHz: number }; // scHpfHz <= 20 means side-chain HPF off
+}
+/** compressor worklet -> main, ~30 Hz. Levels in dBFS, grDb <= 0. */
+export interface CompMeterMessage {
+  type: 'meter';
+  inDb: number; // detector level (post side-chain filter)
+  grDb: number;
+}
+
+/** main -> gate worklet */
+export interface GateParamsMessage {
+  type: 'params';
+  params: GateState & { scHpfHz: number; scLpfHz: number };
+}
+/** gate worklet -> main, ~30 Hz */
+export interface GateMeterMessage {
+  type: 'meter';
+  open: boolean;
+  grDb: number; // 0 when fully open, -depth when fully closed
+}
+
+/** meter worklet -> main, ~30 Hz. Per input channel of the node (1 or 2). */
+export interface MeterMessage {
+  type: 'meter';
+  peakDb: number[]; // instantaneous peak since last message
+  rmsDb: number[];
+}
+
+// ---- Engine API used by UI and main.ts -------------------------------------
+
+export interface StemInfo {
+  id: string;
+  fileName: string;
+  channels: 1 | 2;
+  duration: number;
+  peakDb: number; // raw file peak dBFS (before engine trim)
+}
+
+export interface ChannelMeters {
+  inPeakDb: number; // post-preamp input meter, with 1.5 s hold applied in `inHoldDb`
+  inHoldDb: number;
+  inRmsDb: number;
+  outPeakDb: number; // post-fader
+  compInDb: number;
+  compGrDb: number;
+  gateOpen: boolean;
+  gateGrDb: number;
+}
+
+export interface MeterSnapshot {
+  channels: ChannelMeters[]; // length NUM_CHANNELS
+  mainPeakDb: [number, number];
+  mainHoldDb: [number, number];
+  mainRmsDb: [number, number];
+  paflActive: boolean;
+}
+
+export interface EngineApi {
+  /** Create/resume the AudioContext and load worklets. Must be called from a user gesture. */
+  start(): Promise<void>;
+  readonly started: boolean;
+  /** Decode files. Each stem is trimmed so its peak sits at -30 dBFS before the preamp. */
+  loadFiles(files: File[]): Promise<StemInfo[]>;
+  /** Updated in place by the engine; read it every animation frame. */
+  readonly meters: MeterSnapshot;
+  /** Transport position in seconds. */
+  position(): number;
+  seek(seconds: number): void;
+  /**
+   * Combined magnitude response in dB of HPF + PEQ for a channel, as currently set in the store.
+   * Works before start() (uses an internal OfflineAudioContext for filter maths).
+   */
+  getEqResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void;
+}
