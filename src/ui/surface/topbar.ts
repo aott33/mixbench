@@ -217,8 +217,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext): void {
       const sel = store.get().ui.selected;
       ctx.assignTestSignal(sel, kind);
       const name = store.get().mix.channels[sel]?.name ?? `Ch ${sel + 1}`;
-      setStatus(`${sig.options[sig.selectedIndex]?.text ?? kind} → ${name}`);
-      // selectedIndex is back on the placeholder; look the label up instead.
       const label = kind === 'pink' ? 'Pink noise' : kind === 'sine' ? 'Sine 1 kHz' : 'Sweep';
       setStatus(`${label} on ${name}`);
     })();

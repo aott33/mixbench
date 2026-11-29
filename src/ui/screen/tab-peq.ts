@@ -1,0 +1,293 @@
+// PEQ tab: big combined EQ curve (HPF + 4 bands from the engine), draggable
+// band points, and per-band value boxes.
+import type { AppState, PeqBand } from '../../state/model';
+import type { MeterSnapshot } from '../../audio/types';
+import { clamp } from '../../audio/dsp/math';
+import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq, yToVal } from './graph';
+import { block, channelOf, el, Widgets, type TabContext, type TabView } from './common';
+import * as P from './params';
+import type { ValueBox } from '../widgets/valuebox';
+
+const DB_LO = -15;
+const DB_HI = 15;
+const N_POINTS = 256;
+const HIT_RADIUS = 14;
+const BAND_COLOUR_VARS = ['--band-1', '--band-2', '--band-3', '--band-4'];
+const PAD = { l: 30, r: 12, t: 8, b: 16 };
+
+type BandIndex = 0 | 1 | 2 | 3;
+
+export function createPeqTab(tc: TabContext): TabView {
+  const { ctx, channel } = tc;
+  const root = el('div', 'screen-body');
+  const w = new Widgets(ctx);
+  const st = gridStyle();
+  const curveCol = cssVar('--scr-curve', '#3ec7c1');
+  const fillCol = cssVar('--scr-curve-fill', 'rgba(62,199,193,0.14)');
+  const bandCols = BAND_COLOUR_VARS.map((v, i) => cssVar(v, ['#e5484d', '#f2a541', '#46a758', '#0090ff'][i] ?? '#fff'));
+
+  // ---- Curve data -----------------------------------------------------------
+  const freqs = new Float32Array(N_POINTS);
+  const outDb = new Float32Array(N_POINTS);
+  for (let i = 0; i < N_POINTS; i++) freqs[i] = 20 * Math.pow(1000, i / (N_POINTS - 1));
+  let curveKey = '';
+  let bands: PeqBand[] = [];
+  let peqOn = true;
+  let hover: BandIndex | -1 = -1;
+  let dragging: BandIndex | -1 = -1;
+
+  function recompute(state: Readonly<AppState>): void {
+    const c = channelOf(state, channel);
+    if (!c) return;
+    bands = c.peq.bands;
+    peqOn = c.peq.on;
+    const key = JSON.stringify([c.hpf, c.peq]);
+    if (key === curveKey) return;
+    curveKey = key;
+    try {
+      ctx.engine.getEqResponse(channel, freqs, outDb);
+    } catch {
+      outDb.fill(0);
+    }
+    graph.invalidate();
+  }
+
+  // ---- Graph ----------------------------------------------------------------
+  const gb = block(root, 'Equaliser', { grow: true });
+  const legend = el('div', 'blk-hint', gb.head);
+  legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click: reset gain.';
+  const gw = el('div', 'graph-wrap is-draggable', gb.el);
+  const graph = new Canvas2D(gw, 'graph');
+
+  function pointXY(b: PeqBand, p: { x0: number; x1: number; y0: number; y1: number }): [number, number] {
+    return [freqToX(b.freq, p.x0, p.x1), valToY(b.gainDb, DB_LO, DB_HI, p.y0, p.y1)];
+  }
+
+  graph.onDraw((g, cw, ch) => {
+    const p = plotArea(cw, ch, PAD);
+    drawFreqDbGrid(g, p, DB_LO, DB_HI, 5, st);
+    g.save();
+    g.beginPath();
+    g.rect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
+    g.clip();
+    // Combined curve
+    const zeroY = valToY(0, DB_LO, DB_HI, p.y0, p.y1);
+    g.beginPath();
+    for (let i = 0; i < N_POINTS; i++) {
+      const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
+      const y = valToY(clamp(outDb[i] ?? 0, DB_LO - 10, DB_HI + 10), DB_LO - 10, DB_HI + 10,
+        p.y0 - ((p.y1 - p.y0) * 10) / (DB_HI - DB_LO), p.y1 + ((p.y1 - p.y0) * 10) / (DB_HI - DB_LO));
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.lineWidth = 2.5;
+    g.strokeStyle = peqOn ? curveCol : st.text;
+    g.globalAlpha = peqOn ? 1 : 0.5;
+    if (!peqOn) g.setLineDash([5, 4]);
+    g.stroke();
+    g.setLineDash([]);
+    if (peqOn) {
+      g.lineTo(p.x1, zeroY);
+      g.lineTo(p.x0, zeroY);
+      g.closePath();
+      g.fillStyle = fillCol;
+      g.fill();
+    }
+    g.globalAlpha = 1;
+    // Band points
+    bands.forEach((b, i) => {
+      const [x, y] = pointXY(b, p);
+      const col = bandCols[i] ?? '#fff';
+      const active = i === dragging || i === hover;
+      // Stem to 0 dB
+      g.strokeStyle = col;
+      g.globalAlpha = 0.5;
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x, zeroY);
+      g.stroke();
+      g.globalAlpha = 1;
+      g.beginPath();
+      g.arc(x, y, active ? 9 : 7, 0, Math.PI * 2);
+      g.fillStyle = col;
+      g.fill();
+      g.lineWidth = active ? 2.5 : 1.5;
+      g.strokeStyle = active ? '#fff' : 'rgba(0,0,0,0.6)';
+      g.stroke();
+      g.fillStyle = '#0b0d10';
+      g.font = `bold 9px ${cssVar('--font', 'sans-serif')}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(String(i + 1), x, y + 0.5);
+    });
+    g.restore();
+    if (!peqOn) {
+      g.save();
+      g.font = `bold 10px ${cssVar('--font', 'sans-serif')}`;
+      g.fillStyle = st.text;
+      g.textAlign = 'right';
+      g.textBaseline = 'top';
+      g.fillText('PEQ OUT', p.x1 - 4, p.y0 + 4);
+      g.restore();
+    }
+  });
+
+  // ---- Interaction ----------------------------------------------------------
+  function plot(): { x0: number; x1: number; y0: number; y1: number } {
+    return plotArea(graph.width, graph.height, PAD);
+  }
+  function hitTest(px: number, py: number): BandIndex | -1 {
+    const p = plot();
+    let best: BandIndex | -1 = -1;
+    let bestD = HIT_RADIUS;
+    bands.forEach((b, i) => {
+      const [x, y] = pointXY(b, p);
+      const d = Math.hypot(px - x, py - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = i as BandIndex;
+      }
+    });
+    return best;
+  }
+  function local(e: PointerEvent | MouseEvent | WheelEvent): [number, number] {
+    const r = graph.el.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  function setBand(b: BandIndex, fn: (band: PeqBand) => void): void {
+    ctx.store.update((d) => {
+      const c = d.mix.channels[channel];
+      if (c) fn(c.peq.bands[b]);
+    });
+  }
+
+  let pid = -1;
+  let lastX = 0;
+  let lastY = 0;
+  graph.el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const [x, y] = local(e);
+    const b = hitTest(x, y);
+    if (b < 0) return;
+    e.preventDefault();
+    dragging = b;
+    pid = e.pointerId;
+    lastX = x;
+    lastY = y;
+    graph.el.setPointerCapture(e.pointerId);
+    gw.classList.add('is-dragging');
+    gainBoxes[b]?.focus();
+    graph.invalidate();
+  });
+  graph.el.addEventListener('pointermove', (e) => {
+    const [x, y] = local(e);
+    if (dragging < 0) {
+      const h = hitTest(x, y);
+      if (h !== hover) {
+        hover = h;
+        graph.invalidate();
+      }
+      return;
+    }
+    if (e.pointerId !== pid) return;
+    const p = plot();
+    const fine = e.shiftKey ? 0.1 : 1;
+    const dx = (x - lastX) * fine;
+    const dy = (y - lastY) * fine;
+    lastX = x;
+    lastY = y;
+    const b = dragging;
+    const band = bands[b];
+    if (!band) return;
+    const curX = freqToX(band.freq, p.x0, p.x1);
+    const curY = valToY(band.gainDb, DB_LO, DB_HI, p.y0, p.y1);
+    const freq = xToFreq(curX + dx, p.x0, p.x1);
+    let gain = yToVal(curY + dy, DB_LO, DB_HI, p.y0, p.y1);
+    gain = Math.round(gain * 10) / 10;
+    const f = Math.round(freq * 10) / 10;
+    if (f === band.freq && gain === band.gainDb) return;
+    setBand(b, (bb) => {
+      bb.freq = clamp(f, 20, 20000);
+      bb.gainDb = clamp(gain, DB_LO, DB_HI);
+    });
+  });
+  const endDrag = (e: PointerEvent): void => {
+    if (dragging < 0 || e.pointerId !== pid) return;
+    dragging = -1;
+    if (graph.el.hasPointerCapture(e.pointerId)) graph.el.releasePointerCapture(e.pointerId);
+    gw.classList.remove('is-dragging');
+    graph.invalidate();
+  };
+  graph.el.addEventListener('pointerup', endDrag);
+  graph.el.addEventListener('pointercancel', endDrag);
+  graph.el.addEventListener('pointerleave', () => {
+    if (dragging < 0 && hover >= 0) {
+      hover = -1;
+      graph.invalidate();
+    }
+  });
+  graph.el.addEventListener('dblclick', (e) => {
+    const [x, y] = local(e);
+    const b = hitTest(x, y);
+    if (b < 0) return;
+    e.preventDefault();
+    setBand(b, (bb) => {
+      bb.gainDb = 0;
+    });
+  });
+  graph.el.addEventListener(
+    'wheel',
+    (e) => {
+      const [x, y] = local(e);
+      const b = dragging >= 0 ? dragging : hitTest(x, y);
+      if (b < 0) return;
+      e.preventDefault();
+      const band = bands[b];
+      if (!band || band.type === 'shelf') return;
+      const factor = Math.pow(e.shiftKey ? 1.01 : 1.08, e.deltaY > 0 ? -1 : 1);
+      const q = clamp(Math.round(band.q * factor * 1000) / 1000, 0.1, 4);
+      if (q !== band.q) setBand(b, (bb) => {
+        bb.q = q;
+      });
+    },
+    { passive: false },
+  );
+
+  // ---- Parameter boxes ------------------------------------------------------
+  const pb = block(root, 'PEQ', { width: 418 });
+  w.toggle(P.peqOn(channel), pb.head);
+  const grid = el('div', 'params-grid cols-4', pb.el);
+  const gainBoxes: ValueBox[] = [];
+  const qBoxes: ValueBox[] = [];
+  const bandIdx: BandIndex[] = [0, 1, 2, 3];
+  for (const b of bandIdx) w.box(P.peqFreq(channel, b, P.bandColor(b)), grid);
+  for (const b of bandIdx) gainBoxes.push(w.box(P.peqGain(channel, b, P.bandColor(b)), grid));
+  for (const b of bandIdx) qBoxes.push(w.box(P.peqQ(channel, b, P.bandColor(b)), grid));
+  w.toggle(P.peqShelf(channel, 0), grid);
+  const spacer = el('div', '', grid);
+  spacer.style.gridColumn = '2 / 4';
+  w.toggle(P.peqShelf(channel, 3), grid);
+
+  const view: TabView = {
+    el: root,
+    update(state: Readonly<AppState>) {
+      w.refresh(state);
+      const c = channelOf(state, channel);
+      if (!c) return;
+      qBoxes[0]?.setDisabled(c.peq.bands[0].type === 'shelf');
+      qBoxes[3]?.setDisabled(c.peq.bands[3].type === 'shelf');
+      recompute(state);
+    },
+    frame(_meters: MeterSnapshot) {
+      // Nothing live on this tab; curve redraws only on state change.
+    },
+    destroy() {
+      w.destroy();
+      graph.destroy();
+      root.remove();
+    },
+  };
+  view.update(ctx.store.get());
+  return view;
+}
