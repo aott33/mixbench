@@ -238,8 +238,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   });
   masterBody.appendChild(masterFader.el);
   const masterMeter = new Meter({ channels: 2, ticks: true, labels: true, ariaLabel: 'Main LR meter' });
-  masterMeter.el.classList.add('master-meter');
-  masterBody.appendChild(masterMeter.el);
+  const masterMeterWrap = div('master-meter-wrap', masterBody);
+  masterMeterWrap.appendChild(masterMeter.el);
 
   // ---- state -> DOM ----
   const render = (st: Readonly<AppState>): void => {

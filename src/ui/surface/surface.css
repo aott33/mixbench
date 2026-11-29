@@ -38,6 +38,7 @@
 .strips {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
@@ -160,9 +161,10 @@
   display: flex;
   gap: 2px;
   flex: none;
-  padding-top: 0;
+  min-height: 0;
   padding-bottom: 18px; /* align bottom with fader travel, above the readout */
 }
+.strip-meters > .meter { height: 100%; }
 .strip-meter-in { width: 10px; }
 .strip-meter-out { width: 5px; }
 
@@ -213,11 +215,13 @@
   gap: 4px;
   justify-content: center;
 }
-.master-meter {
+.master-meter-wrap {
   flex: none;
   width: 46px;
+  min-height: 0;
   padding-bottom: 18px;
 }
+.master-meter-wrap > .meter { height: 100%; }
 
 /* ---- topbar ---- */
 .topbar {

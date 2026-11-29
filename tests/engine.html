@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Live engine checks</title>
+    <style>
+      body { font: 14px/1.4 ui-monospace, monospace; background: #111; color: #ddd; padding: 16px; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Live engine checks</h1>
+    <p>Dev-only page. Builds a Store + Engine, loads generated WAV stems and drives the
+       transport, then reports meter readings and positions. Playwright calls
+       <code>window.runEngineChecks()</code>; click the button to run by hand.</p>
+    <button id="run">Run</button>
+    <pre id="out">(not run)</pre>
+    <script type="module" src="/tests/engine.ts"></script>
+  </body>
+</html>

@@ -194,7 +194,9 @@ export class Engine implements EngineApi {
     }
     this.buildBuses(ctx);
     this._started = true;
-    await ctx.resume();
+    // Not awaited: if the browser still blocks autoplay the promise only settles
+    // once the context actually runs, and start() must not hang file loading.
+    void ctx.resume().catch((err) => console.warn('[engine] resume failed', err));
 
     const state = this.store.get();
     for (let i = 0; i < NUM_CHANNELS; i++) this.syncChannel(state.mix.channels[i]!, null);
