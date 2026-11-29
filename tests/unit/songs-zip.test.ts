@@ -108,7 +108,10 @@ describe('zip reading', () => {
     const broken = zipped.slice();
     const stems = await listStems(file);
     const kickE = stems[0]!;
-    for (let i = 0; i < 40; i++) broken[kickE.headerOffset + 30 + 16 + 10 + i] ^= 0xff;
+    for (let i = 0; i < 40; i++) {
+      const at = kickE.headerOffset + 30 + 16 + 10 + i;
+      broken[at] = (broken[at] ?? 0) ^ 0xff;
+    }
     await expect(extractEntry(new File([broken], 'b.zip'), kickE)).rejects.toThrow(ZipError);
   });
 

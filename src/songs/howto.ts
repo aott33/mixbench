@@ -15,22 +15,20 @@ export const HOW_TO_GET_SONGS_STEPS: readonly HowToStep[] = [
   {
     title: 'Download a free multitrack',
     body:
-      'Sites such as the Cambridge Music Technology multitrack library (cambridge-mt.com/ms/mtk) offer full multitracks for mixing practice. ' +
-      'Download the zip and drop it on the page (no need to unzip), or use Load stems and pick the zip. ' +
-      'Files named Kick, Snare, OH L, Bass, LeadVox and so on land on the matching desk channels.',
+      'Sites such as the Cambridge Music Technology library (cambridge-mt.com/ms/mtk) offer free multitracks for mixing practice. ' +
+      'Download the zip and drop it on the page (no need to unzip), or pick it with Load stems.',
   },
   {
     title: 'Record your own band',
     body:
-      'Most digital consoles record a multitrack of the inputs to a USB drive or card. ' +
-      'Record a rehearsal or a service, copy the folder to your computer and load it the same way. ' +
-      'Practising on your own room, players and microphones is the most useful material there is.',
+      'Most digital consoles record every input to a USB drive or card. ' +
+      'Copy the folder to your computer and load it the same way.',
   },
   {
     title: 'Load from a link',
     body:
-      'If a site allows browser downloads, paste a link to a Mixbench song pack, a zip of stems or a single audio file under From a link. ' +
-      'Many sites block this (CORS); when that happens, download the files and drop them in instead.',
+      'If a site allows browser downloads, paste a link to a song pack, a zip of stems or an audio file under From a link. ' +
+      'Many sites block this (CORS); then download the files and drop them in.',
   },
 ];
 

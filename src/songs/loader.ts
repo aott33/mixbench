@@ -44,8 +44,9 @@ export function linkKind(url: string): LinkKind {
 }
 
 function isCrossOrigin(url: string): boolean {
+  if (typeof location === 'undefined') return true;
   try {
-    return typeof location !== 'undefined' && new URL(url).origin !== location.origin;
+    return new URL(url).origin !== location.origin;
   } catch {
     return true;
   }
@@ -379,9 +380,14 @@ async function expandArchive(
     entries = g.entries;
   }
   try {
+    let lastIndex = 0;
     const files = await extractEntries(blob, entries, {
       signal,
-      onProgress: (p) => onUnzip?.(p.index, p.count, p.fileName),
+      onProgress: (p) => {
+        if (p.index === lastIndex) return;
+        lastIndex = p.index;
+        onUnzip?.(p.index, p.count, p.fileName);
+      },
     });
     return files.map((file) => ({ file, hint: null, fromCache: cached }));
   } catch (err) {

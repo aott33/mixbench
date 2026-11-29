@@ -72,7 +72,7 @@ describe('parseManifest', () => {
     ['songs not a list', pack({ songs: {} }), /"songs" must be a list/],
     ['no songs', pack({ songs: [] }), /no songs/],
     ['song not an object', pack({ songs: [3] }), /songs\[0\]/],
-    ['missing stem name', pack({}, {}, { name: undefined }), /"name" is missing \(at songs\[0\]\.stems\[0\]\)/],
+    ['missing stem name', pack({}, {}, { name: undefined }), /"name" is missing \(at songs\[0\]\.stems\[0\]\.name\)/],
     ['empty stem name', pack({}, {}, { name: '  ' }), /"name" must not be empty/],
     ['stem not object', pack({}, { stems: ['x'] }), /each stem must be an object/],
     ['no stems', pack({}, { stems: [] }), /at least one stem/],
