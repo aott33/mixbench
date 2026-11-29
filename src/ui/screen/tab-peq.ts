@@ -4,7 +4,7 @@ import type { AppState, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { clamp } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq, yToVal } from './graph';
-import { block, channelOf, el, Widgets, type TabContext, type TabView } from './common';
+import { addExpandButton, block, channelOf, el, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
 import type { ValueBox } from '../widgets/valuebox';
 
@@ -58,6 +58,28 @@ export function createPeqTab(tc: TabContext): TabView {
   legend.textContent = 'Drag a point: freq + gain. Wheel over a point: width. Double-click: reset gain.';
   const gw = el('div', 'graph-wrap is-draggable', gb.el);
   const graph = new Canvas2D(gw, 'graph');
+  const expandBtn = addExpandButton(gw, ctx);
+  // Compact per-band readout shown in the block head while the graph is expanded
+  // (the value boxes are hidden then).
+  const bandLegend = el('div', 'peq-legend', gb.head);
+  const bandLegendItems = [0, 1, 2, 3].map((i) => {
+    const item = el('span', 'peq-legend-band', bandLegend);
+    item.style.setProperty('--band', bandCols[i] ?? '#fff');
+    return item;
+  });
+  let legendKey = '';
+  function updateLegend(c: { peq: { bands: PeqBand[] } }, expanded: boolean): void {
+    if (!expanded) return;
+    const key = JSON.stringify(c.peq.bands);
+    if (key === legendKey) return;
+    legendKey = key;
+    c.peq.bands.forEach((b, i) => {
+      const item = bandLegendItems[i];
+      if (!item) return;
+      const q = b.type === 'shelf' ? 'shelf' : `Q ${P.fmtQ(b.q)}`;
+      item.textContent = `${P.BAND_NAMES[i] ?? ''} ${P.fmtFreq(b.freq)} ${P.freqUnit(b.freq)} ${P.fmtDbSigned(b.gainDb)} dB ${q}`;
+    });
+  }
 
   function pointXY(b: PeqBand, p: { x0: number; x1: number; y0: number; y1: number }): [number, number] {
     return [freqToX(b.freq, p.x0, p.x1), valToY(b.gainDb, DB_LO, DB_HI, p.y0, p.y1)];
@@ -229,8 +251,14 @@ export function createPeqTab(tc: TabContext): TabView {
   graph.el.addEventListener('dblclick', (e) => {
     const [x, y] = local(e);
     const b = hitTest(x, y);
-    if (b === -1) return;
     e.preventDefault();
+    if (b === -1) {
+      // Empty graph area: toggle the expanded view.
+      ctx.store.update((d) => {
+        d.ui.graphExpanded = !d.ui.graphExpanded;
+      });
+      return;
+    }
     setBand(b, (bb) => {
       bb.gainDb = 0;
     });
@@ -276,6 +304,8 @@ export function createPeqTab(tc: TabContext): TabView {
       if (!c) return;
       qBoxes[0]?.setDisabled(c.peq.bands[0].type === 'shelf');
       qBoxes[3]?.setDisabled(c.peq.bands[3].type === 'shelf');
+      expandBtn.refresh(state);
+      updateLegend(c, state.ui.graphExpanded);
       recompute(state);
     },
     frame(_meters: MeterSnapshot) {
@@ -283,6 +313,7 @@ export function createPeqTab(tc: TabContext): TabView {
     },
     destroy() {
       w.destroy();
+      expandBtn.destroy();
       graph.destroy();
       root.remove();
     },

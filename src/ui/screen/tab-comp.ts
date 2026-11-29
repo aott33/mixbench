@@ -4,7 +4,7 @@ import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
-import { block, channelOf, el, History, metersOf, Widgets, type TabContext, type TabView } from './common';
+import { addExpandButton, block, channelOf, el, History, metersOf, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
 
 const LO = -60;
@@ -43,6 +43,18 @@ export function createCompTab(tc: TabContext): TabView {
   const hw = el('div', 'graph-wrap', histCol);
   const hist = new Canvas2D(hw, 'graph');
   const history = new History(HISTORY_SAMPLES, 0);
+  const expandBtn = addExpandButton(gw, ctx);
+  // Settings summary in the block head while expanded (parameter boxes hidden).
+  const summary = el('div', 'comp-summary', tb.head);
+  let summaryKey = '';
+  const toggleExpanded = (e: Event): void => {
+    e.preventDefault();
+    ctx.store.update((d) => {
+      d.ui.graphExpanded = !d.ui.graphExpanded;
+    });
+  };
+  graph.el.addEventListener('dblclick', toggleExpanded);
+  hist.el.addEventListener('dblclick', toggleExpanded);
 
   graph.onDraw((g, cw, ch) => {
     const p = plotArea(cw, ch, { l: 28, r: 8, t: 8, b: 14 });
@@ -191,6 +203,17 @@ export function createCompTab(tc: TabContext): TabView {
       w.refresh(state);
       const c = channelOf(state, channel);
       if (!c) return;
+      expandBtn.refresh(state);
+      if (state.ui.graphExpanded) {
+        const key = JSON.stringify(c.comp);
+        if (key !== summaryKey) {
+          summaryKey = key;
+          summary.textContent =
+            `Thr ${P.fmtDbSigned(c.comp.thresholdDb)} dB · ${P.fmtRatio(c.comp.ratio)} · ` +
+            `Att ${P.fmtMs(c.comp.attackMs)} ${P.msUnit(c.comp.attackMs)} · Rel ${P.fmtMs(c.comp.releaseMs)} ${P.msUnit(c.comp.releaseMs)} · ` +
+            `Makeup ${P.fmtDbSigned(c.comp.makeupDb)} dB · ${c.comp.knee} knee · ${c.comp.detector.toUpperCase()}`;
+        }
+      }
       const k = c.comp.knee === 'soft' ? 6 : 0;
       if (c.comp.thresholdDb !== thr || c.comp.ratio !== ratio || k !== knee || c.comp.on !== on) {
         thr = c.comp.thresholdDb;
@@ -217,6 +240,7 @@ export function createCompTab(tc: TabContext): TabView {
     },
     destroy() {
       w.destroy();
+      expandBtn.destroy();
       graph.destroy();
       hist.destroy();
       grMeter.destroy();

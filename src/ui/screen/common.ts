@@ -48,6 +48,45 @@ export function block(parent: HTMLElement, title: string, opts: { grow?: boolean
   return { el: root, head, title: t };
 }
 
+/**
+ * Small expand/collapse button in a graph's corner. Toggles ui.graphExpanded;
+ * the screen shell applies the class that lets the graph fill the region.
+ */
+export function addExpandButton(wrap: HTMLElement, ctx: UiContext): { refresh(state: Readonly<AppState>): void; destroy(): void } {
+  const btn = el('button', 'graph-expand', wrap);
+  btn.type = 'button';
+  btn.dataset['testid'] = 'graph-expand';
+  btn.innerHTML =
+    '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path class="ico-expand" d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>' +
+    '<path class="ico-collapse" d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14"/>' +
+    '</svg>';
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ctx.store.update((d) => {
+      d.ui.graphExpanded = !d.ui.graphExpanded;
+    });
+  });
+  // Keep double-clicks on the button from reaching the canvas handlers.
+  btn.addEventListener('dblclick', (e) => e.stopPropagation());
+  btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  let shown: boolean | null = null;
+  return {
+    refresh(state) {
+      const on = state.ui.graphExpanded;
+      if (on === shown) return;
+      shown = on;
+      btn.classList.toggle('is-on', on);
+      btn.title = on ? 'Collapse graph (F or Esc)' : 'Expand graph (F or double-click empty area)';
+      btn.setAttribute('aria-label', btn.title);
+      btn.setAttribute('aria-pressed', String(on));
+    },
+    destroy() {
+      btn.remove();
+    },
+  };
+}
+
 export function channelOf(state: Readonly<AppState>, i: number): ChannelState | undefined {
   return state.mix.channels[i];
 }

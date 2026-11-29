@@ -9,6 +9,8 @@ import { createPreampTab } from './tab-preamp';
 import { createGateTab } from './tab-gate';
 import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
+import { canExpandGraph } from '../viewmode';
+import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
 const TABS: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
@@ -105,6 +107,50 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     stereo.textContent = c.stereo ? 'ST' : 'MONO';
   }
 
+  // ---- Compact readouts (mix view: the screen is a one-line strip) ----------
+  const compact = el('div', 'screen-compact', root);
+  compact.dataset['testid'] = 'screen-compact';
+  const readout = (label: string): { val: HTMLElement; unit: HTMLElement; flag: HTMLElement } => {
+    const r = el('div', 'sc-readout', compact);
+    const l = el('span', 'sc-label', r);
+    l.textContent = label;
+    const val = el('span', 'sc-value', r);
+    const unit = el('span', 'sc-unit', r);
+    const flag = el('span', 'sc-flag', r);
+    return { val, unit, flag };
+  };
+  const scGain = readout('Gain');
+  const scHpf = readout('HPF');
+  const scGr = readout('Comp GR');
+  let compactKey = '';
+  function updateCompact(state: Readonly<AppState>): void {
+    const c = state.mix.channels[state.ui.selected];
+    if (!c) return;
+    const key = `${c.preamp.gainDb}|${c.preamp.pad}|${c.hpf.freq}|${c.hpf.on}|${c.comp.on}`;
+    if (key === compactKey) return;
+    compactKey = key;
+    scGain.val.textContent = fmtDbSigned(c.preamp.gainDb - (c.preamp.pad ? 20 : 0), 1);
+    scGain.unit.textContent = 'dB';
+    scGain.flag.textContent = c.preamp.pad ? 'PAD' : '';
+    scHpf.val.textContent = fmtFreq(c.hpf.freq);
+    scHpf.unit.textContent = freqUnit(c.hpf.freq);
+    scHpf.flag.textContent = c.hpf.on ? 'IN' : 'OUT';
+    scHpf.flag.classList.toggle('is-on', c.hpf.on);
+    scGr.unit.textContent = 'dB';
+    scGr.flag.textContent = c.comp.on ? 'IN' : 'OUT';
+    scGr.flag.classList.toggle('is-on', c.comp.on);
+  }
+  let shownGr = '';
+  function updateCompactGr(state: Readonly<AppState>): void {
+    const m = ctx.engine.meters.channels[state.ui.selected];
+    const gr = m ? Math.min(0, m.compGrDb) : 0;
+    const txt = gr <= -0.05 ? gr.toFixed(1) : '0.0';
+    if (txt !== shownGr) {
+      shownGr = txt;
+      scGr.val.textContent = txt;
+    }
+  }
+
   // ---- Tabs -----------------------------------------------------------------
   const tabs = el('div', 'screen-tabs', root);
   const tabButtons = new Map<ScreenTab, { btn: HTMLButtonElement; dot: HTMLElement }>();
@@ -119,6 +165,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     btn.addEventListener('click', () => {
       ctx.store.update((d) => {
         d.ui.tab = t.id;
+        // From the mix strip a tab is a jump into the processing view.
+        if (d.ui.viewMode === 'mix') d.ui.viewMode = 'process';
       });
     });
     tabButtons.set(t.id, { btn, dot });
@@ -172,9 +220,16 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     }
   }
 
+  let shownExpanded: boolean | null = null;
   function onState(state: Readonly<AppState>): void {
     updateHeader(state);
+    updateCompact(state);
     updateTabs(state);
+    const expanded = state.ui.graphExpanded && canExpandGraph(state.ui.tab);
+    if (expanded !== shownExpanded) {
+      shownExpanded = expanded;
+      root.classList.toggle('is-expanded', expanded);
+    }
     if (state.ui.tab !== curTab || state.ui.selected !== curSel) build(state);
     else view?.update(state);
   }
@@ -197,7 +252,9 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
 
   // Live meters.
   const tick = (): void => {
-    view?.frame(ctx.engine.meters, ctx.store.get());
+    const state = ctx.store.get();
+    view?.frame(ctx.engine.meters, state);
+    if (state.ui.viewMode === 'mix') updateCompactGr(state);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

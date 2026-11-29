@@ -3,6 +3,8 @@
 // can be unit-tested without a DOM.
 import { VIEW_MODES, type ScreenTab, type ViewMode } from '../state/model';
 
+export { VIEW_MODES };
+
 export const VIEW_MODE_KEY = 'mixbench.viewMode';
 
 export function isViewMode(v: unknown): v is ViewMode {
