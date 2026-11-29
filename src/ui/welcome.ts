@@ -9,7 +9,7 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   overlay.className = 'welcome';
   overlay.innerHTML = `
     <div class="welcome-card" role="dialog" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">FOH Trainer</h1>
+      <h1 id="welcome-title">Mixbench</h1>
       <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio.</p>
       <ol>
         <li>Load a folder of stems (WAV, FLAC, MP3) or drop them anywhere on the page.</li>

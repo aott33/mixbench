@@ -1,4 +1,4 @@
-# Technical Spec: FOH Trainer
+# Technical Spec: Mixbench
 
 Read alongside PRD.md.
 

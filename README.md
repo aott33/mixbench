@@ -1,6 +1,6 @@
-# mixing-console-sq-6
+# Mixbench
 
-A free, browser-based practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practice gain staging, HPF, EQ, gating and compression with a workflow modelled on SQ-series consoles.
+Mixbench is a free, browser-based practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practice gain staging, HPF, EQ, gating and compression with a workflow modelled on SQ-series consoles.
 
 Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or endorsed by Allen & Heath.
 

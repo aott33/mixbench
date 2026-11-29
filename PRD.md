@@ -1,4 +1,4 @@
-# PRD: FOH Trainer (working name)
+# PRD: Mixbench
 
 A free, open-source, browser-based practice mixer for volunteer church and small-venue sound techs. It works like an Allen & Heath SQ-series console so skills transfer directly to the real board, and it plays real multitrack audio so you can train your ears at home.
 
@@ -69,6 +69,6 @@ Volunteer sound techs usually get 30 to 60 minutes of soundcheck on a Sunday and
 
 ## Open questions
 
-- Final name.
+- Name: Mixbench (decided). Repo to be renamed to `mixbench`.
 - Licence: MIT.
 - Whether to add a simple stem-pack downloader later, or keep it bring-your-own-audio.
