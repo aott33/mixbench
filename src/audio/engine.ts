@@ -4,6 +4,7 @@
 import type { Store } from '../state/store';
 import type { AppState, ChannelState, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';
+import { isGroupMuted } from '../state/mutegroups';
 import { faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
 import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
 import { hpfResponse } from './dsp/hpf';
@@ -270,10 +271,11 @@ export class Engine implements EngineApi {
 
   private onStateChange(s: Readonly<AppState>, prev: Readonly<AppState>): void {
     if (!this.ctx || !this.mainIn) return;
+    const groupsChanged = s.mix.muteGroups !== prev.mix.muteGroups;
     for (let i = 0; i < NUM_CHANNELS; i++) {
       const ch = s.mix.channels[i]!;
       const pc = prev.mix.channels[i] ?? null;
-      if (ch !== pc) this.syncChannel(ch, pc);
+      if (ch !== pc || groupsChanged) this.syncChannel(ch, pc);
     }
     if (s.mix.main !== prev.mix.main) this.applyMain(s, prev);
     this.applyPafl(s);
@@ -303,7 +305,8 @@ export class Engine implements EngineApi {
   }
 
   /** Rebuild the strip if the source changed, otherwise apply the diff. */
-  private syncChannel(ch: ChannelState, prev: ChannelState | null): void {
+  private syncChannel(raw: ChannelState, prev: ChannelState | null): void {
+    const ch = this.effective(raw);
     const rt = this.channels[ch.id]!;
     const key = this.sourceKey(ch);
     if (key !== rt.key) {
@@ -313,7 +316,15 @@ export class Engine implements EngineApi {
       if (key) this.buildChannel(rt, ch);
       return;
     }
-    if (rt.strip && prev !== ch) rt.strip.apply(ch);
+    // The strip diffs against its own last state, so applying is cheap and
+    // also catches mute-group changes where the channel itself did not change.
+    if (rt.strip) rt.strip.apply(ch);
+  }
+
+  /** Apply mute groups: the strip hears channel mute OR any active group mute. */
+  private effective(ch: ChannelState): ChannelState {
+    const mix = this.store.get().mix;
+    return !ch.mute && isGroupMuted(mix, ch.id) ? { ...ch, mute: true } : ch;
   }
 
   private buildChannel(rt: ChannelRuntime, ch: ChannelState): void {
