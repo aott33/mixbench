@@ -75,8 +75,7 @@ export function createPeqTab(tc: TabContext): TabView {
     g.beginPath();
     for (let i = 0; i < N_POINTS; i++) {
       const x = p.x0 + ((p.x1 - p.x0) * i) / (N_POINTS - 1);
-      const y = valToY(clamp(outDb[i] ?? 0, DB_LO - 10, DB_HI + 10), DB_LO - 10, DB_HI + 10,
-        p.y0 - ((p.y1 - p.y0) * 10) / (DB_HI - DB_LO), p.y1 + ((p.y1 - p.y0) * 10) / (DB_HI - DB_LO));
+      const y = valToY(outDb[i] ?? 0, DB_LO, DB_HI, p.y0, p.y1);
       if (i === 0) g.moveTo(x, y);
       else g.lineTo(x, y);
     }

@@ -59,7 +59,7 @@ export function createGateTab(tc: TabContext): TabView {
       const x = X_LO + ((X_HI - X_LO) * i) / n;
       const y = gateOut(x, thr, depth);
       const px = valToX(x, X_LO, X_HI, p.x0, p.x1);
-      const py = valToY(y, X_LO - 60, X_HI, p.y0, p.y1);
+      const py = valToY(y, X_LO, X_HI, p.y0, p.y1);
       if (i === 0) g.moveTo(px, py);
       else g.lineTo(px, py);
     }
@@ -82,7 +82,7 @@ export function createGateTab(tc: TabContext): TabView {
     // Live dot
     if (dotIn > X_LO - 10) {
       const dx = valToX(dotIn, X_LO, X_HI, p.x0, p.x1);
-      const dy = valToY(dotIn + dotGr, X_LO - 60, X_HI, p.y0, p.y1);
+      const dy = valToY(dotIn + dotGr, X_LO, X_HI, p.y0, p.y1);
       g.fillStyle = dotCol;
       g.beginPath();
       g.arc(dx, dy, 4, 0, Math.PI * 2);

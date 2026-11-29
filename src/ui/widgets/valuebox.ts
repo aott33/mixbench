@@ -71,6 +71,13 @@ export function blurValueBox(): void {
   setFocused(null);
 }
 
+const boxByElement = new WeakMap<HTMLElement, ValueBox>();
+
+/** Look up the ValueBox that owns a `.vb` element (e.g. via `[data-param]`). */
+export function valueBoxOf(el: HTMLElement): ValueBox | undefined {
+  return boxByElement.get(el);
+}
+
 /** Pixels of vertical drag for the full range of a parameter (coarse). */
 const DRAG_PIXELS_FULL_RANGE = 260;
 const FINE_FACTOR = 0.1;
@@ -137,6 +144,7 @@ export class ValueBox {
     this.el = el;
     this.valueEl = value;
     this.unitEl = unit;
+    boxByElement.set(el, this);
 
     this.bindEvents();
     this.refresh(ctx.store.get());

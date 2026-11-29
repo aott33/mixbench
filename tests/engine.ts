@@ -78,7 +78,6 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
   r.startedBefore = engine.started;
   await engine.start();
   r.startedAfter = engine.started;
-  r.contextRunning = engine.context?.state === 'running';
 
   // Decode two generated stems: mono -6 dBFS and stereo -12 dBFS, 2 s each.
   const infos = await engine.loadFiles([
@@ -109,8 +108,10 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
     c.fader = 0.75;
   });
 
-  // Test signal plays without the transport.
+  // Test signal plays without the transport. (resume() is not awaited by start(),
+  // so the context state is checked once things have settled.)
   await sleep(400);
+  r.contextRunning = engine.context?.state === 'running';
   r.sineInPeakDb = engine.meters.channels[2]!.inPeakDb;
   r.stemIdleInPeakDb = engine.meters.channels[0]!.inPeakDb;
   r.positionIdle = engine.position();

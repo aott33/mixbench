@@ -48,8 +48,9 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   root.appendChild(hint);
   el.appendChild(root);
 
-  const g = canvas.getContext('2d');
+  const g = canvas.getContext("2d");
   if (!g) return;
+  const cx: CanvasRenderingContext2D = g;
 
   let dpr = 1;
   const resize = (): void => {
@@ -77,8 +78,8 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   function draw(): void {
     const w = KNOB_PX;
     const c = w / 2;
-    g!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g!.clearRect(0, 0, w, w);
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, w, w);
     const idle = !box;
     const t = box ? box.normalized() : 0;
     lastT = t;
@@ -86,45 +87,45 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
 
     const rTrack = c - 5;
     // Track
-    g!.lineWidth = 5;
-    g!.lineCap = 'round';
-    g!.strokeStyle = colours.track;
-    g!.beginPath();
-    g!.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP);
-    g!.stroke();
+    cx.lineWidth = 5;
+    cx.lineCap = 'round';
+    cx.strokeStyle = colours.track;
+    cx.beginPath();
+    cx.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP);
+    cx.stroke();
     // Value arc
     if (!idle && t > 0) {
-      g!.strokeStyle = colours.arc;
-      g!.beginPath();
-      g!.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP * t);
-      g!.stroke();
+      cx.strokeStyle = colours.arc;
+      cx.beginPath();
+      cx.arc(c, c, rTrack, START_ANGLE, START_ANGLE + SWEEP * t);
+      cx.stroke();
     }
     // Knob body
     const rBody = c - 14;
-    const grad = g!.createRadialGradient(c - rBody * 0.3, c - rBody * 0.4, rBody * 0.1, c, c, rBody);
+    const grad = cx.createRadialGradient(c - rBody * 0.3, c - rBody * 0.4, rBody * 0.1, c, c, rBody);
     grad.addColorStop(0, '#343a44');
     grad.addColorStop(1, colours.body);
-    g!.fillStyle = grad;
-    g!.beginPath();
-    g!.arc(c, c, rBody, 0, Math.PI * 2);
-    g!.fill();
-    g!.lineWidth = 1;
-    g!.strokeStyle = colours.bodyEdge;
-    g!.stroke();
+    cx.fillStyle = grad;
+    cx.beginPath();
+    cx.arc(c, c, rBody, 0, Math.PI * 2);
+    cx.fill();
+    cx.lineWidth = 1;
+    cx.strokeStyle = colours.bodyEdge;
+    cx.stroke();
     // Grip ring
-    g!.strokeStyle = 'rgba(0,0,0,0.35)';
-    g!.beginPath();
-    g!.arc(c, c, rBody - 6, 0, Math.PI * 2);
-    g!.stroke();
+    cx.strokeStyle = 'rgba(0,0,0,0.35)';
+    cx.beginPath();
+    cx.arc(c, c, rBody - 6, 0, Math.PI * 2);
+    cx.stroke();
     // Pointer
     const a = START_ANGLE + SWEEP * (idle ? 0.5 : t);
-    g!.lineWidth = 3;
-    g!.lineCap = 'round';
-    g!.strokeStyle = idle ? colours.dim : colours.pointer;
-    g!.beginPath();
-    g!.moveTo(c + Math.cos(a) * (rBody - 22), c + Math.sin(a) * (rBody - 22));
-    g!.lineTo(c + Math.cos(a) * (rBody - 5), c + Math.sin(a) * (rBody - 5));
-    g!.stroke();
+    cx.lineWidth = 3;
+    cx.lineCap = 'round';
+    cx.strokeStyle = idle ? colours.dim : colours.pointer;
+    cx.beginPath();
+    cx.moveTo(c + Math.cos(a) * (rBody - 22), c + Math.sin(a) * (rBody - 22));
+    cx.lineTo(c + Math.cos(a) * (rBody - 5), c + Math.sin(a) * (rBody - 5));
+    cx.stroke();
   }
 
   function refreshText(): void {
