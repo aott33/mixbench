@@ -334,10 +334,10 @@ export function createPeqTab(tc: TabContext): TabView {
   for (const b of bandIdx) w.box(P.peqFreq(channel, b, P.bandColor(b)), grid);
   for (const b of bandIdx) gainBoxes.push(w.box(P.peqGain(channel, b, P.bandColor(b)), grid));
   for (const b of bandIdx) qBoxes.push(w.box(P.peqQ(channel, b, P.bandColor(b)), grid));
-  w.choice(P.peqBandType(channel, 0), grid);
-  const spacer = el('div', '', grid);
-  spacer.style.gridColumn = '2 / 4';
-  w.choice(P.peqBandType(channel, 3), grid);
+  const lfType = w.choice(P.peqBandType(channel, 0), grid);
+  lfType.el.style.gridColumn = '1 / 3';
+  const hfType = w.choice(P.peqBandType(channel, 3), grid);
+  hfType.el.style.gridColumn = '3 / 5';
 
   const view: TabView = {
     el: root,
