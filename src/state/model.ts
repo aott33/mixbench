@@ -4,6 +4,7 @@
 // (dBu-style, where 0 = -18 dBFS and +18 = full scale), the same scale the
 // meters display. The model stores them that way; the engine converts to dBFS
 // when it talks to the worklets (see CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
+import { defaultLayers, type Layers } from './layers';
 
 /** LF band: shelf | bell | hpf. HF band: shelf | bell | lpf. LM/HM: bell only. */
 export type BandType = 'bell' | 'shelf' | 'hpf' | 'lpf';
@@ -65,7 +66,7 @@ export interface CompState {
 export type SourceKind = 'none' | 'stem' | 'pink' | 'sine' | 'sweep';
 
 export interface ChannelState {
-  id: number; // 0..15
+  id: number; // 0..NUM_CHANNELS-1
   name: string;
   color: string; // CSS colour
   source: SourceKind;
@@ -106,7 +107,8 @@ export interface TransportState {
 
 export interface UiState {
   selected: number; // selected channel id
-  bank: 0 | 1; // 0 = ch 1-8, 1 = ch 9-16
+  /** Fader layer shown on the strips: 0 = A .. 5 = F (see state/layers.ts). */
+  layer: number;
   tab: ScreenTab;
   viewMode: ViewMode;
   /** PEQ / Comp graph fills the screen region (F, double-click on empty graph). */
@@ -118,6 +120,8 @@ export interface UiState {
 export interface MixState {
   channels: ChannelState[];
   main: MainState;
+  /** Which channel each strip slot of each layer shows; part of the mix so presets can set it. */
+  layers: Layers;
 }
 
 export interface AppState {
@@ -126,7 +130,8 @@ export interface AppState {
   ui: UiState;
 }
 
-export const NUM_CHANNELS = 16;
+/** Input channels (the console has 48). The surface shows 24 per layer, 6 layers. */
+export const NUM_CHANNELS = 48;
 
 /** Bell Q for a 1 octave wide band: sqrt(2) / (2 - 1). The default width. */
 export const DEFAULT_BAND_Q = Math.SQRT2;
@@ -180,8 +185,9 @@ export function defaultAppState(): AppState {
     mix: {
       channels: Array.from({ length: NUM_CHANNELS }, (_, i) => defaultChannel(i)),
       main: { fader: 0.75, mute: false },
+      layers: defaultLayers(NUM_CHANNELS),
     },
     transport: { playing: false, loop: true, duration: 0 },
-    ui: { selected: 0, bank: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },
+    ui: { selected: 0, layer: 0, tab: 'preamp', viewMode: 'balanced', graphExpanded: false, paflAdditive: false },
   };
 }

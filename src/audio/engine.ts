@@ -1,4 +1,4 @@
-// Web Audio engine: AudioContext, 16 channel strips, Main LR, PAFL bus,
+// Web Audio engine: AudioContext, NUM_CHANNELS (48) channel slots, Main LR, PAFL bus,
 // transport and meters. It subscribes to the Store and applies state by
 // diffing values; the UI never touches AudioNodes.
 import type { Store } from '../state/store';
@@ -33,6 +33,11 @@ interface Lap {
   originTime: number;
 }
 
+/**
+ * Per-channel runtime. A channel whose source is 'none' has no strip and no
+ * AudioNodes at all: the graph is built lazily on first assignment and torn
+ * down when the source goes back to 'none', so unassigned channels cost nothing.
+ */
 interface ChannelRuntime {
   strip: ChannelStrip | null;
   /** Describes what the strip was built for; rebuild when it changes. */

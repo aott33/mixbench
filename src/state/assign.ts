@@ -39,10 +39,10 @@ export function sortStems(stems: StemInfo[]): StemInfo[] {
 }
 
 /**
- * Assign stems to channels starting at channel 0, replacing whatever was there.
- * Fader starts at 0 dB (pos 0.75) so the tech hears something once gain is set;
- * preamp gain stays at 0 dB so stems sit at about -30 dBFS on the input meter.
- * Returns the number of stems assigned (max NUM_CHANNELS).
+ * Assign stems to channels 1..NUM_CHANNELS in filename order, replacing whatever
+ * was there. Fader starts at 0 dB (pos 0.75) so the tech hears something once
+ * gain is set; preamp gain stays at 0 dB so stems sit at about -30 dBFS on the
+ * input meter. Returns the number of stems assigned (max NUM_CHANNELS, 48).
  */
 export function assignStems(draft: AppState, stems: StemInfo[]): number {
   const sorted = sortStems(stems).slice(0, NUM_CHANNELS);
@@ -57,4 +57,12 @@ export function assignStems(draft: AppState, stems: StemInfo[]): number {
   });
   draft.transport.duration = Math.max(0, ...sorted.map((s) => s.duration));
   return sorted.length;
+}
+
+/**
+ * Lowest channel id with no source (for test signals and the like), or -1 when
+ * every channel is in use.
+ */
+export function firstEmptyChannel(state: Readonly<AppState>): number {
+  return state.mix.channels.findIndex((c) => c.source === 'none');
 }

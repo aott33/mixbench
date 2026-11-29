@@ -28,7 +28,7 @@ const ctx: UiContext = {
     store.update((d) => {
       assignStems(d, stems);
       d.ui.selected = 0;
-      d.ui.bank = 0;
+      d.ui.layer = 0;
     });
   },
   assignTestSignal(channel, kind) {

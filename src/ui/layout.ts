@@ -5,7 +5,7 @@ export interface LayoutRegions {
   chanStrip: HTMLElement; // selected-channel knobs left of the screen (Gain, HPF, Gate, Comp, Pan)
   eqStrip: HTMLElement; // selected-channel EQ knobs right of the screen (band select, Width/Freq/Gain, PEQ In)
   rotary: HTMLElement; // touch-and-turn knob beside the screen
-  surface: HTMLElement; // bank buttons + 8 strips
+  surface: HTMLElement; // layer keys A-F + 24 strips of the current layer
   master: HTMLElement; // Main LR strip
 }
 
