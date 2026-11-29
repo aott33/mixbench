@@ -1,6 +1,9 @@
-// Small toast stack, top centre. Info toasts auto-dismiss after ~4 s; error
-// toasts stay until closed. The stack is an aria-live region so screen readers
-// announce results (loaded stems, failed files, import/export).
+// Small toast stack. Info toasts auto-dismiss after ~4 s; error toasts stay
+// until closed. The stack is an aria-live region so screen readers announce
+// results (loaded stems, failed files, import/export). It sits over the right
+// end of the screen-key row (whose keys there are placeholders), or the top of
+// the fader surface in mix view, so it never covers the touchscreen, the knob
+// panels or the master strip.
 import './toast.css';
 
 export type ToastVariant = 'info' | 'success' | 'error';
@@ -31,6 +34,30 @@ const MAX_VISIBLE = 5;
 
 let stack: HTMLElement | null = null;
 const byId = new Map<string, ToastHandle>();
+let anchorObserver: ResizeObserver | null = null;
+
+/** Region the stack is laid over: the screen-key row when shown, else the surface. */
+function anchorTarget(): HTMLElement | null {
+  const keys = document.querySelector<HTMLElement>('.region-screenkeys');
+  if (keys && keys.checkVisibility()) return keys;
+  return document.querySelector<HTMLElement>('.region-surface');
+}
+
+/** Place the stack: top aligned with the anchor, right aligned to its right edge. */
+function anchorStack(host: HTMLElement): void {
+  const target = anchorTarget();
+  if (!target) {
+    host.classList.remove('is-anchored');
+    host.style.top = '';
+    host.style.right = '';
+    return;
+  }
+  const r = target.getBoundingClientRect();
+  host.classList.add('is-anchored');
+  // Centred on the row when it is taller than one toast (32 px).
+  host.style.top = `${Math.round(r.top + Math.max(0, (r.height - 32) / 2))}px`;
+  host.style.right = `${Math.round(window.innerWidth - r.right + 8)}px`;
+}
 
 function ensureStack(): HTMLElement {
   if (stack && stack.isConnected) return stack;
@@ -40,6 +67,18 @@ function ensureStack(): HTMLElement {
   stack.setAttribute('aria-live', 'polite');
   stack.dataset['testid'] = 'toast-stack';
   document.body.appendChild(stack);
+  const host = stack;
+  anchorStack(host);
+  // Re-anchor when the window or the regions change size (view modes move the surface).
+  window.addEventListener('resize', () => anchorStack(host));
+  if (typeof ResizeObserver !== 'undefined') {
+    anchorObserver?.disconnect();
+    anchorObserver = new ResizeObserver(() => anchorStack(host));
+    for (const sel of ['.region-screen', '.region-surface', '.app']) {
+      const el = document.querySelector(sel);
+      if (el) anchorObserver.observe(el);
+    }
+  }
   return stack;
 }
 
@@ -114,6 +153,7 @@ export function toast(message: string, opts: ToastOptions = {}): ToastHandle {
   apply(message);
   if (opts.id) byId.set(opts.id, handle);
   host.appendChild(el);
+  anchorStack(host);
   // Keep the stack short: drop the oldest non-error toasts.
   const kids = Array.from(host.children) as HTMLElement[];
   const extra = kids.length - MAX_VISIBLE;

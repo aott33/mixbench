@@ -23,6 +23,7 @@
 
 /* ---- Screen shell ---------------------------------------------------- */
 .screen {
+  --ctl-h: var(--ctl-h-scr);
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -155,7 +156,7 @@
   overflow: hidden;
 }
 .chain-blk:hover { background: var(--panel-2); border-color: #454c58; }
-.chain-blk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chain-blk:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
 .chain-blk.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 10px rgba(62, 199, 193, 0.25); }
 .chain-blk.is-out .chain-thumb, .chain-blk.is-out .chain-lbl { opacity: 0.45; }
 .chain-blk.is-out .chain-val { color: var(--text-dim); }
@@ -261,22 +262,9 @@
   color: var(--text-dim);
   line-height: 1.35;
 }
-.blk-reset {
-  flex: none;
-  height: 20px;
-  padding: 0 7px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
+/* Quiet text key (Reset) in a block head: same height as the In key beside it. */
+.blk-reset { flex: none; padding: 0 8px; border-color: transparent; background: transparent; box-shadow: none; }
 .blk-reset:hover { color: var(--text); border-color: var(--line); background: var(--panel-2); }
-.blk-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* Inline "block is out" notice over a graph. */
 .graph-notice {
   position: absolute;
@@ -350,7 +338,7 @@
   border-color: var(--vb-focus);
   box-shadow: 0 0 0 1px var(--vb-focus), 0 0 12px rgba(62, 199, 193, 0.25);
 }
-.vb.is-disabled { opacity: 0.4; pointer-events: none; }
+.vb.is-disabled { opacity: var(--ctl-disabled); pointer-events: none; }
 .vb-label {
   font-size: 11px;
   font-weight: 600;
@@ -428,34 +416,12 @@
 .vb-bar-fill { height: 100%; width: 0; background: var(--band, var(--accent)); border-radius: 2px; }
 .vb.is-disabled .vb-bar-fill { background: var(--text-dim); }
 
-/* ---- Toggle buttons -------------------------------------------------- */
-.tg {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 48px;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel-2);
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.tg:hover { background: var(--panel-3); color: var(--text); }
-.tg.is-on {
-  background: var(--accent-2);
-  border-color: #c98a2e;
-  color: #1a1206;
-  box-shadow: 0 0 8px rgba(242, 165, 65, 0.35);
-}
-.tg.is-disabled { opacity: 0.4; pointer-events: none; }
-/* Round "In" key, green when the block is in, like the desk. */
+/* ---- Toggle buttons (base look in ui/styles.css) ---------------------- */
+.tg { min-width: 48px; }
+/* In / Pad / Pol / RTA: amber when on (In / armed), as the knob-panel In keys. */
+.tg.is-on { background: var(--lit-in); color: var(--lit-in-fg); box-shadow: 0 0 8px var(--lit-in-glow); }
+.tg.is-disabled { pointer-events: none; }
+/* Round "In" key on the PEQ page, like the desk's. */
 .tg-round {
   width: 44px;
   height: 44px;
@@ -466,36 +432,14 @@
   background: radial-gradient(circle at 40% 35%, #2d323b, #1b1e23);
   border-color: #454c58;
 }
+.tg-round:hover { background: radial-gradient(circle at 40% 35%, #363b45, #22262c); }
 .tg-round.is-on {
-  background: radial-gradient(circle at 40% 35%, #6be88e, #2fb556);
-  border-color: #2a8f46;
-  color: #062510;
-  box-shadow: 0 0 12px rgba(70, 224, 122, 0.55);
+  background: radial-gradient(circle at 40% 35%, #ffd27a, var(--lit-in) 65%);
+  color: var(--lit-in-fg);
+  box-shadow: 0 0 12px var(--lit-in-glow);
 }
-.tg-seg {
-  display: inline-flex;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  overflow: hidden;
-  height: 26px;
-}
-.tg-seg > button {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  background: var(--panel-2);
-  color: var(--text-dim);
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
-}
-.tg-seg > button + button { border-left: 1px solid var(--line); }
-.tg-seg > button:hover { background: var(--panel-3); color: var(--text); }
-.tg-seg > button.is-on { background: var(--accent); color: #06201f; }
-.tg-seg.is-disabled { opacity: 0.4; pointer-events: none; }
+.tg-seg > button { padding: 0 6px; }
+.tg-seg.is-disabled { pointer-events: none; }
 .tg-labelled {
   display: flex;
   flex-direction: column;
@@ -583,25 +527,13 @@
 }
 .peq-band .vb { min-width: 0; }
 .peq-types {
+  --ctl-h: var(--ctl-h-scr);
   display: flex;
   gap: 4px;
 }
-.peq-type {
-  flex: 1 1 0;
-  height: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel-2);
-  color: var(--text-dim);
-  cursor: pointer;
-}
-.peq-type:hover { background: var(--panel-3); color: var(--text); }
-.peq-type:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.peq-type.is-on { background: var(--band); border-color: transparent; color: #0e0f12; }
+/* Band type keys (icon only); the chosen one lights in the band colour. */
+.peq-type { flex: 1 1 0; padding: 0; }
+.peq-type.is-on { background: var(--band); border-color: transparent; color: #0e0f12; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
 .peq-side {
   flex: none;
   width: 64px;
@@ -614,7 +546,6 @@
 }
 .peq-rta { width: 56px; }
 .peq-reset { display: flex; justify-content: center; }
-.peq-reset-btn { color: var(--text-dim); }
 
 /* ---- Rotary ---------------------------------------------------------- */
 .rotary {
@@ -650,7 +581,7 @@
   touch-action: none;
   border-radius: 50%;
 }
-.rotary-knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rotary-knob:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
 .rotary-value {
   font-family: var(--mono);
   font-size: 15px;
@@ -751,26 +682,20 @@
 
 /* ---- Expanded graph (F / double-click empty graph area) -------------- */
 .graph-expand {
+  --ctl-h: 24px;
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: 2;
   width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
   padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 4px;
   background: rgba(27, 30, 35, 0.85);
-  color: var(--text-dim);
-  cursor: pointer;
+  box-shadow: none;
   opacity: 0.55;
-  transition: opacity 80ms;
+  transition: opacity 80ms, color 60ms, background-color 60ms;
 }
 .graph-wrap:hover .graph-expand, .graph-expand:focus-visible, .graph-expand.is-on { opacity: 1; }
-.graph-expand:hover { color: var(--text); background: var(--panel-3); }
-.graph-expand:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.graph-expand:hover { background: var(--panel-3); }
 .graph-expand .ico-collapse { display: none; }
 .graph-expand.is-on .ico-expand { display: none; }
 .graph-expand.is-on .ico-collapse { display: block; }
@@ -844,7 +769,7 @@
   .peq-bottom { gap: 6px; }
   .peq-band { gap: 3px; }
   .peq-band-head { font-size: 11px; line-height: 14px; }
-  .peq-type { height: 20px; }
+  .peq-types { --ctl-h: 22px; }
   .peq-side { padding-top: 14px; gap: 6px; }
   .tg-round { width: 38px; height: 38px; min-width: 38px; }
   .mode-mix .screen { min-height: 46px; }

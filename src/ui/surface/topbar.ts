@@ -392,8 +392,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   // ---- "More" menu: less-used items ----
   const moreWrap = document.createElement('div');
   moreWrap.className = 'tb-more';
-  const moreBtn = createButton('More ▾', {
-    className: 'tb-btn tb-more-btn',
+  const moreBtn = createButton('More', {
+    className: 'tb-btn tb-more-btn has-chevron',
     title: 'Load folder, undo, redo, scenes',
     onClick: () => toggleMenu(),
   });

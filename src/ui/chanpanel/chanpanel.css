@@ -21,6 +21,7 @@
 }
 .cp-row .knob { flex: none; }
 .cp-side {
+  --ctl-h: var(--ctl-h-sm);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -28,8 +29,7 @@
   flex: none;
   width: 40px;
 }
-.cp-key { height: 20px; padding: 0 4px; font-size: 11px; }
-.cp-key.is-active { color: #0e0f12; }
+.cp-key { padding: 0 4px; }
 
 /* LEDs */
 .cp-led-wrap {
@@ -82,16 +82,15 @@
   line-height: 12px;
 }
 .ep-bands {
+  --ctl-h: var(--ctl-h-strip);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
 }
+/* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
 .ep-band {
-  height: 22px;
   padding: 0 2px;
-  font-size: 11px;
   letter-spacing: 0;
-  min-width: 0;
   border-bottom: 2px solid var(--band);
 }
 .ep-band.is-active { background: var(--band); color: #0e0f12; border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
@@ -104,8 +103,8 @@
 .ep-knob { min-width: 0; max-width: 100%; }
 .ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
 .chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
-.ep-foot { display: flex; }
-.ep-foot .cp-key { flex: 1 1 auto; height: 22px; }
+.ep-foot { --ctl-h: var(--ctl-h-strip); display: flex; }
+.ep-foot .cp-key { flex: 1 1 auto; }
 
 /* Short windows: tighten so five rows still fit beside the screen. */
 @media (max-height: 820px) {
