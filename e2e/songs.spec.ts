@@ -185,13 +185,14 @@ test('rejects a non-link and a broken manifest with readable messages', async ({
 });
 
 test('a site without CORS headers gets the download-and-drop message', async ({ page }) => {
-  // Manifest with CORS so the pack appears; stems without, like a plain file host.
+  // Fulfilled routes skip Chromium's CORS check, so a refused cross-origin fetch
+  // is simulated the way the page sees it: fetch() rejects with a TypeError.
   await page.route(`${ORIGIN}/**`, async (route) => {
     const url = route.request().url();
     if (url.endsWith('pack.json')) {
       await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(MANIFEST) });
     } else {
-      await route.fulfill({ status: 200, contentType: 'audio/wav', body: STEMS['01_kick.wav']! });
+      await route.abort('failed');
     }
   });
   await openDialog(page);
@@ -202,7 +203,7 @@ test('a site without CORS headers gets the download-and-drop message', async ({ 
 
   // The manifest itself blocked: the message appears under the link box.
   await page.unroute(`${ORIGIN}/**`);
-  await page.route('https://other.test.example/**', (route) => route.fulfill({ status: 200, body: JSON.stringify(MANIFEST) }));
+  await page.route('https://other.test.example/**', (route) => route.abort('failed'));
   await addLink(page, 'https://other.test.example/pack.json');
   await expect(page.getByTestId('songs-link-error')).toContainText('(CORS)');
 });

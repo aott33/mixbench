@@ -39,6 +39,7 @@ describe('catalogue', () => {
     expect(normaliseLink('javascript:alert(1)')).toBeNull();
     expect(normaliseLink('')).toBeNull();
     expect(normaliseLink('not a url at all')).toBeNull();
+    expect(normaliseLink('not a link')).toBeNull();
   });
 
   it('saves, dedupes, removes and notifies', () => {

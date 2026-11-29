@@ -1,6 +1,5 @@
-// Visual consistency: every key, button, select and segmented control in a row
-// is the same height and sits on the same centre line; short labels are never
-// cut with an ellipsis; toasts never cover the touchscreen or the knob panels.
+// Visual consistency: controls in a row share one height and centre line, short
+// labels are not cut, toasts sit top-centre under the top bar.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -162,7 +161,7 @@ for (const size of SIZES) {
     }
   });
 
-  test(`toasts never cover the touchscreen, knob panels or master strip at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`toasts sit top-centre under the top bar at ${size.width}x${size.height}`, async ({ page }) => {
     await openWithBand(page, size);
     // The load result and the persistent quiet-play tip (first Play) are both showing.
     await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 24 stems' })).toBeVisible();
@@ -171,10 +170,13 @@ for (const size of SIZES) {
     for (const mode of ['balanced', 'process', 'mix'] as const) {
       await setUi(page, mode, 'peq');
       await page.waitForTimeout(80);
-      const r = await page.evaluate(toastOverlaps);
+      const r = await page.evaluate(toastPlacement);
       expect(r.toasts, mode).toBeGreaterThanOrEqual(2);
-      expect(r.overlaps, mode).toEqual([]);
-      expect(r.offAnchor, `${mode}: first toast sits on its anchor row`).toBe(0);
+      expect(r.toasts, mode).toBeLessThanOrEqual(3);
+      expect(r.gap, `${mode}: 8 px under the top bar`).toBe(8);
+      expect(r.offCentre, `${mode}: centred`).toBeLessThanOrEqual(1);
+      expect(r.overBar, `${mode}: none over the top bar`).toBe(0);
+      expect(r.order[0], `${mode}: newest on top`).toContain('Inputs');
     }
     // The tip's action still works from where the toast sits.
     await setUi(page, 'balanced', 'peq');

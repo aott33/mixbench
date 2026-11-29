@@ -65,9 +65,38 @@ test('a broken file reports an error, the others load, and the duration is kept'
   // Non-audio files: one clear message.
   await files.setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
   await expect(page.getByTestId('toast').filter({ hasText: 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF.' })).toBeVisible();
-  // Error toasts stay until closed.
+  // Success toasts go after 5 s; errors stay until closed.
+  await expect(page.getByTestId('toast').filter({ hasText: 'Loaded 1 stem' })).toHaveCount(0, { timeout: 7000 });
+  await page.waitForTimeout(5500);
+  await expect(page.getByTestId('toast').filter({ hasText: 'No audio files' })).toBeVisible();
   await page.getByTestId('toast').filter({ hasText: 'No audio files' }).locator('.toast-close').click();
   await expect(page.getByTestId('toast').filter({ hasText: 'No audio files' })).toHaveCount(0);
+});
+
+test('the bell lists recent messages, marks them read and clears', async ({ page }) => {
+  await openEmpty(page);
+  await expect(page.getByTestId('bell-dot')).toBeHidden();
+  await page.getByTestId('add-test-signal').selectOption('pink');
+  await expect(page.getByTestId('toast').filter({ hasText: 'Pink noise on channel 1' })).toBeVisible();
+  await page.getByTestId('load-files').setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
+  await expect(page.getByTestId('bell-dot')).toBeVisible();
+
+  await page.getByTestId('bell').click();
+  const history = page.getByTestId('history');
+  await expect(history).toBeVisible();
+  await expect(page.getByTestId('bell')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('bell-dot')).toBeHidden();
+  const items = history.locator('.tb-history-item');
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText('No audio files');
+  await expect(items.nth(0)).toContainText('just now');
+  await expect(items.nth(1)).toContainText('Pink noise on channel 1');
+  await page.keyboard.press('Escape');
+  await expect(history).toBeHidden();
+
+  await page.getByTestId('bell').click();
+  await page.getByTestId('history-clear').click();
+  await expect(history).toContainText('No messages yet.');
 });
 
 test('Add test signal goes to the first empty channel and selects it', async ({ page }) => {

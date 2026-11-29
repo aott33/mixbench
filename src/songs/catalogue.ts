@@ -27,7 +27,7 @@ export function onCatalogueChange(fn: Listener): () => void {
 /** Normalise a user-typed link: trim, add https:// when the scheme is missing. Returns null when it is not an http(s) URL. */
 export function normaliseLink(input: string): string | null {
   let s = input.trim();
-  if (!s) return null;
+  if (!s || /\s/.test(s)) return null; // Chromium would percent-encode a space in the host
   if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = `https://${s}`;
   try {
     const u = new URL(s);
