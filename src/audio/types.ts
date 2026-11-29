@@ -69,8 +69,16 @@ export interface MeterSnapshot {
   mainPeakDb: [number, number];
   mainHoldDb: [number, number];
   mainRmsDb: [number, number];
+  /** PAFL bus as fed to the headphones (silent while no PAFL key is down). */
+  paflPeakDb: [number, number];
+  paflHoldDb: [number, number];
   paflActive: boolean;
 }
+
+/** FFT size of the RTA analyser (see EngineApi.getSpectrum). */
+export const SPECTRUM_FFT_SIZE = 8192;
+/** Number of bins getSpectrum fills: SPECTRUM_FFT_SIZE / 2. */
+export const SPECTRUM_BINS = SPECTRUM_FFT_SIZE / 2;
 
 export interface EngineApi {
   /** Create/resume the AudioContext and load worklets. Must be called from a user gesture. */
@@ -94,4 +102,15 @@ export interface EngineApi {
    * at the stored cutoff; 0 dB everywhere when off). Analytic, works before start().
    */
   getHpfResponse(channel: number, freqs: Float32Array, outDb: Float32Array): void;
+  /**
+   * Real-time analyser for the PEQ page. Fills `outDb` with up to SPECTRUM_BINS
+   * magnitudes in dB (bin k is at k * spectrumBinHz()), tapped post-PEQ on
+   * `channel`. The single analyser is connected lazily on the first call for a
+   * channel and released when the UI stops asking (so it costs nothing while
+   * the RTA is not on screen). Returns false when nothing is available yet
+   * (engine not started, channel unassigned); `outDb` is then left untouched.
+   */
+  getSpectrum(channel: number, outDb: Float32Array): boolean;
+  /** Width of one spectrum bin in Hz: sampleRate / SPECTRUM_FFT_SIZE. */
+  spectrumBinHz(): number;
 }

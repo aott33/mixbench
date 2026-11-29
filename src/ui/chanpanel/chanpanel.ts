@@ -60,10 +60,8 @@ export function tabForKnob(group: 'gain' | 'hpf' | 'gate' | 'comp' | 'peq', scre
 }
 
 function screenHasHpfTab(): boolean {
-  for (const b of document.querySelectorAll<HTMLElement>('.screen-tabs .screen-tab')) {
-    if (b.dataset['tab'] === 'hpf' || b.textContent?.trim().toUpperCase() === 'HPF') return true;
-  }
-  return false;
+  // The screen's chain column has one block per page (data-tab).
+  return document.querySelector('.screen [data-tab="hpf"]') !== null;
 }
 
 function followTab(ctx: UiContext, group: 'gain' | 'hpf' | 'gate' | 'comp' | 'peq'): void {

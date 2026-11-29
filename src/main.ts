@@ -1,6 +1,7 @@
 import './ui/styles.css';
 import { store } from './state/store';
-import { assignStems, firstEmptyChannel, guessName, sortStems } from './state/assign';
+import { assignStemsToDesk } from './state/assign';
+import { applyPreset, WORSHIP_24 } from './state/presets';
 import type { StemInfo } from './audio/types';
 import type { AppState } from './state/model';
 import { exportMix, importMixText } from './state/serialize';
@@ -16,8 +17,15 @@ import { installKeyboard } from './ui/surface/keyboard';
 import { mountScreen } from './ui/screen/screen';
 import { mountRotary } from './ui/widgets/rotary';
 import { mountChanPanel, mountEqPanel } from './ui/chanpanel/chanpanel';
+import { mountScreenKeys } from './ui/screenkeys/screenkeys';
+import { mountMainMeter } from './ui/meters/mainmeter';
 import { mountWelcome } from './ui/welcome';
 import { loadViewMode, saveViewMode, VIEW_MODES, viewModeClass } from './ui/viewmode';
+import { loadStripMeters, saveStripMeters } from './ui/stripmeters';
+
+// The desk starts labelled like a typical worship band (names, colours, VOX and
+// BAND mute groups) so stems land on named channels. Not an undo step.
+store.update((d) => applyPreset(d, WORSHIP_24), { history: false });
 
 const engine = new Engine(store);
 
@@ -65,14 +73,16 @@ const ctx: UiContext = {
       }
     }
     const newIds = new Set(stems.map((s) => s.id));
+    let onNamed = 0;
 
     if (stems.length > 0) {
       const prevDuration = store.get().transport.duration;
       store.update(
         (d) => {
-          // Stems a mix import is waiting for go to their channel; the rest are assigned fresh.
+          // Stems a mix import is waiting for go to their channel; the rest go
+          // to the channel whose name fits the file (Kick -> "Kick"), then to
+          // empty channels; on a blank desk that is plain filename order.
           const rest: StemInfo[] = [];
-          let matched = 0;
           for (const s of stems) {
             const i = pendingChannelFor(d, s.fileName, newIds);
             const ch = i >= 0 ? d.mix.channels[i] : undefined;
@@ -80,27 +90,13 @@ const ctx: UiContext = {
               ch.stemId = s.id;
               ch.stereo = s.channels === 2;
               if (ch.fader === 0) ch.fader = 0.75;
-              matched++;
             } else rest.push(s);
           }
           if (rest.length > 0) {
-            if (matched === 0) {
-              assignStems(d, rest);
-              d.ui.selected = 0;
-            } else {
-              // Keep the imported layout; append the extra stems to empty channels.
-              for (const s of sortStems(rest)) {
-                const i = firstEmptyChannel(d);
-                if (i < 0) break;
-                const ch = d.mix.channels[i];
-                if (!ch) break;
-                ch.name = guessName(s.fileName);
-                ch.source = 'stem';
-                ch.stemId = s.id;
-                ch.stereo = s.channels === 2;
-                ch.fader = 0.75;
-              }
-            }
+            const placed = assignStemsToDesk(d, rest);
+            onNamed = placed.matched;
+            const first = placed.channels[0];
+            if (first !== undefined && d.mix.channels[d.ui.selected]?.source === 'none') d.ui.selected = first;
           }
           const longest = Math.max(0, ...stems.map((s) => s.duration));
           d.transport.duration = Math.max(d.transport.duration, longest);
@@ -113,7 +109,8 @@ const ctx: UiContext = {
     for (const s of stems) loadedStems.set(s.id, s);
 
     if (stems.length > 0) {
-      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}`, { variant: 'success', duration: 4000 });
+      const named = onNamed > 0 ? ` (${onNamed} on named channel${onNamed === 1 ? '' : 's'})` : '';
+      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}${named}`, { variant: 'success', duration: 4000 });
     } else {
       progress.close();
     }
@@ -163,8 +160,20 @@ const applyMode = (): void => {
 applyMode();
 store.subscribe(applyMode);
 
+// Strip meter style (bars / desk lights): remembered per viewer.
+const rememberedMeters = loadStripMeters();
+if (rememberedMeters) store.update((d) => (d.ui.stripMeters = rememberedMeters), { history: false });
+let savedMeters = store.get().ui.stripMeters;
+store.subscribe((st) => {
+  if (st.ui.stripMeters === savedMeters) return;
+  savedMeters = st.ui.stripMeters;
+  saveStripMeters(savedMeters);
+});
+
 mountTopbar(regions.topbar, ctx, mixIo);
 mountScreen(regions.screen, ctx);
+mountScreenKeys(regions.screenKeys, ctx);
+mountMainMeter(regions.mainMeter, ctx);
 mountRotary(regions.rotary, ctx);
 mountChanPanel(regions.chanStrip, ctx);
 mountEqPanel(regions.eqStrip, ctx);

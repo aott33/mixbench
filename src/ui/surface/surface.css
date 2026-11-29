@@ -1,17 +1,97 @@
 /* Surface (fader strips, banks, master) and topbar. Uses tokens from ui/styles.css. */
 
-/* ---- layer keys + strips ---- */
+/* ---- key row, then layer keys + strips ---- */
 .surface {
   --strip-gap: 4px;
   --strip-pad: 5px;
   --strip-min: 64px;
   display: flex;
-  flex-direction: row;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
   height: 100%;
   padding: 8px;
   min-width: 0;
 }
+.surface-main {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+/* Top row: Copy / Paste / Reset above the layer keys (as on the desk), the soft
+   keys, and the strip-meter style switch at the right end. */
+.surface-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 26px;
+  min-width: 0;
+}
+.arm-keys {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+.arm-key.cbtn { height: 24px; min-width: 50px; padding: 0 8px; font-size: 11px; }
+.arm-key-reset.cbtn { color: #f08a8e; border-color: rgba(229, 72, 77, 0.45); }
+.arm-key-reset.cbtn:hover { border-color: var(--mute); }
+/* Armed: lit and blinking until a Sel is pressed (or Esc / the key again). */
+@keyframes arm-blink {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(0.55); }
+}
+.arm-key.cbtn.is-active { animation: arm-blink 0.9s ease-in-out infinite; }
+.cbtn-mute.arm-key-reset.is-active { background: var(--mute); color: #fff; }
+/* While a key is armed the Sel keys show they are the target. */
+.surface.is-armed-copy .strip-sel:not(:disabled),
+.surface.is-armed-paste .strip-sel:not(:disabled) { border-color: var(--accent-2); color: #ffd79a; box-shadow: 0 0 0 1px rgba(242, 165, 65, 0.35); }
+.surface.is-armed-reset .strip-sel:not(:disabled) { border-color: var(--mute); color: #f08a8e; box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.35); }
+.surface-softkeys {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding-left: 10px;
+  border-left: 1px solid var(--line);
+}
+.meter-seg {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.meter-seg-label {
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  border-right: 1px solid var(--line);
+  line-height: 22px;
+}
+.meter-seg > button {
+  height: 100%;
+  border: none;
+  padding: 0 8px;
+  background: linear-gradient(#2d323b, #22262d);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.meter-seg > button + button { border-left: 1px solid var(--line); }
+.meter-seg > button:hover { color: var(--text); background: var(--panel-3); }
+.meter-seg > button.is-on { background: var(--accent); color: #06201f; }
+.meter-seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* Layer keys A-F sit left of strip 1, like the console's layer keys. */
 .layer-col {
   display: flex;
@@ -366,6 +446,15 @@
   border: 1px solid #15181c;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
+/* Muted by a mute group (soft key), own Mute off: red outline, half lit, so the
+   volunteer sees why the channel is silent without the key reading as pressed. */
+.strip-mute.is-group-muted:not(.is-active) {
+  color: #f08a8e;
+  border-color: var(--mute);
+  background: linear-gradient(rgba(229, 72, 77, 0.32), rgba(229, 72, 77, 0.18));
+  box-shadow: 0 0 0 1px rgba(229, 72, 77, 0.35), 0 0 6px rgba(229, 72, 77, 0.3);
+}
+.strip.is-group-muted .strip-head { filter: saturate(0.6) brightness(0.85); }
 .strip-pafl:hover { background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
 .cbtn-pafl.strip-pafl.is-active { background: none; color: var(--pafl); border-color: transparent; box-shadow: none; }
 .cbtn-pafl.strip-pafl.is-active::before {
@@ -404,6 +493,30 @@
 .strip-led-sig .strip-led-lamp { background: #14281a; }
 .strip-led-pk .strip-led-lamp.is-on { background: var(--meter-red); box-shadow: 0 0 5px rgba(229, 72, 77, 0.9); }
 .strip-led-sig .strip-led-lamp.is-on { background: var(--meter-green); box-shadow: 0 0 5px rgba(70, 167, 88, 0.8); }
+
+/* Desk lights: no bar meters, just big Pk / signal lamps beside the fader, the
+   signal lamp coloured by level in console zones (green below 0, yellow 0..+12,
+   red above). The fader gets the room. */
+.surface.meters-desk .strip-meters { display: none; }
+.surface.meters-desk .strip-leds {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 0 1px;
+  overflow: visible;
+}
+.surface.meters-desk .strip-led { height: auto; gap: 2px; flex-direction: column-reverse; font-size: 9px; line-height: 10px; }
+.surface.meters-desk .strip-led-lamp {
+  width: 12px;
+  height: 12px;
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.surface.meters-desk .strip-led-pk .strip-led-lamp.is-on { box-shadow: 0 0 8px rgba(229, 72, 77, 0.95), inset 0 0 2px rgba(255, 255, 255, 0.5); }
+.surface.meters-desk .strip-led-sig .strip-led-lamp.is-on { box-shadow: 0 0 8px rgba(70, 167, 88, 0.9), inset 0 0 2px rgba(255, 255, 255, 0.4); }
+.surface.meters-desk .strip-led-sig .strip-led-lamp.is-on.is-yellow { background: var(--meter-yellow); box-shadow: 0 0 8px rgba(242, 201, 76, 0.9), inset 0 0 2px rgba(255, 255, 255, 0.5); }
+.surface.meters-desk .strip-led-sig .strip-led-lamp.is-on.is-red { background: var(--meter-red); box-shadow: 0 0 8px rgba(229, 72, 77, 0.95), inset 0 0 2px rgba(255, 255, 255, 0.5); }
+.surface.meters-desk .strip .fader-track { width: 30px; }
 
 .strip-body {
   position: relative;
@@ -488,7 +601,7 @@
 }
 .master-meter-wrap {
   flex: none;
-  width: 46px;
+  width: 24px;
   min-height: 0;
   padding-bottom: 18px;
 }
@@ -686,9 +799,12 @@ body.is-dragging .drop-overlay { display: grid; }
 @media (max-height: 820px) {
   .surface, .master { padding: 6px; gap: 5px; }
   .surface { --strip-pad: 4px; }
+  .surface-main { gap: 6px; }
   .strip { gap: 3px; }
   .layer-col { gap: 5px; }
   .layer-key { height: 32px; }
+  /* Only the first shortcuts fit under the layer keys. */
+  .layer-hint span:nth-child(n + 5) { display: none; }
 }
 
 /* process: compact strips. Same key order, shorter keys and a short fader
@@ -710,8 +826,11 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .master-meter-wrap { padding-bottom: 14px; }
 .mode-process .master-title { height: 20px; line-height: 20px; }
 .mode-process .layer-hint { display: none; }
-.mode-process .layer-key { height: 28px; }
+.mode-process .layer-key { height: 26px; }
+.mode-process .layer-keys { gap: 3px; }
 .mode-process .layer-key .cbtn-sub { display: none; }
+.mode-process .surface.meters-desk .strip-led-label { display: none; }
+.mode-process .surface.meters-desk .strip-led-lamp { width: 10px; height: 10px; }
 /* Short throw: only the unity mark fits legibly beside the track. */
 .mode-process .fader-mark:not(.is-unity) { display: none; }
 .mode-process .fader-scale { width: 18px; }

@@ -50,18 +50,22 @@ button { font: inherit; color: inherit; }
    the PEQ section and touch-and-turn rotary sit to its right. */
 .region-middle {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 156px;
+  grid-template-columns: 132px minmax(0, 1fr) 84px 156px;
   gap: var(--gap);
   min-height: 0;
 }
-.region-chan, .region-right { min-height: 0; min-width: 0; }
-.region-chan, .region-eq, .region-rotary { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.region-chan, .region-right, .region-mainmeter { min-height: 0; min-width: 0; }
+.region-chan, .region-eq, .region-rotary, .region-mainmeter, .region-screenkeys { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
 .region-right { display: flex; flex-direction: column; gap: var(--gap); }
 .region-eq { flex: none; }
 .region-rotary { flex: 1 1 auto; min-height: 0; }
+/* Screen column: the touchscreen over its row of screen keys. */
+.region-screen-col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
+.region-screen { flex: 1 1 auto; }
+.region-screenkeys { flex: none; min-height: 38px; }
 /* mix: faders take everything; the screen is a one-line readout strip, no panels. */
 .app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
-.app.mode-mix .region-chan, .app.mode-mix .region-right { display: none; }
+.app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screenkeys { display: none; }
 .region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
 .region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
 .region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
@@ -77,7 +81,10 @@ button { font: inherit; color: inherit; }
 }
 /* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
 @media (max-width: 1280px) {
-  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 148px; }
+  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 148px; }
+}
+@media (max-height: 820px) {
+  .region-screenkeys { min-height: 32px; }
 }
 
 /* ---- welcome ---- */

@@ -1,21 +1,26 @@
-// Selected-channel touchscreen: header, processing tabs and the active tab view.
-// Re-renders the tab DOM only when ui.tab or ui.selected changes; otherwise the
-// view updates values in place. Live meters are read in requestAnimationFrame.
-import type { AppState, ScreenTab, SourceKind } from '../../state/model';
+// Selected-channel touchscreen, laid out like the console's processing screen:
+// a title bar (channel tab, page name, Current/Next scene, mix being edited),
+// the signal-chain block column on the left and the active page in the main
+// area. The screen keys under the screen can swap the whole area for the
+// Meters page. Re-renders the page DOM only when ui.tab or ui.selected changes;
+// otherwise the view updates values in place. Live meters are read in rAF.
+import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
 import { el, type TabContext, type TabView } from './common';
+import { createChain } from './chain';
 import { createPreampTab } from './tab-preamp';
 import { createHpfTab } from './tab-hpf';
 import { createGateTab } from './tab-gate';
 import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
+import { createMetersPage } from '../meters/meters';
 import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
-/** Tabs in signal order, keys Q W E R T Y (keep in step with surface/keyboard.ts TAB_KEYS). */
-const TABS: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
+/** Pages in signal order, keys Q W E R T Y (keep in step with surface/keyboard.ts TAB_KEYS). */
+export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
   { id: 'preamp', label: 'Preamp', key: 'q' },
   { id: 'hpf', label: 'HPF', key: 'w' },
   { id: 'gate', label: 'Gate', key: 'e' },
@@ -24,39 +29,8 @@ const TABS: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
   { id: 'library', label: 'Library', key: 'y' },
 ];
 
-function sourceLabel(kind: SourceKind, stemId: string | null): string {
-  switch (kind) {
-    case 'none':
-      return 'No source';
-    case 'stem':
-      return stemId ? `Stem · ${stemId}` : 'Stem';
-    case 'pink':
-      return 'Test · pink noise';
-    case 'sine':
-      return 'Test · sine';
-    case 'sweep':
-      return 'Test · sweep';
-  }
-}
-
-/** Which block's in/out state the tab dot reflects. */
-function tabOnState(state: Readonly<AppState>, tab: ScreenTab, ch: number): boolean | null {
-  const c = state.mix.channels[ch];
-  if (!c) return null;
-  switch (tab) {
-    case 'preamp':
-      return null;
-    case 'hpf':
-      return c.hpf.on;
-    case 'gate':
-      return c.gate.on;
-    case 'peq':
-      return c.peq.on;
-    case 'comp':
-      return c.comp.on;
-    case 'library':
-      return null;
-  }
+export function pageLabel(tab: ScreenTab): string {
+  return PAGES.find((p) => p.id === tab)?.label ?? tab;
 }
 
 function createLibraryTab(): TabView {
@@ -90,26 +64,43 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   host.innerHTML = '';
   const root = el('div', 'screen', host);
 
-  // ---- Header ---------------------------------------------------------------
-  const header = el('div', 'screen-header', root);
-  const chNum = el('div', 'screen-chnum', header);
-  const swatch = el('div', 'screen-swatch', header);
-  const chName = el('div', 'screen-chname', header);
-  const source = el('div', 'screen-source', header);
-  const stereo = el('div', 'screen-stereo', header);
+  // ---- Title bar -------------------------------------------------------------
+  const title = el('div', 'scr-title', root);
+  const chTab = el('div', 'scr-ch', title);
+  chTab.dataset['testid'] = 'screen-channel';
+  const chKind = el('span', 'scr-ch-kind', chTab);
+  chKind.textContent = 'Ip';
+  const chName = el('span', 'scr-ch-name', chTab);
+  const chNum = el('span', 'scr-ch-num', chTab);
+  const pageName = el('div', 'scr-page', title);
+  pageName.dataset['testid'] = 'screen-page';
+  const scenes = el('div', 'scr-scenes', title);
+  const cur = el('span', 'scr-scene', scenes);
+  cur.innerHTML = '<span class="scr-scene-k">Current:</span> none';
+  cur.title = 'Scenes are not in Mixbench yet';
+  const next = el('span', 'scr-scene', scenes);
+  next.innerHTML = '<span class="scr-scene-k">Next:</span> none';
+  next.title = cur.title;
+  const mixTab = el('div', 'scr-mix', title);
+  mixTab.title = 'The mix being edited: Main LR (the only mix in Mixbench)';
+  const mixKind = el('span', 'scr-mix-kind', mixTab);
+  mixKind.textContent = 'Main';
+  const mixName = el('span', 'scr-mix-name', mixTab);
+  mixName.textContent = 'MainLR';
+
   let headerKey = '';
   function updateHeader(state: Readonly<AppState>): void {
     const c = state.mix.channels[state.ui.selected];
     if (!c) return;
-    const key = `${c.id}|${c.name}|${c.color}|${c.source}|${c.stemId ?? ''}|${c.stereo}`;
+    const page = state.ui.screen === 'meters' ? 'Meters' : pageLabel(state.ui.tab);
+    const key = `${c.id}|${c.name}|${c.color}|${c.source}|${c.stemId ?? ''}|${c.stereo}|${page}`;
     if (key === headerKey) return;
     headerKey = key;
-    chNum.textContent = `CH ${c.id + 1}`;
-    swatch.style.background = c.color;
+    chTab.style.setProperty('--ch', c.color);
     chName.textContent = c.name;
-    chName.title = c.name;
-    source.textContent = sourceLabel(c.source, c.stemId);
-    stereo.textContent = c.stereo ? 'ST' : 'MONO';
+    chNum.textContent = `${c.id + 1}${c.stereo ? ' ST' : ''}`;
+    chTab.title = `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`;
+    pageName.textContent = page;
   }
 
   // ---- Compact readouts (mix view: the screen is a one-line strip) ----------
@@ -156,38 +147,17 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     }
   }
 
-  // ---- Tabs -----------------------------------------------------------------
-  const tabs = el('div', 'screen-tabs', root);
-  const tabButtons = new Map<ScreenTab, { btn: HTMLButtonElement; dot: HTMLElement }>();
-  for (const t of TABS) {
-    const btn = el('button', 'screen-tab', tabs);
-    btn.type = 'button';
-    btn.title = `${t.label} (${t.key.toUpperCase()})`;
-    const dot = el('span', 'screen-tab-state', btn);
-    const txt = el('span', '', btn);
-    txt.textContent = t.label;
-    if (t.id === 'library' || t.id === 'preamp') dot.style.visibility = 'hidden';
-    btn.addEventListener('click', () => {
-      ctx.store.update((d) => {
-        d.ui.tab = t.id;
-        // From the mix strip a tab is a jump into the processing view.
-        if (d.ui.viewMode === 'mix') d.ui.viewMode = 'process';
-      });
-    });
-    tabButtons.set(t.id, { btn, dot });
-  }
-  function updateTabs(state: Readonly<AppState>): void {
-    for (const t of TABS) {
-      const tb = tabButtons.get(t.id);
-      if (!tb) continue;
-      tb.btn.classList.toggle('is-active', state.ui.tab === t.id);
-      tb.btn.setAttribute('aria-selected', String(state.ui.tab === t.id));
-      const on = tabOnState(state, t.id, state.ui.selected);
-      if (on !== null) tb.dot.classList.toggle('is-on', on);
-    }
-  }
+  // ---- Body: chain column + page ---------------------------------------------
+  const body = el('div', 'scr-body', root);
+  const chain = createChain(ctx);
+  body.appendChild(chain.el);
+  const pageHost = el('div', 'scr-page-host', body);
 
-  // ---- Body -----------------------------------------------------------------
+  // ---- Meters screen (screen key) ----------------------------------------------
+  const metersPage = createMetersPage(ctx);
+  metersPage.el.hidden = true;
+  root.appendChild(metersPage.el);
+
   let view: TabView | null = null;
   let curTab: ScreenTab | null = null;
   let curSel = -1;
@@ -219,7 +189,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
         view = createLibraryTab();
         break;
     }
-    root.appendChild(view.el);
+    view.el.dataset['page'] = curTab;
+    pageHost.appendChild(view.el);
     // Keep the rotary on the same parameter when switching channel.
     if (focusedId) {
       const node = view.el.querySelector<HTMLElement>(`.vb[data-param="${focusedId}"]`);
@@ -229,15 +200,24 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   }
 
   let shownExpanded: boolean | null = null;
+  let shownScreen = '';
   function onState(state: Readonly<AppState>): void {
     updateHeader(state);
     updateCompact(state);
-    updateTabs(state);
+    chain.update(state);
     const expanded = state.ui.graphExpanded && canExpandGraph(state.ui.tab);
     if (expanded !== shownExpanded) {
       shownExpanded = expanded;
       root.classList.toggle('is-expanded', expanded);
     }
+    if (state.ui.screen !== shownScreen) {
+      shownScreen = state.ui.screen;
+      const meters = state.ui.screen === 'meters';
+      body.hidden = meters;
+      metersPage.el.hidden = !meters;
+      root.classList.toggle('is-meters', meters);
+    }
+    if (state.ui.screen === 'meters') metersPage.update(state);
     if (state.ui.tab !== curTab || state.ui.selected !== curSel) build(state);
     else view?.update(state);
   }
@@ -245,15 +225,17 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   ctx.store.subscribe((state) => onState(state));
   onState(ctx.store.get());
 
-  // Q/W/E/R/T/Y switch tabs (SPEC keyboard map).
+  // Q/W/E/R/T/Y switch pages (SPEC keyboard map) and bring the processing screen back.
   document.addEventListener('keydown', (e) => {
     if (isTextInput(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-    const t = TABS.find((x) => x.key === e.key.toLowerCase());
+    const t = PAGES.find((x) => x.key === e.key.toLowerCase());
     if (!t) return;
     e.preventDefault();
-    if (ctx.store.get().ui.tab !== t.id) {
+    const ui = ctx.store.get().ui;
+    if (ui.tab !== t.id || ui.screen !== 'processing') {
       ctx.store.update((d) => {
         d.ui.tab = t.id;
+        d.ui.screen = 'processing';
       });
     }
   });
@@ -261,8 +243,14 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   // Live meters.
   const tick = (): void => {
     const state = ctx.store.get();
-    view?.frame(ctx.engine.meters, state);
-    if (state.ui.viewMode === 'mix') updateCompactGr(state);
+    if (state.ui.viewMode === 'mix') {
+      updateCompactGr(state);
+    } else if (state.ui.screen === 'meters') {
+      metersPage.frame(ctx.engine.meters, state);
+    } else {
+      view?.frame(ctx.engine.meters, state);
+      chain.frame(ctx.engine.meters, state);
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

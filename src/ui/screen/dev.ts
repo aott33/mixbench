@@ -107,6 +107,8 @@ class FakeEngine implements EngineApi {
     mainPeakDb: [-120, -120],
     mainHoldDb: [-120, -120],
     mainRmsDb: [-120, -120],
+    paflPeakDb: [-120, -120],
+    paflHoldDb: [-120, -120],
     paflActive: false,
   };
   private holdUntil = new Float64Array(NUM_CHANNELS);
@@ -153,6 +155,25 @@ class FakeEngine implements EngineApi {
       return;
     }
     hpfResponse(c.hpf.on, c.hpf.freq, c.hpf.slope, freqs, outDb, FS);
+  }
+
+  /** Fake pink-ish spectrum with a bump that wanders, so the RTA has something to show. */
+  getSpectrum(channel: number, outDb: Float32Array): boolean {
+    const c = this.store.get().mix.channels[channel];
+    if (!c || c.source === 'none') return false;
+    const binHz = this.spectrumBinHz();
+    const t = performance.now() / 1000;
+    const bump = 200 * Math.pow(2, 3 * (0.5 + 0.5 * Math.sin(t * 0.4)));
+    for (let i = 0; i < outDb.length; i++) {
+      const f = Math.max(1, i * binHz);
+      const pink = -30 - 10 * Math.log10(f / 100);
+      const peak = 12 * Math.exp(-Math.pow(Math.log2(f / bump), 2) * 4);
+      outDb[i] = pink + peak + 3 * (Math.random() - 0.5);
+    }
+    return true;
+  }
+  spectrumBinHz(): number {
+    return FS / 8192;
   }
 
   private tick(): void {

@@ -14,7 +14,7 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
       <h1 id="welcome-title">Mixbench</h1>
       <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio.</p>
       <ol>
-        <li>Load a folder of stems (WAV, FLAC, MP3, OGG, M4A, AIFF) or drop them anywhere on the page.</li>
+        <li>Load a folder of stems (WAV, FLAC, MP3, OGG, M4A, AIFF) or drop them anywhere on the page. The desk is labelled like a worship band; a file called Kick, OH L or LeadVox lands on that channel.</li>
         <li>Press <b>Play</b>. Inputs arrive quiet (around -12 on the meter), like a real stagebox.</li>
         <li>Press <b>Sel</b> on a channel and raise <b>Gain</b> on the Preamp tab. ${TARGET_TEXT}</li>
       </ol>

@@ -1,0 +1,49 @@
+/* Screen keys under the touchscreen. Tokens from ui/styles.css. */
+.screenkeys {
+  display: flex;
+  gap: 6px;
+  padding: 5px 8px;
+  height: 100%;
+  align-items: stretch;
+}
+.skey {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  border: 1px solid #3a4049;
+  border-radius: 4px;
+  background: linear-gradient(#3a3f48, #2a2e35);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 2px 3px rgba(0, 0, 0, 0.5);
+  padding: 0 6px;
+}
+.skey:hover { border-color: #4a515d; }
+.skey:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.skey-teal { background: linear-gradient(#1f6d6a, #165452); border-color: #1d7b78; color: #d9f5f3; }
+.skey-teal:hover { border-color: #2a9a96; }
+.skey.is-lit {
+  background: linear-gradient(#4fd8d1, #2fb3ad);
+  border-color: transparent;
+  color: #062523;
+  box-shadow: 0 0 10px rgba(62, 199, 193, 0.55);
+}
+.skey.is-lit:not(.skey-teal) {
+  background: linear-gradient(#f6d36d, #e2b23a);
+  color: #1a1206;
+  box-shadow: 0 0 10px rgba(242, 201, 76, 0.5);
+}
+.skey.is-disabled { opacity: 0.45; cursor: not-allowed; }
+.skey.is-disabled:hover { border-color: #3a4049; }
+
+@media (max-height: 820px) {
+  .screenkeys { padding: 4px 6px; gap: 4px; }
+  .skey { height: 24px; }
+}

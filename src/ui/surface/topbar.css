@@ -55,6 +55,19 @@
 .tb-menu-item:hover:not(:disabled) { background: var(--panel-3); }
 .tb-menu-item:disabled { color: var(--text-dim); cursor: default; }
 .tb-menu-hint { font-size: 11px; color: var(--text-dim); }
+.tb-menu-heading {
+  margin: 4px 0 0;
+  padding: 6px 10px 2px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+/* The desk preset the channels currently show. */
+.tb-menu-item.is-current { background: rgba(62, 199, 193, 0.1); }
+.tb-menu-item.is-current > span:first-child::before { content: '✓ '; color: var(--accent); }
 
 /* 1100 px minimum width: Export / Import move into the More menu and the rest
    tightens so the bar stays on one line (e2e/ux.spec.ts checks the page width). */

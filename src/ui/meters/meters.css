@@ -1,0 +1,81 @@
+/* Meters screen and the Main LR meter column. Tokens from ui/styles.css. */
+
+/* ---- Meters page (screen key "Meters") ---- */
+.meters-page {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  padding: 8px 10px 10px;
+}
+.meters-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--screen-bg);
+  overflow: hidden;
+}
+.meters-page[hidden] { display: none; }
+.meters-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* ---- Main LR meter column (between the screen and the EQ knobs) ---- */
+.mainmeter {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 8px 6px;
+  min-height: 0;
+}
+.mainmeter-title {
+  flex: none;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  white-space: nowrap;
+}
+.mainmeter-title.is-pafl { color: var(--pafl); }
+.mainmeter-leds {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  background: #0b0d10;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.mainmeter-leds canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mainmeter-pafl, .mainmeter-talk {
+  flex: none;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: #1a1c21;
+  color: var(--text-dim);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0;
+}
+.mainmeter-pafl:focus-visible, .mainmeter-talk:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mainmeter-pafl.is-on {
+  color: #0e0f12;
+  background: var(--pafl);
+  border-color: transparent;
+  box-shadow: 0 0 10px rgba(242, 201, 76, 0.55);
+}
+.mainmeter-talk { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-height: 820px) {
+  .mainmeter { padding: 6px 4px; gap: 4px; }
+  .mainmeter-pafl, .mainmeter-talk { height: 20px; }
+}
