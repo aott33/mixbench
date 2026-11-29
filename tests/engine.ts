@@ -136,6 +136,22 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
   r.mainPeakLDb = engine.meters.mainPeakDb[0];
   r.mainPeakRDb = engine.meters.mainPeakDb[1];
   r.paflActiveBefore = engine.meters.paflActive;
+  r.paflPeakIdleDb = engine.meters.paflPeakDb[0];
+
+  // RTA spectrum on the 1 kHz sine channel: the loudest bin sits at 1 kHz and the
+  // analyser taps that channel; it is released once nobody asks for it.
+  const spec = new Float32Array(4096);
+  r.spectrumOk = engine.getSpectrum(2, spec);
+  await sleep(250); // let the analyser's smoothing settle on real audio
+  engine.getSpectrum(2, spec);
+  let peakBin = 0;
+  for (let i = 1; i < spec.length; i++) if (spec[i]! > spec[peakBin]!) peakBin = i;
+  r.spectrumPeakHz = peakBin * engine.spectrumBinHz();
+  r.spectrumPeakDb = spec[peakBin]!;
+  r.spectrumChannelWhileUsed = engine.spectrumChannel;
+  r.spectrumUnassigned = engine.getSpectrum(40, spec);
+  await sleep(800);
+  r.spectrumChannelAfterIdle = engine.spectrumChannel;
 
   // Preamp +10 dB on ch0 moves the input meter by 10 dB.
   store.update((d) => {
@@ -153,6 +169,7 @@ export async function runEngineChecks(): Promise<Record<string, number | boolean
   r.ch0OutMutedDb = engine.meters.channels[0]!.outPeakDb;
   r.ch0InMutedDb = engine.meters.channels[0]!.inPeakDb;
   r.paflActiveAfter = engine.meters.paflActive;
+  r.paflPeakActiveDb = engine.meters.paflPeakDb[0];
 
   // Pause holds position; meters fall silent.
   store.update((d) => {

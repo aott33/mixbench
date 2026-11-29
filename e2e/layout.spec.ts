@@ -5,8 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 type ViewMode = 'balanced' | 'mix' | 'process';
 type Foh = {
   store: {
-    get(): { ui: { viewMode: ViewMode; tab: string; graphExpanded: boolean; selected: number } };
-    update(fn: (d: { ui: { viewMode: ViewMode; tab: string; graphExpanded: boolean } }) => void): void;
+    get(): { ui: { viewMode: ViewMode; tab: string; graphExpanded: boolean; selected: number; screen: string } };
+    update(fn: (d: { ui: { viewMode: ViewMode; tab: string; graphExpanded: boolean; screen: string } }) => void): void;
   };
 };
 // Note: page.evaluate callbacks run in the browser, so each spells out window.__foh.
@@ -54,12 +54,13 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await open(page);
     for (const mode of MODES) {
-      for (const tab of ['preamp', 'hpf', 'gate', 'peq', 'comp']) {
+      for (const tab of ['preamp', 'hpf', 'gate', 'peq', 'comp', 'library', 'meters']) {
         await page.evaluate(
           ([m, t]) =>
             (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
               d.ui.viewMode = m as ViewMode;
-              d.ui.tab = t!;
+              d.ui.screen = t === 'meters' ? 'meters' : 'processing';
+              if (t !== 'meters') d.ui.tab = t!;
             }),
           [mode, tab],
         );
@@ -173,9 +174,9 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   await page.keyboard.press('f');
   expect(await expanded()).toBe(true);
   await expect(page.locator('.screen')).toHaveClass(/is-expanded/);
-  await expect(page.locator('.screen-tabs')).toBeHidden();
+  await expect(page.getByTestId('chain')).toBeHidden();
   const big = await graphH();
-  expect(big).toBeGreaterThan(small + 40); // tabs row and the parameter block are gone
+  expect(big).toBeGreaterThan(small + 40); // chain column and the band columns are gone
   expect(big).toBeGreaterThan(screenH * 0.7);
   // Band values are shown compactly while the boxes are hidden.
   await expect(page.locator('.peq-legend')).toContainText('LF');
@@ -194,7 +195,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
   const pt = await page.evaluate(() => {
     const c = document.querySelector<HTMLCanvasElement>('.graph-wrap canvas.graph')!;
     const w = c.clientWidth, h = c.clientHeight;
-    const x0 = 30, x1 = w - 12, y0 = 8, y1 = h - 16;
+    const x0 = 30, x1 = w - 46, y0 = 8, y1 = h - 16; // PEQ_PAD in ui/screen/tab-peq.ts
     const t = Math.log(100 / 20) / Math.log(1000);
     return { x: x0 + t * (x1 - x0), y: y1 - 0.5 * (y1 - y0) };
   });
@@ -212,7 +213,7 @@ test('PEQ graph expands with F, double-click and the corner button; Esc collapse
     const c = document.querySelector<HTMLCanvasElement>('.graph-wrap canvas.graph')!;
     const g = ((window as unknown as { __foh: Foh }).__foh.store.get() as unknown as { mix: { channels: { peq: { bands: { gainDb: number }[] } }[] } }).mix.channels[0]!.peq.bands[0]!.gainDb;
     const w = c.clientWidth, h = c.clientHeight;
-    const x0 = 30, x1 = w - 12, y0 = 8, y1 = h - 16;
+    const x0 = 30, x1 = w - 46, y0 = 8, y1 = h - 16; // PEQ_PAD in ui/screen/tab-peq.ts
     const t = Math.log(100 / 20) / Math.log(1000);
     return { x: x0 + t * (x1 - x0), y: y1 - ((g + 15) / 30) * (y1 - y0) };
   });

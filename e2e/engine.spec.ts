@@ -65,6 +65,16 @@ test('engine plays stems, meters and follows the transport', async ({ page }) =>
   expect(n('mainPeakRDb')).toBeLessThan(-20);
   expect(r.paflActiveBefore).toBe(false);
 
+  // RTA analyser: 1 kHz sine shows its peak bin at 1 kHz, taps channel 2 while in
+  // use and is released after ~0.5 s idle. An unassigned channel has no spectrum.
+  expect(r.spectrumOk).toBe(true);
+  expect(n('spectrumPeakHz')).toBeGreaterThan(950);
+  expect(n('spectrumPeakHz')).toBeLessThan(1050);
+  expect(n('spectrumPeakDb')).toBeGreaterThan(-70);
+  expect(n('spectrumChannelWhileUsed')).toBe(2);
+  expect(r.spectrumUnassigned).toBe(false);
+  expect(n('spectrumChannelAfterIdle')).toBe(-1);
+
   // Preamp +10 dB.
   expect(n('ch0InPeakAfterGainDb')).toBeGreaterThan(-21.5);
   expect(n('ch0InPeakAfterGainDb')).toBeLessThan(-18.5);
@@ -73,6 +83,9 @@ test('engine plays stems, meters and follows the transport', async ({ page }) =>
   expect(n('ch0OutMutedDb')).toBeLessThan(-70);
   expect(n('ch0InMutedDb')).toBeGreaterThan(-21.5);
   expect(r.paflActiveAfter).toBe(true);
+  // PAFL bus meter: silent until a PAFL key is down, then carries the soloed channel.
+  expect(n('paflPeakIdleDb')).toBeLessThan(-80);
+  expect(n('paflPeakActiveDb')).toBeGreaterThan(-40);
 
   // Pause / seek / loop.
   expect(n('pausedPos')).toBeGreaterThan(0.5);
