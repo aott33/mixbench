@@ -14,6 +14,14 @@ declare global {
 
 const SR = 48000;
 
+/**
+ * Worklet params go over a MessagePort; in an OfflineAudioContext Chromium does
+ * not yield between render quanta, so a message still in flight when rendering
+ * starts is only delivered when the render ends. Give it time to land first.
+ * (A real-time context pumps messages every quantum, so the engine needs no such wait.)
+ */
+const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 40));
+
 interface RenderOptions {
   freqHz: number;
   inputDb: number;
@@ -47,6 +55,7 @@ async function render(opts: RenderOptions): Promise<number> {
   ch.fader = 0.75; // 0 dB
   opts.configure(ch);
   strip.apply(ch, true);
+  if (opts.useWorklets) await settle();
 
   const data = sine(SR, opts.freqHz, opts.seconds);
   const amp = dbToGain(opts.inputDb);
@@ -213,6 +222,7 @@ async function renderSlopeSwitchStep(): Promise<number> {
   ch.fader = 0.75;
   ch.hpf = { on: true, freq: 100, slope: 12 };
   strip.apply(ch, true);
+  await settle();
   const data = sine(SR, 1000, seconds);
   const amp = dbToGain(-6);
   for (let i = 0; i < data.length; i++) data[i] = data[i]! * amp;
@@ -221,9 +231,10 @@ async function renderSlopeSwitchStep(): Promise<number> {
   const src = new AudioBufferSourceNode(ctx, { buffer });
   src.connect(strip.input);
   src.start(0);
-  ctx.suspend(0.5).then(() => {
+  ctx.suspend(0.5).then(async () => {
     const next: ChannelState = { ...ch, hpf: { on: true, freq: 100, slope: 24 } };
     strip.apply(next);
+    await settle();
     void ctx.resume();
   }).catch(() => undefined);
   const out = await ctx.startRendering();

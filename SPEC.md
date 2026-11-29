@@ -30,7 +30,7 @@ src/
     persistence.ts     IndexedDB load/save
   ui/
     surface/           Fader strips, banks, Sel/Mute/PAFL
-    screen/            Touchscreen: tabs Preamp, Gate, PEQ, Comp, Library
+    screen/            Touchscreen: tabs Preamp, HPF, Gate, PEQ, Comp, Library
     widgets/           Knob, fader, meter, value box, graph canvases
   practice/
     scenarios.ts       Scenario definitions and checks
@@ -41,11 +41,12 @@ src/
 
 ```
 source (AudioBufferSourceNode, mono or stereo)
- -> Preamp gain (GainNode, -12 to +60 dB), Polarity (GainNode x -1)
+ -> Preamp (GainNode: gain 0 to +60 dB + trim -24 to +24 dB + pad), Polarity (GainNode x -1)
  -> [input meter tap]
- -> HPF (BiquadFilterNode highpass, 20 Hz to 2 kHz, Q 0.707, on/off)
+ -> HPF (own block: 2x BiquadFilterNode highpass sections + a first-order stage inside the gate
+    worklet; 20 Hz to 2 kHz, 12/18/24 dB/oct Butterworth, on/off)
  -> Gate (AudioWorklet)
- -> PEQ (4x BiquadFilterNode: LF shelf/bell, LM bell, HM bell, HF shelf/bell)
+ -> PEQ (4x BiquadFilterNode: LF shelf/bell/HPF, LM bell, HM bell, HF shelf/bell/LPF)
  -> Compressor (AudioWorklet) + makeup gain
  -> Mute (GainNode 0/1, ramped)
  -> Fader (GainNode, -inf to +10 dB, SQ-style taper)
@@ -60,26 +61,33 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 
 ## Processing details
 
-### Preamp
-- Gain: -12 to +60 dB, default 0 dB. On load, scale each stem so its peaks land around -30 dBFS, so the tech has to set gain like on a real console.
-- Optional "Pad" toggle (-20 dB) for realism.
-- Input meter shows peak with hold; colour zones: green below -18, yellow -18 to -6, red above -6, clip at 0 dBFS.
+### Level scale
+- Every meter on the screen and surface reads in console units: 0 on the meter = -18 dBFS, +18 = full scale (see `src/ui/meterscale.ts`). Zones: green below 0, yellow 0 to +12, red above +12. A Pk lamp lights when the peak hold reaches -3 dBFS. Gain staging advice: peaks around 0 to +12.
+- Gate and compressor thresholds are stored in the same console units; `ChannelStrip` converts to dBFS before posting to the worklets. Engine meters stay in dBFS.
 
-### HPF
-- 12 dB/oct, 20 Hz to 2 kHz, logarithmic control. On/off button.
+### Preamp
+- Gain: 0 to +60 dB in 1 dB steps (0.5 dB fine with the mouse), default 0 dB. On load, scale each stem so its peaks land around -30 dBFS (-12 on the meter), so the tech has to set gain like on a real console.
+- Trim: -24 to +24 dB digital trim after the preamp, default 0. Applied in the same ramped gain stage.
+- "Pad" toggle (-20 dB) and "Pol" (polarity invert) buttons.
+- Input meter shows peak with hold on the console scale above.
+
+### HPF (own block and tab, between Preamp and Gate)
+- 20 Hz to 2 kHz, logarithmic control. On/off button. Slope 12, 18 or 24 dB/oct (default 12), all Butterworth (-3 dB at the cutoff).
+- 12 = one biquad (Q 0.7071). 24 = two cascaded biquads (Q 0.5412 and 1.3066). 18 = a Q 1.0 biquad plus a first-order section, which runs inside the gate worklet because Web Audio has no first-order biquad; its cutoff glides with a 10 ms time constant. Unused biquad sections park at 5 Hz so slope changes are click-free. Note BiquadFilterNode takes highpass/lowpass Q in dB (Butterworth = -3.01 dB).
+- Response graph on its own tab; the PEQ graph shows the HPF as a separate dashed line, not summed into the PEQ curve.
 
 ### Gate (worklet)
-- Threshold -72 to 0 dB, depth 0 to 60 dB, attack 50 µs to 300 ms, hold 10 ms to 5 s, release 10 ms to 1 s.
-- Side chain HPF/LPF. Gate state LED.
+- Threshold -72 to +18 dB (console units), depth 0 to 60 dB, attack 50 µs to 300 ms, hold 10 ms to 5 s, release 10 ms to 1 s.
+- Side chain HPF/LPF. Gate state LED. GR meter displays 0 to -30 dB.
 
 ### PEQ
-- 4 bands. Freq 20 Hz to 20 kHz, gain ±15 dB, width (Q) 0.1 to 4 for bells. LF and HF selectable shelf or bell.
-- Curve drawn by summing `getFrequencyResponse()` of each biquad plus HPF.
+- 4 bands. Freq 20 Hz to 20 kHz, gain ±15 dB. Width shown and edited in octaves, 1.5 oct (widest) to 1/9 oct (narrowest); the model stores Q with Q = sqrt(2^N) / (2^N - 1), default 1 oct (Q 1.414). LF selectable Shelf / Bell / HPF, HF selectable Shelf / Bell / LPF; the HPF/LPF types are 12 dB/oct Butterworth with no gain or width control.
+- Curve drawn by summing `getFrequencyResponse()` of each biquad. The channel HPF is drawn as a separate dashed line (`getHpfResponse`).
 - Tap/drag a band point on the graph to adjust freq and gain.
 
 ### Compressor (worklet)
 Custom worklet rather than DynamicsCompressorNode because we need SQ-style controls and an accurate gain reduction readout.
-- Threshold -46 to +18 dB, ratio 1:1 to inf:1, attack 300 µs to 300 ms, release 100 ms to 2 s, makeup 0 to +18 dB.
+- Threshold -46 to +18 dB (console units), ratio 1:1 to inf:1, attack 30 µs to 300 ms, release 50 ms to 2 s, make-up gain ("Gain") 0 to +18 dB.
 - Detector: Peak or RMS (RMS window ~10 ms).
 - Soft knee toggle (6 dB knee width).
 - Side chain HPF (20 to 2 kHz) on the detector only.
@@ -109,7 +117,7 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 |  Bank buttons (1-8 / 9-16 / FX / Main)                       |
 +--------------------------+-----------------------------------+
 |  Touchscreen (centre)                                        |
-|  [Preamp][Gate][PEQ][Comp][Library]   Selected: Ch 3 Vox 1   |
+|  [Preamp][HPF][Gate][PEQ][Comp][Library]  Selected: Ch 3 Vox |
 |  Large graph + parameter value boxes, rotary-style edit      |
 +--------------------------------------------------------------+
 |  8 fader strips per bank: name/colour, meter, Sel, PAFL,     |
@@ -174,13 +182,13 @@ Room simulation: a chain of peaking biquads (and optional short ConvolverNode wi
 
 ## Accessibility and input
 
-- Full keyboard: 1 to 8 select strip in bank, Q/W/E/R/T switch tabs, M mute, S PAFL, arrow keys nudge focused value, Shift for fine.
+- Full keyboard: 1 to 8 select strip in bank, Q/W/E/R/T/Y switch tabs (Preamp, HPF, Gate, PEQ, Comp, Library), M mute, S PAFL, arrow keys nudge focused value, Shift for fine.
 - Touch: drag faders and knobs; works on iPad Safari.
 
 ## Testing
 
 - Unit: gain computer curve, fader taper, dB conversions, library recall excluding gain, scenario checks.
-- Offline render test: run a channel through `OfflineAudioContext` with a known sine and assert compressor GR and HPF attenuation within tolerance.
+- Offline render test: run a channel through `OfflineAudioContext` with a known sine and assert compressor GR, gate depth, preamp sum and HPF attenuation per slope (-3 dB at fc, ~24/36/48 dB at fc/4) within tolerance.
 - Playwright smoke: app loads, test signal plays, Sel changes screen, scene save/recall round-trips.
 
 ## Definition of done for each milestone
