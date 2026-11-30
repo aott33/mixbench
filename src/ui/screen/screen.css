@@ -43,6 +43,7 @@
   border-bottom: 1px solid var(--line);
   background: linear-gradient(180deg, #171b20, #11151a);
 }
+.scr-lib.cbtn { display: none; align-self: center; margin: 0 6px; --ctl-h: 22px; }
 .scr-ch {
   --ch: #8d8d8d;
   display: flex;
@@ -436,11 +437,16 @@
 .params-grid.comp-grid > .sc-row { grid-column: span 6; }
 .blk.gate-status { flex: 0 0 104px; width: 104px; }
 .blk.gate-params { flex: 0 0 330px; width: 330px; }
-/* Narrow windows: give the gate's transfer graph back some width. */
-@media (max-width: 1279px) {
+/* Narrow screen (a narrow window, or the Learn panel docked beside it): give the gate's transfer graph
+   back some width. Keyed to the screen's own width, which is about 830 px at a 1280 px window. */
+@container screen (max-width: 830px) {
   .blk.gate-status { flex-basis: 84px; width: 84px; }
   .blk.gate-params { flex-basis: 298px; width: 298px; }
   .params-grid.gate-grid .vb, .params-grid.comp-grid .vb { padding-left: 6px; padding-right: 6px; }
+  /* Comp: the GR meter and the transfer graph stay; the GR history strip goes, the fixed blocks slim down. */
+  .comp-hist { display: none; }
+  .blk.comp-gr { flex-basis: 76px !important; width: 76px !important; }
+  .blk.comp-params { flex-basis: 290px !important; width: 290px !important; }
 }
 /* Pad / Pol / RTA: amber when on (armed). Block In keys (ids ending in .on) light green, as the knob-panel In keys. */
 .tg.is-on { background: var(--lit-in); color: var(--lit-in-fg); box-shadow: 0 0 8px var(--lit-in-glow); }
