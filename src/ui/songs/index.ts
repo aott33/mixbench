@@ -4,10 +4,12 @@ import { createButton, type Button } from '../widgets/button';
 import { nowLoaded, nowLoadedText, onNowLoadedChange } from '../../songs/nowloaded';
 import { openSongsDialog } from './dialog';
 import { expandZipFiles } from './unzip';
+import { lastFolder } from './folder';
 import './songs.css';
 
 export { openSongsDialog } from './dialog';
 export { expandZipFiles } from './unzip';
+export { lastFolder, reopenLabel, reopenLastFolder } from './folder';
 export { nowLoadedText } from '../../songs/nowloaded';
 export { HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE, howToGetSongsText } from '../../songs/howto';
 
@@ -54,5 +56,6 @@ export function mountNowLoaded(container: HTMLElement): () => void {
 export function mountSongs(ctx: UiContext): void {
   const api = { open: () => openSongsDialog(ctx), expandZipFiles, nowLoadedText };
   (window as unknown as { __mixbenchSongs: typeof api }).__mixbenchSongs = api;
+  void lastFolder?.ready(); // read the remembered folder now, so a Reopen click can ask for permission at once
   if (location.hash === '#songs') queueMicrotask(() => openSongsDialog(ctx));
 }

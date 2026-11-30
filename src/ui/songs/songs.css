@@ -132,3 +132,6 @@ a.songs-badge:hover { border-color: var(--accent); color: var(--accent); }
 .songs-now[hidden] { display: none; }
 
 .songs-url:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+
+/* "Reopen <folder>": long folder names end in an ellipsis. */
+.songs-keyrow .songs-reopen { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
