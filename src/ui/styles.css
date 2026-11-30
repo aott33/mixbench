@@ -206,7 +206,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* Middle row, as on the console: selected-channel knobs | touchscreen | Main meter | PEQ knobs. */
 .region-middle {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 84px 170px;
+  grid-template-columns: 136px minmax(0, 1fr) 84px 176px;
   gap: var(--gap);
   min-height: 0;
 }
@@ -236,7 +236,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 }
 /* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
 @media (max-width: 1280px) {
-  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 160px; }
+  .region-middle { grid-template-columns: 122px minmax(0, 1fr) 76px 162px; }
 }
 
 /* ---- panel and dialog header: one pattern for every card, pop-up and panel ----

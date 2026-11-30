@@ -1,6 +1,7 @@
 // Selected-channel knob panels beside the screen (left: Gain, HPF, Gate, Comp, Pan; right: PEQ).
+// Both are built from one knob row: [In key or empty slot] [knob, label above, value below] [lamps].
 // Knobs bind to the descriptors in ui/screen/params.ts and bring up the matching screen tab.
-import { createLearnKey } from '../learn/learn';
+import { createLearnKey, setLearnKeyCard } from '../learn/learn';
 import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
 import { onFrame } from '../frames';
@@ -9,11 +10,15 @@ import type { AppState, ScreenTab } from '../../state/model';
 import type { ParamDesc, ToggleDesc } from '../widgets/valuebox';
 import { createKnob, formatPan, type Knob } from '../widgets/knob';
 import { createButton, type Button } from '../widgets/button';
+import { PK_DBFS } from '../meterscale';
 import * as P from '../screen/params';
 import { libraryKindFor, openLibrary } from '../library/library';
 
 type Band = 0 | 1 | 2 | 3;
 const BANDS: readonly Band[] = [0, 1, 2, 3];
+
+/** One knob diameter for both panels; the row height follows from it in chanpanel.css. */
+export const PANEL_KNOB_PX = 38;
 
 // ---- Local descriptor adapters -------------------------------------------------
 
@@ -81,11 +86,7 @@ interface ParamKnob {
   refresh(state: Readonly<AppState>): void;
 }
 
-function paramKnob(
-  ctx: UiContext,
-  initial: ParamDesc,
-  opts: { label: string; size?: number; onTouch?: () => void; className?: string },
-): ParamKnob {
+function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { label: string; onTouch?: () => void }): ParamKnob {
   let desc = initial;
   const rangeOf = (d: ParamDesc) => ({
     min: d.min,
@@ -101,8 +102,8 @@ function paramKnob(
     ...rangeOf(desc),
     label: opts.label,
     value: desc.get(ctx.store.get()),
-    ...(opts.size !== undefined ? { size: opts.size } : {}),
-    ...(opts.className !== undefined ? { className: opts.className } : {}),
+    size: PANEL_KNOB_PX,
+    className: 'kr-knob',
     onChange: (v) => {
       const cur = desc.get(ctx.store.get());
       if (v === cur) return;
@@ -132,14 +133,15 @@ interface ParamKey {
   refresh(state: Readonly<AppState>): void;
 }
 
-function paramKey(ctx: UiContext, initial: ToggleDesc, label: string, onTouch?: () => void): ParamKey {
+function paramKey(ctx: UiContext, initial: ToggleDesc, opts: { ariaLabel?: string; onTouch?: () => void }): ParamKey {
   let desc = initial;
-  const button = createButton(label, {
+  const button = createButton('In', {
     variant: 'accent',
     toggle: true,
     className: 'cp-key',
+    ...(opts.ariaLabel !== undefined ? { ariaLabel: opts.ariaLabel } : {}),
     onClick: () => {
-      onTouch?.();
+      opts.onTouch?.();
       const on = desc.get(ctx.store.get());
       ctx.store.update((d) => desc.set(d, !on));
     },
@@ -165,7 +167,8 @@ function div(cls: string, parent?: HTMLElement): HTMLDivElement {
   return d;
 }
 
-function led(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElement {
+/** A labelled lamp for the row's lamp slot. Returns the dot; its class carries the lit state. */
+function lamp(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElement {
   const wrap = div('cp-led-wrap', parent);
   const dot = div('cp-led', wrap);
   dot.setAttribute('role', 'img');
@@ -175,22 +178,45 @@ function led(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElem
   return dot;
 }
 
-// ---- Left panel: Gain, HPF, Gate, Comp, Pan ----------------------------------------
+// ---- The shared knob row ---------------------------------------------------------
+
+interface RowParts {
+  knob: ParamKnob;
+  /** In key for the key slot; the slot stays, empty, when there is none. */
+  key?: ParamKey;
+  /** Small print over the key (the desk prints the block name over its In key). */
+  keyCaption?: string;
+  /** Lamps for the lamp slot, top to bottom: [label, aria-label]. */
+  lamps?: ReadonlyArray<readonly [string, string]>;
+}
+
+/** [key slot] [knob] [lamp slot]: the one row both panels are built from. */
+function knobRow(parent: HTMLElement, parts: RowParts): { row: HTMLDivElement; lamps: HTMLDivElement[] } {
+  const row = div('kr-row', parent);
+  const keySlot = div('kr-key', row);
+  if (parts.key) {
+    if (parts.keyCaption) {
+      const cap = div('kr-key-cap', keySlot);
+      cap.textContent = parts.keyCaption;
+    }
+    keySlot.appendChild(parts.key.button.el);
+  }
+  row.appendChild(parts.knob.knob.el);
+  const lampSlot = div('kr-lamps', row);
+  const lamps = (parts.lamps ?? []).map(([label, aria]) => lamp(lampSlot, label, aria));
+  return { row, lamps };
+}
+
+// ---- Left panel: Library, Gain, HPF, Gate, Comp, Pan ------------------------------------
 
 export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const { store } = ctx;
   host.innerHTML = '';
-  const root = div('chanpanel', host);
+  const root = div('kpanel chanpanel', host);
   root.dataset['testid'] = 'chan-panel';
 
-  const row = (cls: string, learn?: LearnCardId): HTMLDivElement => {
-    const r = div(`cp-row ${cls}`, root);
-    if (learn) r.appendChild(createLearnKey(learn, { className: 'is-corner cp-learn' }));
-    return r;
-  };
-
   // Library key, at the top of the knobs as on the desk. Opens the library for the page shown.
-  const rLib = row('cp-lib');
+  const libRow = div('kr-lib', root);
   const libKey = createButton('Library', {
     variant: 'plain',
     onClick: () => {
@@ -199,44 +225,63 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     },
   });
   libKey.el.dataset['testid'] = 'lib-key';
-  rLib.appendChild(libKey.el);
+  libRow.appendChild(libKey.el);
 
-  // Gain.
+  // One ? key for the panel: it explains the block the knobs are on (the screen's
+  // tab, or the row last touched), so Pan is reachable too.
+  const learn = createLearnKey('preamp', { className: 'is-corner kr-learn' });
+  let learnCard: LearnCardId = 'preamp';
+  const aim = (id: LearnCardId): void => {
+    if (id === learnCard) return;
+    learnCard = id;
+    setLearnKeyCard(learn, id);
+  };
+  const touch = (group: 'gain' | 'hpf' | 'gate' | 'comp', card: LearnCardId) => (): void => {
+    aim(card);
+    followTab(ctx, group);
+  };
+
   let sel = store.get().ui.selected;
-  const rGain = row('cp-gain', 'preamp');
-  const gain = paramKnob(ctx, P.preampGain(sel), { label: 'Gain', onTouch: () => followTab(ctx, 'gain') });
-  rGain.appendChild(gain.knob.el);
+  const rows = div('kr-rows', root);
 
-  // HPF.
-  const rHpf = row('cp-hpf', 'hpf');
-  const hpf = paramKnob(ctx, P.hpfFreq(sel), { label: 'HPF', onTouch: () => followTab(ctx, 'hpf') });
-  rHpf.appendChild(hpf.knob.el);
-  const hpfSide = div('cp-side', rHpf);
-  const hpfIn = paramKey(ctx, P.hpfOn(sel), 'In', () => followTab(ctx, 'hpf'));
-  hpfSide.appendChild(hpfIn.button.el);
+  const gain = paramKnob(ctx, P.preampGain(sel), { label: 'Gain', onTouch: touch('gain', 'preamp') });
+  const rGain = knobRow(rows, { knob: gain, lamps: [['Pk', 'Peak: input reached -3 dBFS']] });
+  const gainPk = rGain.lamps[0]!;
 
-  // Gate.
-  const rGate = row('cp-gate', 'gate');
-  const gate = paramKnob(ctx, P.gateThreshold(sel), { label: 'Gate Thr', onTouch: () => followTab(ctx, 'gate') });
-  rGate.appendChild(gate.knob.el);
-  const gateSide = div('cp-side', rGate);
-  const gateIn = paramKey(ctx, P.gateOn(sel), 'In', () => followTab(ctx, 'gate'));
-  gateSide.appendChild(gateIn.button.el);
-  const gateLed = led(gateSide, 'Open', 'Gate open (green) or closed (red)');
+  const hpf = paramKnob(ctx, P.hpfFreq(sel), { label: 'HPF', onTouch: touch('hpf', 'hpf') });
+  const hpfIn = paramKey(ctx, P.hpfOn(sel), { ariaLabel: 'HPF in', onTouch: touch('hpf', 'hpf') });
+  knobRow(rows, { knob: hpf, key: hpfIn });
 
-  // Comp.
-  const rComp = row('cp-comp', 'comp');
-  const comp = paramKnob(ctx, P.compThreshold(sel), { label: 'Comp Thr', onTouch: () => followTab(ctx, 'comp') });
-  rComp.appendChild(comp.knob.el);
-  const compSide = div('cp-side', rComp);
-  const compIn = paramKey(ctx, P.compOn(sel), 'In', () => followTab(ctx, 'comp'));
-  compSide.appendChild(compIn.button.el);
-  const compLed = led(compSide, 'GR', 'Compressor gain reduction');
+  const gate = paramKnob(ctx, P.gateThreshold(sel), { label: 'Gate Thr', onTouch: touch('gate', 'gate') });
+  const gateIn = paramKey(ctx, P.gateOn(sel), { ariaLabel: 'Gate in', onTouch: touch('gate', 'gate') });
+  const rGate = knobRow(rows, { knob: gate, key: gateIn, lamps: [['GR', 'Gate open (green) or closed (red)']] });
+  const gateLed = rGate.lamps[0]!;
 
-  // Pan.
-  const rPan = row('cp-pan', 'pan');
-  const pan = paramKnob(ctx, panDesc(sel), { label: 'Pan' });
-  rPan.appendChild(pan.knob.el);
+  const comp = paramKnob(ctx, P.compThreshold(sel), { label: 'Comp Thr', onTouch: touch('comp', 'comp') });
+  const compIn = paramKey(ctx, P.compOn(sel), { ariaLabel: 'Compressor in', onTouch: touch('comp', 'comp') });
+  const rComp = knobRow(rows, {
+    knob: comp,
+    key: compIn,
+    lamps: [
+      ['GR', 'Compressor gain reduction'],
+      ['Pk', 'Peak: compressor input reached -3 dBFS'],
+    ],
+  });
+  const compLed = rComp.lamps[0]!;
+  const compPk = rComp.lamps[1]!;
+
+  const pan = paramKnob(ctx, panDesc(sel), { label: 'Pan', onTouch: () => aim('pan') });
+  const rPan = knobRow(rows, {
+    knob: pan,
+    lamps: [
+      ['L', 'Panned left'],
+      ['R', 'Panned right'],
+    ],
+  });
+  const panL = rPan.lamps[0]!;
+  const panR = rPan.lamps[1]!;
+
+  root.appendChild(learn);
 
   const knobs = [gain, hpf, gate, comp, pan];
   const keys = [hpfIn, gateIn, compIn];
@@ -252,6 +297,8 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     compIn.bind(P.compOn(i));
   };
 
+  let tabShown: ScreenTab | null = null;
+  let panShown = 0;
   const render = (st: Readonly<AppState>): void => {
     if (st.ui.selected !== sel) {
       sel = st.ui.selected;
@@ -259,13 +306,28 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     }
     for (const k of knobs) k.refresh(st);
     for (const k of keys) k.refresh(st);
+    if (st.ui.tab !== tabShown) {
+      tabShown = st.ui.tab;
+      const t = st.ui.tab;
+      if (t === 'preamp' || t === 'hpf' || t === 'gate' || t === 'comp') aim(t);
+    }
+    const p = st.mix.channels[sel]?.pan ?? 0;
+    if (p !== panShown) {
+      panShown = p;
+      panL.classList.toggle('is-on', p < -0.001);
+      panR.classList.toggle('is-on', p > 0.001);
+      panL.style.setProperty('--lvl', String(Math.min(1, -p)));
+      panR.style.setProperty('--lvl', String(Math.min(1, p)));
+    }
   };
   render(store.get());
   store.subscribe(render);
 
-  // ---- LEDs from live meters: one rAF loop ----
+  // ---- Lamps from live meters: one rAF loop ----
   let gateShown = '';
   let compShown = -1;
+  let gainPkShown = false;
+  let compPkShown = false;
   const tick = (): void => {
     const st = store.get();
     if (st.ui.viewMode === 'mix') return; // the panel is hidden
@@ -276,7 +338,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
       gateShown = gateState;
       gateLed.className = `cp-led cp-led-gate is-${gateState}`;
     }
-    // GR LED brightness in 8 steps over 0..-12 dB; off when the comp is out.
+    // GR lamp brightness in 8 steps over 0..-12 dB; off when the comp is out.
     const gr = ch && m && ch.comp.on ? Math.min(0, m.compGrDb) : 0;
     const lvl = gr <= -0.5 ? Math.min(8, 1 + Math.floor(-gr / 1.5)) : 0;
     if (lvl !== compShown) {
@@ -284,37 +346,45 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
       compLed.className = `cp-led cp-led-gr lvl-${lvl}`;
       compLed.style.setProperty('--lvl', String(lvl / 8));
     }
+    // Pk lamps read the held input peak (so a hit stays visible) and the comp's input.
+    const gpk = !!m && m.inHoldDb >= PK_DBFS;
+    if (gpk !== gainPkShown) {
+      gainPkShown = gpk;
+      gainPk.classList.toggle('is-pk', gpk);
+    }
+    const cpk = !!m && !!ch && ch.comp.on && m.compInDb >= PK_DBFS;
+    if (cpk !== compPkShown) {
+      compPkShown = cpk;
+      compPk.classList.toggle('is-pk', cpk);
+    }
   };
   onFrame(tick);
 }
 
-// ---- Right panel: PEQ In, Width / Freq / Gain stacked, band keys beside them -----------
+// ---- Right panel: PEQ In beside Width, Freq / Gain under it, band keys in a column ----------
 
 export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
   const { store } = ctx;
   host.innerHTML = '';
-  const root = div('eqpanel', host);
+  const root = div('kpanel eqpanel', host);
   root.dataset['testid'] = 'eq-panel';
-  root.appendChild(createLearnKey('peq', { className: 'is-corner ep-learn' }));
 
   let sel = store.get().ui.selected;
   let band: Band = 1; // LM: the band most often reached for first
   const touch = (): void => followTab(ctx, 'peq');
 
-  // PEQ In across the top, as on the desk.
-  const head = div('ep-head', root);
-  const peqIn = paramKey(ctx, P.peqOn(sel), 'PEQ In', touch);
-  head.appendChild(peqIn.button.el);
+  const body = div('kr-body', root);
+  const rows = div('kr-rows', body);
+  const peqIn = paramKey(ctx, P.peqOn(sel), { ariaLabel: 'PEQ in', onTouch: touch });
+  const width = paramKnob(ctx, P.peqQ(sel, band), { label: 'Width', onTouch: touch });
+  const freq = paramKnob(ctx, P.peqFreq(sel, band), { label: 'Freq', onTouch: touch });
+  const gain = paramKnob(ctx, P.peqGain(sel, band), { label: 'Gain', onTouch: touch });
+  knobRow(rows, { knob: width, key: peqIn, keyCaption: 'PEQ' });
+  knobRow(rows, { knob: freq });
+  knobRow(rows, { knob: gain });
 
-  // Knobs stacked Width / Freq / Gain; band keys in a column beside them, HF at the top.
-  const body = div('ep-body', root);
-  const knobCol = div('ep-knobs', body);
-  const width = paramKnob(ctx, P.peqQ(sel, band), { label: 'Width', size: 52, onTouch: touch, className: 'ep-knob' });
-  const freq = paramKnob(ctx, P.peqFreq(sel, band), { label: 'Freq', size: 52, onTouch: touch, className: 'ep-knob' });
-  const gain = paramKnob(ctx, P.peqGain(sel, band), { label: 'Gain', size: 52, onTouch: touch, className: 'ep-knob' });
-  knobCol.append(width.knob.el, freq.knob.el, gain.knob.el);
-
-  const keyCol = div('ep-bands', body);
+  // Band keys in a column beside the knobs, HF at the top as on the desk.
+  const keyCol = div('kr-bands', body);
   const bandKeys: Button[] = BANDS.map((b) =>
     createButton(P.BAND_NAMES[b], {
       variant: 'plain',
@@ -333,6 +403,8 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
     k.el.dataset['band'] = String(i);
   });
   for (const b of [...BANDS].reverse()) keyCol.appendChild(bandKeys[b]!.el);
+
+  root.appendChild(createLearnKey('peq', { className: 'is-corner kr-learn' }));
 
   const rebind = (): void => {
     width.bind(P.peqQ(sel, band));

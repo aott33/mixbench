@@ -1,46 +1,95 @@
-/* Selected-channel knob panels beside the screen. Tokens from ui/styles.css. */
+/* Selected-channel knob panels beside the screen. Tokens from ui/styles.css.
+   Both panels are stacks of one knob row: [key slot] [knob] [lamp slot]. */
 
-/* ---- left: Gain / HPF / Gate / Comp / Pan ---- */
-.chanpanel {
+.kpanel {
+  --kr-key-w: 28px;    /* In key slot: the key fills it */
+  --kr-lamp-w: 28px;   /* lamp slot: dot + 2-letter label */
+  --kr-gap: 4px;       /* slot to knob */
+  --kr-row-gap: 10px;  /* row to row; the rows keep this pitch in every view mode */
+  --kr-inset: 12px;
+  --kr-pad-y: 8px;
+  --band: var(--accent);
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 2px;
-  padding: 6px 6px;
+  gap: var(--kr-row-gap);
+  padding: var(--kr-pad-y) var(--kr-inset);
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
 }
-.cp-row {
+
+/* Library key: full width over the rows, as on the desk. */
+.kr-lib { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
+.kr-lib .cbtn { flex: 1 1 auto; padding: 0; }
+
+.kr-rows {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  flex-direction: column;
+  gap: var(--kr-row-gap);
   flex: none;
   min-width: 0;
 }
-.cp-row .knob { flex: none; }
-.cp-side {
+.kr-row {
+  display: grid;
+  grid-template-columns: var(--kr-key-w) minmax(0, 1fr) var(--kr-lamp-w);
+  column-gap: var(--kr-gap);
+  align-items: center;
+  min-width: 0;
+}
+
+/* Slots: the key and the lamps sit on the knob's centre line. */
+.kr-key {
   --ctl-h: var(--ctl-h-sm);
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 4px;
-  flex: none;
-  width: 40px;
 }
-.cp-key { padding: 0 4px; }
+.kr-key .cp-key { width: 100%; padding: 0; }
+.kr-key-cap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  margin-bottom: 3px;
+  text-align: center;
+  font-size: 9px;
+  line-height: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.kr-lamps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
 
-/* LEDs */
+/* The knob: label over the cap, value under it; one typography for both panels. */
+.kr-row .knob { gap: 0; min-width: 0; justify-self: center; }
+.kr-row .knob-label {
+  width: max-content;
+  font-size: 10px;
+  line-height: 10px;
+  letter-spacing: 0.06em;
+}
+.kr-row .knob-readout { font-size: 11px; line-height: 11px; }
+.kr-row .knob-unit { font-size: 8px; }
+
+/* Lamps */
 .cp-led-wrap {
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 14px;
+  gap: 3px;
+  height: 11px;
 }
 .cp-led {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: #24282f;
   border: 1px solid #14171b;
@@ -48,10 +97,11 @@
   flex: none;
 }
 .cp-led-label {
-  font-size: 11px;
-  line-height: 12px;
+  font-size: 9px;
+  line-height: 10px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   color: var(--text-dim);
 }
 .cp-led-gate.is-open { background: var(--meter-green); box-shadow: 0 0 6px rgba(70, 167, 88, 0.8); border-color: transparent; }
@@ -62,52 +112,24 @@
   opacity: calc(0.35 + 0.65 * var(--lvl, 0));
   box-shadow: 0 0 calc(8px * var(--lvl, 0)) rgba(242, 165, 65, 0.8);
 }
+.cp-led.is-pk { background: var(--meter-red); border-color: transparent; box-shadow: 0 0 6px rgba(229, 72, 77, 0.7); }
+.cp-led.is-on {
+  background: var(--accent);
+  border-color: transparent;
+  opacity: calc(0.45 + 0.55 * var(--lvl, 0));
+  box-shadow: 0 0 calc(6px * var(--lvl, 0)) rgba(62, 199, 193, 0.7);
+}
 
-/* ---- right: PEQ In over Width / Freq / Gain stacked, band keys in a column beside them ---- */
-.eqpanel {
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 10px;
-  /* The same inset on every side; the bottom leaves room for the corner ? key. */
-  padding: 8px 12px 30px;
-  min-width: 0;
-  --band: var(--accent);
-}
-.ep-head { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
-.ep-head .cp-key { flex: 1 1 auto; }
-/* The knobs and keys share the panel's remaining height, up to a desk-like spacing. */
-.ep-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: 440px;
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-.ep-knobs {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 4px;
-}
-.ep-knob { min-width: 0; max-width: 100%; gap: 2px; }
-.ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-.chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
-/* Band keys: HF at the top, LF at the bottom, spread over the knobs' height. */
-.ep-bands {
-  --ctl-h: 28px;
+/* Right panel: band keys in a column beside the rows, HF at the top, spread over the rows' height. */
+.kr-body { display: flex; align-items: stretch; flex: none; min-width: 0; }
+.kr-body .kr-rows { flex: 1 1 auto; }
+.kr-bands {
+  --ctl-h: var(--ctl-h-strip);
   flex: none;
-  width: 46px;
+  width: 40px;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 4px;
+  justify-content: space-between;
 }
 /* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
 .ep-band {
@@ -116,19 +138,19 @@
   border-bottom: 2px solid var(--band);
 }
 .ep-band.is-active { background: var(--band); color: #0e0f12; border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
-.ep-learn { bottom: 8px; right: 12px; }
 
-/* Short windows: tighten so five rows still fit beside the screen. */
+/* The ? key: bottom-right corner, inside the inset, the same in both panels. */
+.kr-learn { right: var(--kr-inset); bottom: max(3px, var(--kr-pad-y)); }
+
+/* Short windows: five rows plus the Library key must fit beside the screen. */
 @media (max-height: 820px) {
-  .chanpanel { padding: 4px 6px; }
-  .cp-side { gap: 3px; }
-  .eqpanel { gap: 6px; padding: 6px 12px 28px; }
+  .kpanel { --kr-row-gap: 2px; --kr-pad-y: 4px; }
+  .kr-lib { --ctl-h: var(--ctl-h-strip); }
 }
-
-/* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
-.mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }
-.mode-process .ep-body { max-height: 360px; }
-
-/* Learn keys sit in the top-right corner of each knob row and take no layout space. */
-.cp-row { position: relative; }
-.cp-learn { bottom: -4px; right: -2px; }
+@media (max-height: 740px) {
+  .kpanel { --kr-row-gap: 0px; --kr-pad-y: 0px; }
+}
+/* Tall windows: a desk-like spacing. */
+@media (min-height: 1000px) {
+  .kpanel { --kr-row-gap: 14px; }
+}
