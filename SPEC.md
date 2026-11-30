@@ -208,6 +208,16 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
 - Autosave (`src/state/persist.ts`): the mix as a mix file plus selected channel, layer, page and view mode, written every 5 s while something changed and on pagehide. On startup the saved mix is restored (no undo step); a save that cannot be read is ignored with a toast. More > New mix resets every channel to the desk defaults, keeping stems on their channels (one undo step).
 - Last song (`src/songs/lastsong.ts`): the files of each load replace the previous song in Cache Storage `mixbench-last-song-v1` when they total 1.5 GB or less. On startup a restored mix that references stems reloads them from there by file name; otherwise a "Load these stems to hear them" toast appears. More > Forget last song clears the cache. Without Cache Storage nothing is kept.
 
+## Course mechanics (Levels 4 and 5)
+
+- Lessons as data in `src/course/levels.ts`; `scenarioLesson({ level, scenario, ... })` runs one practice scenario at any level.
+- Timed steps (`src/course/steps.ts`, one mechanism for Level 4 "Quick fixes" and the Level 5 run-through): a lesson built with `stepsLesson` runs `steps` in order. A step waits until the song reaches its position (`at`) and its `when` holds, then fires: its setup (a visible mix change, a scenario, a cue) is applied and its clock starts (playing seconds by default). It passes when its check holds (`holdS`), or misses at `limitS`: `repeat` takes the change back and fires it again on the next pass of the song, `fail` stops the run ("Time ran out on {step}."). On a pass the tech's fix stays (`keep`), the user's mix comes back (`restore`) or the setup carries on (`carry`). Undo cannot step back past a fired step. Limits are named constants: quick fixes 15/10/5 s, run-through fault 90 s, hand it on 4 min.
+- Status line: `CheckResult.cue` shows at once; hints wait 20 s, or 8 s inside a live timed step. `CheckResult.step` carries "step n of m", the label and the seconds left for the panel.
+- Desk events: scene store/recall/export, library store/recall/export and progress export are emitted after they succeed (`src/course/signals.ts`) and join the lesson events, with a `reset` event when a channel's processing returns to defaults. Checks also read the scene list and the user library (`LessonHistory.desk`), read only.
+- Protection: step setups use the scenario controller (`startStepSetup` / `endStepSetup`, layered on a running scenario), and a run-through lesson's setups block scenes and mix actions with "Finish this part of the run first." `endScenarioKeep` ends a scenario and keeps the tech's edits.
+- Blind lessons (`blind`, `scenarioPool`): the course picks a scenario that can run on the desk (never Boomy room, and not the last pick), hides its name and every check hint except the wait lines, and names the problem (never its values) when time runs out.
+- ChangeStamps keep a second stamp for Preamp, HPF and Gate changes (`lastInputChangeMs`); `playedSince` gives playing seconds since a moment.
+
 ## Performance
 
 - Target 24 channels at 48 kHz with < 30% CPU on a mid-range laptop.

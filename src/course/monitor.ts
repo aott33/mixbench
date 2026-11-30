@@ -46,6 +46,10 @@ export interface MeterHistory {
   bandLevelDb(excludeCh: number, frames: Frames, state: Readonly<AppState>): number;
   /** performance.now() ms of the last change to `ch`'s comp, fader or PEQ (-Infinity: none seen). Pass to framesIn. */
   lastChangeMs(ch: number): number;
+  /** performance.now() ms of the last change to `ch`'s Preamp, HPF or Gate (-Infinity: none seen). */
+  lastInputChangeMs(ch: number): number;
+  /** Seconds of playing samples taken at or after `sinceMs` (performance.now() clock), within the kept history. */
+  playedSince(sinceMs: number): number;
 }
 
 const dbToPow = (db: number): number => (Number.isFinite(db) ? Math.pow(10, db / 10) : 0);
@@ -184,6 +188,18 @@ export class MeterMonitor implements MeterHistory {
     return this.stamps.since(ch);
   }
 
+  lastInputChangeMs(ch: number): number {
+    return this.stamps.inputSince(ch);
+  }
+
+  playedSince(sinceMs: number): number {
+    let n = 0;
+    this.each(Infinity, (i) => {
+      if (this.playing[i] && this.times[i]! * 1000 >= sinceMs) n++;
+    });
+    return n * this.interval;
+  }
+
   framesIn(segs: readonly Seg[], sinceMs = -Infinity): Frames {
     const out: number[] = [];
     if (this.count === 0) return out;
@@ -242,6 +258,8 @@ const perfNow = (): number => (typeof performance !== 'undefined' ? performance.
  */
 export class ChangeStamps {
   private readonly at = new Map<number, number>();
+  /** Preamp, HPF and Gate: a separate stamp, so the comp/fader/PEQ checks behave as before. */
+  private readonly inputAt = new Map<number, number>();
 
   constructor(private readonly now: () => number = perfNow) {}
 
@@ -254,24 +272,37 @@ export class ChangeStamps {
     for (let ch = 0; ch < n; ch++) {
       const x = a[ch]!;
       const y = b[ch]!;
+      if (x === y) continue;
       if (x.fader !== y.fader || diffPaths(x.comp, y.comp).length > 0 || diffPaths(x.peq, y.peq).length > 0) {
         t ??= this.now();
         this.at.set(ch, t);
       }
+      if (diffPaths(x.preamp, y.preamp).length > 0 || diffPaths(x.hpf, y.hpf).length > 0 || diffPaths(x.gate, y.gate).length > 0) {
+        t ??= this.now();
+        this.inputAt.set(ch, t);
+      }
     }
   }
 
-  /** Mark a channel changed now (scenario start). */
+  /** Mark a channel changed now (scenario start): both stamps. */
   touch(ch: number): void {
-    this.at.set(ch, this.now());
+    const t = this.now();
+    this.at.set(ch, t);
+    this.inputAt.set(ch, t);
   }
 
-  /** performance.now() ms of the channel's last change; -Infinity when it never changed. */
+  /** performance.now() ms of the channel's last comp, fader or PEQ change; -Infinity when it never changed. */
   since(ch: number): number {
     return this.at.get(ch) ?? -Infinity;
   }
 
+  /** performance.now() ms of the channel's last Preamp, HPF or Gate change; -Infinity when it never changed. */
+  inputSince(ch: number): number {
+    return this.inputAt.get(ch) ?? -Infinity;
+  }
+
   clear(): void {
     this.at.clear();
+    this.inputAt.clear();
   }
 }

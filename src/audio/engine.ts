@@ -12,9 +12,10 @@ import { logSweep, peakOf, pinkNoise, sine, SONG_PEAK_DB, trimGainForPeak } from
 import { METER_PROCESSOR, SPECTRUM_BINS, SPECTRUM_FFT_SIZE } from './types';
 import { loadWorklets } from './worklets/index';
 import type { ChannelMeters, EngineApi, MeterSnapshot, MeterMessage, StemInfo } from './types';
-import type { FaultSpec, PhraseMap, ScenarioStatus } from '../scenarios/types';
+import type { FaultSpec, GateHitMap, GateSimResult, PhraseMap, ScenarioStatus } from '../scenarios/types';
 import { analysePhrases, pickSoftPhrases, type PhraseAnalysis } from './scenario/analyse';
 import { bakeFaults } from './scenario/bake';
+import { gateHitMap, simulateGate, type GateSimSettings } from './scenario/gatesim';
 import { RoomSim } from './room';
 
 const PEAK_HOLD_MS = 1500;
@@ -41,11 +42,27 @@ interface Stem {
   faulted: AudioBuffer | null;
 }
 
+/** One stem the scenario wants analysed and baked. */
+interface StemWant {
+  stem: Stem;
+  faults: FaultSpec[];
+}
+
 /** What the current scenario wants baked, or null. */
 interface ScenarioWant {
   key: string;
+  /** The target's stem (phrase map, gate hits); null when the scenario has no target. */
+  primary: StemWant | null;
+  /** Every stem to bake, the primary first; each stem once. */
+  stems: StemWant[];
+  /** Stems the bake reads (targets and spill sources), to notice a reload. */
+  deps: Stem[];
+}
+
+/** The spilled target and its hit map, for scenarioGateSim. */
+interface GateSimTarget {
   stem: Stem;
-  faults: FaultSpec[];
+  hits: GateHitMap;
 }
 
 interface Lap {
@@ -171,10 +188,13 @@ export class Engine implements EngineApi {
 
   // Scenario: faulted target stem and room after Main LR.
   private scenarioKey = '';
-  private scenarioWantStem: Stem | null = null;
+  private scenarioDeps: Stem[] = [];
   private scenarioGen = 0;
-  private faultedStem: Stem | null = null;
+  private faultedStems: Stem[] = [];
   private phraseMap: PhraseMap | null = null;
+  private gateTarget: GateSimTarget | null = null;
+  private gateSimKey = '';
+  private gateSimResult: GateSimResult | null = null;
   private _scenarioStatus: ScenarioStatus = 'idle';
   private readonly statusListeners = new Set<(s: ScenarioStatus) => void>();
   private room: RoomSim | null = null;
@@ -295,7 +315,10 @@ export class Engine implements EngineApi {
     for (const rt of this.channels) this.teardownChannel(rt);
     this.scenarioGen++;
     this.scenarioKey = '';
-    this.scenarioWantStem = null;
+    this.scenarioDeps = [];
+    this.gateTarget = null;
+    this.gateSimKey = '';
+    this.gateSimResult = null;
     this.room?.dispose();
     this.room = null;
     this.roomKey = '';
@@ -817,38 +840,96 @@ export class Engine implements EngineApi {
     this.room.apply(preset);
   }
 
-  /** The target stem and faults the scenario needs, or null (no scenario, no target, stem not playable). */
-  private scenarioWant(s: Readonly<AppState>): ScenarioWant | null {
-    const sc = s.scenario;
-    if (!sc || sc.target === null || !sc.stemId) return null;
-    const ch = s.mix.channels[sc.target];
-    if (!ch || ch.source !== 'stem' || ch.stemId !== sc.stemId) return null;
-    const stem = this.stems.get(sc.stemId);
-    if (!stem) return null;
-    const key = [sc.id, sc.target, sc.stemId, sc.seed, JSON.stringify(sc.faults)].join('|');
-    return { key, stem, faults: sc.faults };
+  scenarioGateHits(): GateHitMap | null {
+    return this.gateTarget?.hits ?? null;
   }
 
-  /** Analyse and bake when the scenario's target or faults change; drop the faulted copy when it ends. */
+  scenarioGateSim(settings: GateSimSettings): GateSimResult | null {
+    const t = this.gateTarget;
+    if (!t) return null;
+    const key = JSON.stringify([settings.preamp, settings.hpf, settings.gate]);
+    if (key !== this.gateSimKey || !this.gateSimResult) {
+      this.gateSimResult = simulateGate(t.stem.faulted ?? t.stem.buffer, settings, t.hits, t.stem.trim);
+      this.gateSimKey = key;
+    }
+    return this.gateSimResult;
+  }
+
+  /** A playable stem on channel `chIdx` that is still `stemId`, or null. */
+  private stemOn(s: Readonly<AppState>, chIdx: number, stemId: string | null): Stem | null {
+    if (!stemId) return null;
+    const ch = s.mix.channels[chIdx];
+    if (!ch || ch.source !== 'stem' || ch.stemId !== stemId) return null;
+    return this.stems.get(stemId) ?? null;
+  }
+
+  /**
+   * The stems and faults the scenario needs, or null (no scenario; or its target is not playable, which
+   * is an error). Extra faults whose channel no longer plays their stem, and spills whose source is not
+   * loaded, are left out.
+   */
+  private scenarioWant(s: Readonly<AppState>): ScenarioWant | null {
+    const sc = s.scenario;
+    if (!sc) return null;
+    const stems: StemWant[] = [];
+    const add = (stem: Stem, faults: FaultSpec[]): StemWant => {
+      const usable = faults.filter((f) => f.kind !== 'spill' || this.stems.has(f.fromStemId));
+      const have = stems.find((w) => w.stem === stem);
+      if (have) {
+        have.faults = [...have.faults, ...usable];
+        return have;
+      }
+      const w = { stem, faults: usable };
+      stems.push(w);
+      return w;
+    };
+    let primary: StemWant | null = null;
+    if (sc.target !== null) {
+      const stem = this.stemOn(s, sc.target, sc.stemId);
+      if (!stem) return null;
+      primary = add(stem, sc.faults);
+    }
+    for (const ef of sc.extraFaults ?? []) {
+      const stem = this.stemOn(s, ef.target, ef.stemId);
+      if (stem && ef.faults.length) add(stem, ef.faults);
+    }
+    if (!stems.length) return null;
+    const deps = new Set<Stem>();
+    for (const w of stems) {
+      deps.add(w.stem);
+      for (const f of w.faults) if (f.kind === 'spill') deps.add(this.stems.get(f.fromStemId)!);
+    }
+    const key = JSON.stringify([sc.id, sc.seed, sc.target, sc.stemId, stems.map((w) => [w.stem.info.id, w.faults])]);
+    return { key, primary, stems, deps: [...deps] };
+  }
+
+  /** Analyse and bake when the scenario's stems or faults change; drop every faulted copy when it ends. */
   private syncScenario(s: Readonly<AppState>): void {
     const want = this.scenarioWant(s);
     const key = want?.key ?? '';
-    if (key === this.scenarioKey && (want?.stem ?? null) === this.scenarioWantStem) {
-      if (!want) this.setScenarioStatus(s.scenario ? (s.scenario.target === null ? 'ready' : 'error') : 'idle');
+    const deps = want?.deps ?? [];
+    const idle = (): ScenarioStatus =>
+      s.scenario ? (s.scenario.target === null && !s.scenario.extraFaults?.length ? 'ready' : 'error') : 'idle';
+    if (key === this.scenarioKey && deps.length === this.scenarioDeps.length && deps.every((d, i) => d === this.scenarioDeps[i])) {
+      if (!want) this.setScenarioStatus(idle());
       return;
     }
     this.scenarioKey = key;
-    this.scenarioWantStem = want?.stem ?? null;
+    this.scenarioDeps = deps;
     const gen = ++this.scenarioGen;
     this.phraseMap = null;
-    const old = this.faultedStem;
-    this.faultedStem = null;
-    if (old?.faulted) {
-      old.faulted = null;
-      this.swapStemLaps(old);
+    this.gateTarget = null;
+    this.gateSimKey = '';
+    this.gateSimResult = null;
+    const old = this.faultedStems;
+    this.faultedStems = [];
+    for (const st of old) {
+      if (!st.faulted) continue;
+      st.faulted = null;
+      this.swapStemLaps(st);
     }
     if (!want) {
-      this.setScenarioStatus(s.scenario ? (s.scenario.target === null ? 'ready' : 'error') : 'idle');
+      this.setScenarioStatus(idle());
       return;
     }
     this.setScenarioStatus('preparing');
@@ -860,23 +941,44 @@ export class Engine implements EngineApi {
       // Let the UI paint "preparing" before the analysis blocks the main thread.
       await new Promise<void>((r) => setTimeout(r, 0));
       if (gen !== this.scenarioGen) return;
-      const clean = want.stem.buffer;
-      const map: PhraseAnalysis = analysePhrases(clean);
-      const faulted = want.faults.length ? await bakeFaults(clean, want.faults, map) : null;
+      const sources = { stem: (id: string) => this.stems.get(id)?.buffer ?? null };
+      const baked: Array<{ stem: Stem; faulted: AudioBuffer }> = [];
+      let primaryMap: PhraseAnalysis | null = null;
+      let gate: GateSimTarget | null = null;
+      for (const w of want.stems) {
+        const clean = w.stem.buffer;
+        const map: PhraseAnalysis = analysePhrases(clean);
+        if (w === want.primary) primaryMap = map;
+        // A spill with no level gets one from the hit analysis of both clean stems.
+        const faults = w.faults.map((f): FaultSpec => {
+          if (f.kind !== 'spill') return f;
+          const src = this.stems.get(f.fromStemId)!;
+          const hits = gateHitMap(clean, src.buffer, f);
+          if (w === want.primary && !gate) gate = { stem: w.stem, hits };
+          return { ...f, gainDb: hits.spillGainDb };
+        });
+        const faulted = faults.length ? await bakeFaults(clean, faults, map, sources) : null;
+        if (gen !== this.scenarioGen) return;
+        if (faulted && faulted !== clean) baked.push({ stem: w.stem, faulted });
+      }
       if (gen !== this.scenarioGen) return;
-      const dips = want.faults.some((f) => f.kind === 'soft-dip');
-      const picked = dips ? pickSoftPhrases(map) : [];
-      this.phraseMap = {
-        duration: map.duration,
-        phrases: map.phrases,
-        // The dipped phrases are the soft ones; they no longer count as loud.
-        loud: dips ? map.loud.filter((s) => !picked.includes(s)) : map.loud,
-        soft: dips ? picked : map.soft,
-      };
-      if (faulted && faulted !== clean) {
-        want.stem.faulted = faulted;
-        this.faultedStem = want.stem;
-        this.swapStemLaps(want.stem);
+      if (primaryMap && want.primary) {
+        const map: PhraseAnalysis = primaryMap;
+        const dips = want.primary.faults.some((f) => f.kind === 'soft-dip');
+        const picked = dips ? pickSoftPhrases(map) : [];
+        this.phraseMap = {
+          duration: map.duration,
+          phrases: map.phrases,
+          // The dipped phrases are the soft ones; they no longer count as loud.
+          loud: dips ? map.loud.filter((s) => !picked.includes(s)) : map.loud,
+          soft: dips ? picked : map.soft,
+        };
+      }
+      this.gateTarget = gate;
+      for (const b of baked) {
+        b.stem.faulted = b.faulted;
+        this.faultedStems.push(b.stem);
+        this.swapStemLaps(b.stem);
       }
       this.setScenarioStatus('ready');
     } catch (err) {

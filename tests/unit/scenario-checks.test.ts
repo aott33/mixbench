@@ -41,6 +41,8 @@ function meters(o: FakeOpts = {}): MeterHistory {
     levelDb: (ch) => o.level?.[ch] ?? -Infinity,
     bandLevelDb: () => o.band ?? -Infinity,
     lastChangeMs: () => -Infinity,
+    lastInputChangeMs: () => -Infinity,
+    playedSince: () => o.span ?? 10,
   };
 }
 
