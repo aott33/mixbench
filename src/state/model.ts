@@ -93,11 +93,51 @@ export interface ChannelState {
   pafl: boolean;
   fader: number; // 0..1 fader position (see faderPosToDb)
   pan: number; // -1..1
+  /** FX send level in dB, post-fader (post-mute). FX_SEND_OFF_DB or below = -inf (off). Max +10. */
+  fxSendDb: number;
 }
 
 export interface MainState {
   fader: number; // 0..1
   mute: boolean;
+}
+
+/** The one reverb (see audio/fx.ts). Generated impulse; the return is filtered before its fader. */
+export interface ReverbState {
+  decayS: number; // RT60, REVERB_RANGES.decayS
+  preDelayMs: number;
+  hpfHz: number; // return high-pass (12 dB/oct)
+  lpfHz: number; // return low-pass (12 dB/oct)
+}
+
+export interface FxState {
+  reverb: ReverbState;
+  /** FX return fader, 0..1 position (same taper as the channel faders). */
+  returnFader: number;
+  returnMute: boolean;
+  /** Listen key on the FX return strip. Not saved in mix files or scenes, like channel PAFL. */
+  returnPafl: boolean;
+}
+
+/** FX send at or below this is -inf (off). JSON has no -Infinity, so the model keeps a finite floor. */
+export const FX_SEND_OFF_DB = -90;
+export const FX_SEND_MAX_DB = 10;
+
+/** Control ranges for the reverb (import clamps to these, the FX page edits within them). */
+export const REVERB_RANGES = {
+  decayS: { min: 0.3, max: 6 },
+  preDelayMs: { min: 0, max: 200 },
+  hpfHz: { min: 20, max: 1000 },
+  lpfHz: { min: 1000, max: 20000 },
+} as const;
+
+export function defaultFx(): FxState {
+  return {
+    reverb: { decayS: 1.8, preDelayMs: 20, hpfHz: 150, lpfHz: 8000 },
+    returnFader: 0.75, // 0 dB
+    returnMute: false,
+    returnPafl: false,
+  };
 }
 
 /**
@@ -117,10 +157,10 @@ export const VIEW_MODES: readonly ViewMode[] = ['balanced', 'mix', 'process'];
 /**
  * Which screen the screen keys under the touchscreen show. 'processing' is the
  * selected-channel processing screen (pages = ScreenTab); 'meters' is the
- * all-channels meter page; 'scenes' the scene list; 'setup' the Setup screen
+ * all-channels meter page; 'scenes' the scene list; 'fx' the reverb; 'setup' the Setup screen
  * (Layers view). The other console screens are not in Mixbench yet.
  */
-export type ScreenPage = 'processing' | 'meters' | 'scenes' | 'setup';
+export type ScreenPage = 'processing' | 'meters' | 'scenes' | 'fx' | 'setup';
 
 export interface TransportState {
   playing: boolean;
@@ -165,6 +205,8 @@ export interface MixState {
   layers: Layers;
   /** Mute groups (soft keys on the console). Empty by default. */
   muteGroups: MuteGroup[];
+  /** The reverb and its return strip. */
+  fx: FxState;
 }
 
 export interface AppState {
@@ -236,6 +278,7 @@ export function defaultChannel(id: number): ChannelState {
     pafl: false,
     fader: 0, // -inf until a source is assigned
     pan: 0,
+    fxSendDb: FX_SEND_OFF_DB,
   };
 }
 
@@ -246,6 +289,7 @@ export function defaultAppState(): AppState {
       main: { fader: 0.75, mute: false },
       layers: defaultLayers(NUM_CHANNELS),
       muteGroups: [],
+      fx: defaultFx(),
     },
     transport: { playing: false, loop: true, duration: 0 },
     ui: {

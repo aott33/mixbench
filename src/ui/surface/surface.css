@@ -355,7 +355,7 @@
 }
 /* Muted by a mute group (soft key), own Mute off: red outline, half lit, so the
    volunteer sees why the channel is silent without the key reading as pressed. */
-.strip-mute.is-group-muted:not(.is-active) {
+.strip-mute.is-group-muted:not(.is-active), .fxret-mute.is-group-muted:not(.is-active) {
   color: #f08a8e;
   border-color: var(--mute);
   background: linear-gradient(rgba(229, 72, 77, 0.32), rgba(229, 72, 77, 0.18));
@@ -480,6 +480,16 @@
 .master-pafl:hover { color: var(--ctl-fg); border-color: var(--ctl-border); background: var(--ctl-bg); }
 .master-pafl.is-on { background: var(--lit-pafl); color: var(--lit-pafl-fg); box-shadow: 0 0 8px var(--lit-pafl-glow); }
 .master-additive { flex: none; padding: 0 6px; }
+/* FX return strip and Main LR share one panel (ui/layout.ts): side padding is trimmed so
+   both fit in the width Main LR had alone plus a little, and 24 strips still fit at 1920. */
+.region-masters .master { padding-left: 5px; padding-right: 5px; }
+.region-masters .master-meter-wrap { width: 18px; }
+.region-masters .master-title { white-space: nowrap; letter-spacing: 0.04em; }
+.region-masters .master-title .learn-key { margin-left: 3px; }
+/* FX return: same parts as Main LR in a narrow strip (fader without its dB scale; the readout shows it). */
+.fxret .master-meter-wrap { width: 12px; }
+.fxret .master-body { gap: 2px; }
+.fxret-pafl { flex: 1 1 auto; padding: 0; }
 .master-mute { --ctl-h: var(--ctl-h-strip); width: 100%; flex: none; }
 .master-body {
   display: flex;

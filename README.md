@@ -45,6 +45,7 @@ Audio stays on your computer. Nothing is uploaded.
 - Side-chain filters on the Gate (HPF, LPF) and Comp (HPF), and a Mix control for parallel compression.
 - Processing overview (O): 8 channels of a bank side by side; touch a block to open that channel's page.
 - Copy / Paste / Reset, mute groups, desk presets, undo.
+- One reverb: FX send per channel, an FX page (Decay, Pre-delay, HPF, LPF) and an FX return strip beside Main LR.
 - Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
 - Transport with loop and scrubber. Test signals when you have no stems.
 - The mix and the last song come back on the next visit.

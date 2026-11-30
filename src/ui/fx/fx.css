@@ -1,0 +1,19 @@
+/* FX screen (screen key "FX") and the FX return strip. Tokens from ui/styles.css and screen.css. */
+.fx-page { flex: 1; min-height: 0; min-width: 0; display: flex; padding: 8px 10px 10px; }
+.fx-page[hidden] { display: none; }
+.fx-page > .screen-body { flex: 1; }
+.fx-graph { min-height: 60px; }
+.fx-send-ch {
+  --ch: #8d8d8d;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--ch);
+  color: #0e0f12;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fx-note { font-size: 11px; color: var(--text-dim); line-height: 1.4; }

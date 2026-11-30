@@ -38,6 +38,8 @@ export interface MixIo {
 /** "PAFL: Lead Vox" / "PAFL: 3" / '' when none. Pure for unit tests. */
 export function paflChipText(state: Readonly<AppState>): string {
   const ids = paflChannels(state);
+  const fx = state.mix.fx.returnPafl;
+  if (fx) return ids.length === 0 ? 'PAFL: FX' : `PAFL: ${ids.length + 1}`;
   if (ids.length === 0) return '';
   if (ids.length === 1) {
     const c = state.mix.channels[ids[0] ?? -1];

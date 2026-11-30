@@ -1,7 +1,7 @@
 // Parameter descriptors for the selected channel. Thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { AppState, BandType, ChannelState, HpfSlope } from '../../state/model';
-import { COMP_SC_HPF, GATE_SC_HPF, GATE_SC_LPF, HPF_SLOPES } from '../../state/model';
-import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
+import { COMP_SC_HPF, FX_SEND_MAX_DB, FX_SEND_OFF_DB, GATE_SC_HPF, GATE_SC_LPF, HPF_SLOPES, REVERB_RANGES } from '../../state/model';
+import { dbToFaderPos, faderPosToDb, octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
 import type { ChoiceDesc, ParamDesc, ToggleDesc } from '../widgets/valuebox';
 
 export const RATIO_VALUES: readonly number[] = [1, 1.5, 2, 3, 4, 6, 8, 10, 20, 100];
@@ -658,6 +658,158 @@ export function compDetector(i: number): ToggleDesc {
     get: (s) => ch(s, i).comp.detector === 'rms',
     set: (d, v) => {
       ch(d, i).comp.detector = v ? 'rms' : 'peak';
+    },
+  };
+}
+
+// ---- FX (the one reverb) ------------------------------------------------------
+
+/** "-inf" for an FX send or fader at the bottom, else signed dB. */
+export function fmtSendDb(db: number): string {
+  return !Number.isFinite(db) || db <= FX_SEND_OFF_DB ? '-inf' : fmtDbSigned(db, 1);
+}
+
+/** Typed dB for a send or fader: "-inf", "off" or a number. Returns a fader position (0..1). */
+export function parseDbToPos(text: string): number | null {
+  const t = text.trim().toLowerCase();
+  if (/^-?\s*(inf|∞)|^off$/.test(t)) return 0;
+  const m = /^([+-]?\d*\.?\d+)/.exec(t);
+  if (!m || m[1] === undefined) return null;
+  const db = parseFloat(m[1]);
+  return Number.isFinite(db) ? dbToFaderPos(Math.min(FX_SEND_MAX_DB, db)) : null;
+}
+
+/** dB unit, hidden at -inf. */
+function posUnit(pos: number): string {
+  return pos <= 0 ? '' : 'dB';
+}
+
+/**
+ * Selected channel's FX send. Edited on the fader taper (so the rotary feels like a
+ * fader: fine around 0 dB, -inf at the bottom); stored in dB, rounded to 0.1 dB.
+ */
+export function fxSend(i: number): ParamDesc {
+  return {
+    id: 'fx.send',
+    label: 'FX Send',
+    unit: posUnit,
+    min: 0,
+    max: 1,
+    default: 0,
+    scale: 'lin',
+    step: 0.01,
+    fineStep: 0.002,
+    format: (pos) => fmtSendDb(faderPosToDb(pos)),
+    parse: parseDbToPos,
+    get: (s) => dbToFaderPos(ch(s, i).fxSendDb),
+    set: (d, pos) => {
+      const db = faderPosToDb(pos);
+      ch(d, i).fxSendDb = !Number.isFinite(db) || db <= FX_SEND_OFF_DB ? FX_SEND_OFF_DB : Math.round(db * 10) / 10;
+    },
+  };
+}
+
+/** FX return level (the FX strip's fader), as on the FX page. */
+export function fxReturnLevel(): ParamDesc {
+  return {
+    id: 'fx.return',
+    label: 'Level',
+    unit: posUnit,
+    min: 0,
+    max: 1,
+    default: 0.75,
+    scale: 'lin',
+    step: 0.01,
+    fineStep: 0.002,
+    format: (pos) => fmtSendDb(faderPosToDb(pos)),
+    parse: parseDbToPos,
+    get: (s) => s.mix.fx.returnFader,
+    set: (d, pos) => {
+      d.mix.fx.returnFader = pos;
+    },
+  };
+}
+
+export function fxDecay(): ParamDesc {
+  const r = REVERB_RANGES.decayS;
+  return {
+    id: 'fx.decay',
+    label: 'Decay',
+    unit: 's',
+    min: r.min,
+    max: r.max,
+    default: 1.8,
+    scale: 'log',
+    step: 0.03,
+    format: (v) => v.toFixed(2),
+    parse: (t) => {
+      const m = /^(\d*\.?\d+)\s*(ms|s)?/.exec(t.trim().toLowerCase());
+      if (!m || m[1] === undefined) return null;
+      const v = parseFloat(m[1]);
+      return m[2] === 'ms' ? v / 1000 : v;
+    },
+    get: (s) => s.mix.fx.reverb.decayS,
+    set: (d, v) => {
+      d.mix.fx.reverb.decayS = v;
+    },
+  };
+}
+
+export function fxPreDelay(): ParamDesc {
+  const r = REVERB_RANGES.preDelayMs;
+  return {
+    id: 'fx.predelay',
+    label: 'Pre-delay',
+    unit: 'ms',
+    min: r.min,
+    max: r.max,
+    default: 20,
+    scale: 'lin',
+    step: 1,
+    fineStep: 0.5,
+    format: (v) => v.toFixed(0),
+    parse: parseMs,
+    get: (s) => s.mix.fx.reverb.preDelayMs,
+    set: (d, v) => {
+      d.mix.fx.reverb.preDelayMs = v;
+    },
+  };
+}
+
+export function fxHpf(): ParamDesc {
+  const r = REVERB_RANGES.hpfHz;
+  return {
+    id: 'fx.hpf',
+    label: 'HPF',
+    unit: freqUnit,
+    min: r.min,
+    max: r.max,
+    default: 150,
+    scale: 'log',
+    step: 0.03,
+    format: fmtFreq,
+    get: (s) => s.mix.fx.reverb.hpfHz,
+    set: (d, v) => {
+      d.mix.fx.reverb.hpfHz = v;
+    },
+  };
+}
+
+export function fxLpf(): ParamDesc {
+  const r = REVERB_RANGES.lpfHz;
+  return {
+    id: 'fx.lpf',
+    label: 'LPF',
+    unit: freqUnit,
+    min: r.min,
+    max: r.max,
+    default: 8000,
+    scale: 'log',
+    step: 0.03,
+    format: fmtFreq,
+    get: (s) => s.mix.fx.reverb.lpfHz,
+    set: (d, v) => {
+      d.mix.fx.reverb.lpfHz = v;
     },
   };
 }

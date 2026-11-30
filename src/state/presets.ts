@@ -24,6 +24,7 @@ export function presetMuteGroups(preset: DeskPreset, numChannels: number): MuteG
     name: g.name,
     channels: g.channels.map((c) => c - 1).filter((c) => c >= 0 && c < numChannels),
     on: false,
+    ...(g.fx ? { fx: true as const } : {}),
   }));
 }
 

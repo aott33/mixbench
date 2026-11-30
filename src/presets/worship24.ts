@@ -10,7 +10,8 @@ export interface DeskPreset {
   id: string;
   title: string;
   channels: PresetChannel[];
-  muteGroups: { name: string; channels: number[] }[]; // 1-based
+  /** channels are 1-based; fx: the group also mutes the FX return. */
+  muteGroups: { name: string; channels: number[]; fx?: true }[];
   /**
    * Optional fader layers, A first: 1-based channel numbers per strip, null for
    * an empty strip. Layers or slots left out get the factory layout.
@@ -57,7 +58,7 @@ export const WORSHIP_24: DeskPreset = {
   muteGroups: [
     { name: 'VOX', channels: [16, 17, 18, 19, 20, 21] },
     { name: 'BAND', channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
-    // Mixbench has no FX returns yet; the vocal reverb send channel stands in.
-    { name: 'FX', channels: [22] },
+    // The reverb return (FX strip beside Main LR).
+    { name: 'FX', channels: [], fx: true },
   ],
 };

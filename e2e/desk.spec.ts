@@ -68,7 +68,7 @@ test('the desk starts as the worship-band preset with VOX and BAND soft keys', a
   expect(st.mix.muteGroups).toEqual([
     { name: 'VOX', channels: [15, 16, 17, 18, 19, 20], on: false },
     { name: 'BAND', channels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], on: false },
-    { name: 'FX', channels: [21], on: false },
+    { name: 'FX', channels: [], on: false, fx: true },
   ]);
   await expect(page.locator('.strip[data-strip="0"] .strip-name')).toHaveText('Kick');
   await expect(page.locator('.strip[data-strip="15"] .strip-name')).toHaveText('VOX 1');

@@ -18,6 +18,7 @@ src/
   audio/
     engine.ts          AudioContext, transport, Main LR, PAFL bus, RTA analyser
     channel.ts         Channel strip node graph + parameter setters
+    fx.ts              The one reverb: generated impulse, convolver crossfade, FX return
     dsp/               Pure kernels: compressor, gate, meter, HPF designs, biquad, maths
     worklets/          AudioWorklet entries (compressor, gate, meter)
     testsignals.ts     Pink noise, sine, sweep
@@ -28,10 +29,11 @@ src/
   learn/cards.ts       Learn card text
   presets/worship24.ts Default desk layout
   ui/
-    surface/           Strips, layer keys, Main LR, top bar, keyboard
+    surface/           Strips, layer keys, FX return, Main LR, top bar, keyboard
     screen/            Touchscreen: chain column, Preamp, HPF, Gate, PEQ, Comp pages, overview
     chanpanel/         Knob panels beside the screen
     widgets/           Knob, fader, meter, value box, rotary, button
+    fx/                FX page (screen key FX)
     screenkeys/, softkeys/, meters/, scenes/, setup/, library/, songs/, course/, learn/
   main.ts
 ```
@@ -52,6 +54,7 @@ source (AudioBufferSourceNode, mono or stereo)
  -> Pan (StereoPannerNode)
  -> Main LR bus
  -> [PAFL tap pre-fader -> PAFL bus]
+ -> [FX send tap post-fader, pre-pan (GainNode, -inf to +10 dB) -> FX bus]
 ```
 
 Main LR: GainNode fader, master meter, then destination. When any PAFL is active, the destination hears the PAFL bus instead of Main (headphone solo behaviour).
@@ -99,6 +102,24 @@ Gain computer (dB domain), with x = detector level, T = threshold, R = ratio, W 
 - x > T + W/2: y = T + (x - T)/R
 - GR = y - x, smoothed with separate attack and release one-pole coefficients.
 
+### FX (one reverb)
+Mixbench has one reverb, not an FX rack (`src/audio/fx.ts`).
+
+```
+FX bus (every channel's FX send, stereo)
+ -> Pre-delay (DelayNode, 0 to 200 ms)
+ -> ConvolverNode (impulse generated at runtime) x2 for crossfades
+ -> Return HPF (20 Hz to 1 kHz) -> Return LPF (1 to 20 kHz), 12 dB/oct Butterworth
+ -> Mute -> [meter] -> [PAFL tap -> PAFL bus] -> FX return fader -> Main LR bus
+```
+
+- Model: `mix.fx = { reverb: { decayS, preDelayMs, hpfHz, lpfHz }, returnFader, returnMute, returnPafl }`, defaults 1.8 s, 20 ms, 150 Hz, 8 kHz, return at 0 dB. Per channel `fxSendDb`: -90 or lower is -inf (JSON has no -Infinity), up to +10 dB, default off. The send is post-fader, so post-mute, like an FX send on the console.
+- Impulse: independent noise for L and R under an exponential envelope that is 60 dB down at Decay (RT60), cut at 1.1 x Decay with short fades, normalised to unit energy per side so Decay does not change the level. A Decay change builds a new impulse (edits within 60 ms coalesce) in a second ConvolverNode and crossfades (time constant 30 ms); the old one is released 0.4 s later. Nothing is shipped.
+- FX return strip beside Main LR (they share one panel): name, PAFL, Mute, meter (post-mute, pre-fader, console units), fader. PAFL follows the channel rule (one at a time unless Add) and is not saved. A mute group can include the FX return (`fx: true`); the worship preset's FX group mutes it.
+- FX page (screen key FX): Decay, Pre-delay, HPF and LPF with a decay graph, the selected channel's FX send (Sel picks the channel), the return level and meter.
+- Saved in mix files, scenes and autosave; older files without FX load the defaults. Copy / Paste / Reset carry the FX send; libraries do not.
+- Offline tests (`e2e/fx-dsp.spec.ts`): send 0 dB returns a tail, -inf and return mute return nothing, RT60 (Schroeder T20) within 20 % of Decay, pre-delay onset, return HPF/LPF about 24 dB two octaves out, no step at a Decay crossfade.
+
 ### Metering (worklet)
 One meter worklet per tap, reporting peak and RMS every ~33 ms. Peak hold 1.5 s. A tap that reads only silence stops posting until signal returns.
 
@@ -123,8 +144,8 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 | knobs     |------------------------------------------------| meter |         |
 |           | Screen keys (Processing, Meters, Scenes ...) | rotary |         |
 +-----------+------------------------------------------------+-------+---------+
-| Copy Paste Reset | Soft keys (PFL Clear, mute groups)                | Main LR |
-| Layer keys A-F   | 24 strips: number, name, Mute, Sel, PAFL, meters, fader | fader |
+| Copy Paste Reset | Soft keys (PFL Clear, mute groups)            | FX | Main LR |
+| Layer keys A-F   | 24 strips: number, name, Mute, Sel, PAFL, meters, fader | ret | fader |
 +------------------------------------------------------------------------------+
 ```
 
@@ -201,6 +222,7 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
 
 - Unit: gain computer curve, fader taper, dB conversions, library recall excluding gain, lesson checks, serialization, songs.
 - Offline render test: run a channel through `OfflineAudioContext` with a known sine and assert compressor GR, gate depth, preamp sum and HPF attenuation per slope (-3 dB at fc, ~24/36/48 dB at fc/4) within tolerance. Side-chain checks (`e2e/sidechain-dsp.spec.ts`): the gate SC HPF keeps a 60 Hz burst from opening the gate while 2 kHz still opens it, the comp SC HPF cuts GR on a bass-heavy signal, Mix 0 % equals the input within 0.1 dB with GR still metered, 50 % sits at the linear blend, 100 % matches the plain compressor, and Mix moves do not click.
+- Offline render test for the reverb: see FX above.
 - Playwright: smoke, live engine, and UI specs (surface, screen, layout, libraries, scenes, songs, course, persistence, consistency).
 
 ## Definition of done for each milestone

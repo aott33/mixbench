@@ -1,9 +1,14 @@
-// Mute groups (soft keys). Pure; the engine ORs a channel's own mute with any active group it belongs to.
+// Mute groups (soft keys). Pure; the engine ORs a channel's own mute (and the FX return's) with any active group it belongs to.
 
 export interface MuteGroup {
   name: string;
   channels: number[]; // channel ids
   on: boolean;
+  /**
+   * The group also mutes the FX return. Only present when true, so groups saved
+   * before the FX return existed (and every group without it) read the same.
+   */
+  fx?: true;
 }
 
 export interface HasMuteGroups {
@@ -21,6 +26,19 @@ export function isGroupMuted(mix: HasMuteGroups, channel: number): boolean {
   if (!groups) return false;
   for (const g of groups) if (g.on && g.channels.includes(channel)) return true;
   return false;
+}
+
+/** True when any active mute group includes the FX return. */
+export function isFxGroupMuted(mix: HasMuteGroups): boolean {
+  for (const g of mix.muteGroups ?? []) if (g.on && g.fx === true) return true;
+  return false;
+}
+
+/** Names of the active groups muting the FX return. */
+export function groupsMutingFx(mix: HasMuteGroups): string[] {
+  const out: string[] = [];
+  for (const g of mix.muteGroups ?? []) if (g.on && g.fx === true) out.push(g.name);
+  return out;
 }
 
 /** Effective mute = channel mute OR any active group mute. */
@@ -77,15 +95,25 @@ export function setGroupChannel(groups: MuteGroup[], index: number, channel: num
   return true;
 }
 
+/** Put the FX return in or out of a group. */
+export function setGroupFx(groups: MuteGroup[], index: number, member: boolean): boolean {
+  const g = groups[index];
+  if (!g) return false;
+  if (member) g.fx = true;
+  else delete g.fx;
+  return true;
+}
+
 /** "VOX: mute 6 channels (16-21). Undoable.": the soft key's accessible name. */
 export function muteGroupTitle(g: Readonly<MuteGroup>): string {
   const ids = [...g.channels].sort((a, b) => a - b);
-  if (ids.length === 0) return `${g.name}: no channels yet (More menu: Edit mute groups)`;
+  const fx = g.fx === true;
+  if (ids.length === 0) return fx ? `${g.name}: mute the FX return. Undoable.` : `${g.name}: no channels yet (More menu: Edit mute groups)`;
   const first = ids[0]! + 1;
   const last = ids[ids.length - 1]! + 1;
   const contiguous = ids.every((id, i) => id === ids[0]! + i);
   const range = contiguous ? (ids.length === 1 ? `${first}` : `${first}-${last}`) : ids.map((i) => i + 1).join(', ');
-  return `${g.name}: mute ${ids.length} channel${ids.length === 1 ? '' : 's'} (${range}). Undoable.`;
+  return `${g.name}: mute ${ids.length} channel${ids.length === 1 ? '' : 's'} (${range})${fx ? ' and the FX return' : ''}. Undoable.`;
 }
 
 /** Trim and cap a group name the way import does. */

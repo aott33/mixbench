@@ -155,11 +155,14 @@ async function openWithSong(viewport, init) {
   // Gain so the meters sit around 0 (= -18 dBFS), a mix-like fader spread.
   await page.evaluate(() => {
     const levels = { Kick: 0.74, Snare: 0.72, 'OH L': 0.62, 'OH R': 0.62, Bass: 0.72, 'Gtr 1': 0.66, Piano: 0.64, 'VOX 1': 0.78 };
+    // Reverb on the vocal, a little on snare, keys and guitar (FX sends, dB).
+    const sends = { Snare: -14, 'VOX 1': -6, Piano: -16, 'Gtr 1': -18 };
     window.__foh.store.update((d) => {
       for (const c of d.mix.channels) {
         if (c.source !== 'stem') continue;
         c.preamp.gainDb = 10;
         c.fader = levels[c.name] ?? 0.7;
+        if (sends[c.name] !== undefined) c.fxSendDb = sends[c.name];
       }
       d.mix.channels[0].pan = 0; d.mix.channels[3].pan = -0.6; d.mix.channels[4].pan = 0.6;
       d.mix.channels[8].pan = -0.3; d.mix.channels[12].pan = 0.3;

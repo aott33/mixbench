@@ -18,6 +18,8 @@ function snap(peaks: Record<number, number>): MeterSnapshot {
     paflPeakDb: [MIN_DB, MIN_DB],
     paflHoldDb: [MIN_DB, MIN_DB],
     paflActive: false,
+    fxPeakDb: [MIN_DB, MIN_DB],
+    fxHoldDb: [MIN_DB, MIN_DB],
   };
 }
 

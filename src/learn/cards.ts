@@ -14,7 +14,8 @@ export type LearnCardId =
   | 'mainlr'
   | 'meters'
   | 'layers'
-  | 'setup-layers';
+  | 'setup-layers'
+  | 'fx';
 
 export interface LearnCard {
   id: LearnCardId;
@@ -154,6 +155,15 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     why: 'Grouping the channels you touch most onto one layer saves paging during the service.',
     start: 'Band and vocals on layer A in stage order. Put the lead vocal and pastor mic where your hand rests.',
     mistake: 'Moving a strip and losing track of a channel. The strip number shows the channel number it holds.',
+  },
+  {
+    id: 'fx',
+    title: 'FX (reverb)',
+    how: 'Sel a channel, then set its FX Send here. The FX strip beside Main LR is the reverb return.',
+    what: 'Each channel sends to one reverb, after its fader. The reverb returns on the FX strip, which feeds Main LR.',
+    why: 'A little reverb puts dry sources in a space and helps vocals sit in the mix.',
+    start: 'Decay 1.5 to 2 s, Pre-delay 20 ms. Send vocals around -10 dB, then bring the FX fader up until you just hear it.',
+    mistake: 'Too much reverb on everything, or on kick and bass. The mix gets washy. Mute FX between songs for talk.',
   },
 ];
 

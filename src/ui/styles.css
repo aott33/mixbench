@@ -229,9 +229,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .app.mode-mix .region-middle { grid-template-columns: minmax(0, 1fr); }
 .app.mode-mix .region-chan, .app.mode-mix .region-right, .app.mode-mix .region-mainmeter, .app.mode-mix .region-screen-foot { display: none; }
 .region-screen { background: var(--screen-bg); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; overflow: hidden; }
-.region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); min-height: 0; }
+.region-bottom { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: var(--gap); min-height: 0; }
 .region-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
-.region-master { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; }
+.region-masters { display: flex; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 0; min-width: 0; }
+.region-fxret { flex: 0 0 50px; border-right: 1px solid var(--line); min-height: 0; min-width: 0; }
+.region-master { flex: 1 1 auto; min-height: 0; min-width: 0; }
 
 /* Short windows: trim the chrome so both halves still fit. */
 @media (max-height: 820px) {

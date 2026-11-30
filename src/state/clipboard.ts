@@ -1,4 +1,4 @@
-// Copy / Paste / Reset of a channel's processing (preamp, HPF, gate, PEQ, comp, pan); nothing else. Pure.
+// Copy / Paste / Reset of a channel's processing (preamp, HPF, gate, PEQ, comp, pan) and its FX send; nothing else. Pure.
 import type { ArmedKey, ChannelState, CompState, GateState, HpfState, PeqState, PreampState } from './model';
 import { defaultChannel } from './model';
 
@@ -9,6 +9,7 @@ export interface ChannelProcessing {
   peq: PeqState;
   comp: CompState;
   pan: number;
+  fxSendDb: number;
 }
 
 /** Snapshot the processing of a channel (deep copy). */
@@ -20,6 +21,7 @@ export function copyProcessing(ch: Readonly<ChannelState>): ChannelProcessing {
     peq: ch.peq,
     comp: ch.comp,
     pan: ch.pan,
+    fxSendDb: ch.fxSendDb,
   });
 }
 
@@ -32,6 +34,7 @@ export function pasteProcessing(ch: ChannelState, clip: Readonly<ChannelProcessi
   ch.peq = c.peq;
   ch.comp = c.comp;
   ch.pan = c.pan;
+  ch.fxSendDb = c.fxSendDb;
 }
 
 /** Processing back to factory defaults (name, colour, source, fader, mute, PAFL kept). */
