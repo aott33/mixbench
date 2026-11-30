@@ -5,9 +5,14 @@
   --kr-key-w: 28px;    /* In key slot: the key fills it */
   --kr-lamp-w: 28px;   /* lamp slot: dot + 2-letter label */
   --kr-gap: 4px;       /* slot to knob */
-  --kr-row-gap: 10px;  /* row to row; the rows keep this pitch in every view mode */
+  --kr-row-h: 59px;    /* label 10 + knob 38 (PANEL_KNOB_PX) + value 11 */
+  --kr-lib-h: var(--ctl-h-row);
   --kr-inset: 12px;
   --kr-pad-y: 8px;
+  /* Row pitch: the left panel's Library key and five rows spread over the panel
+     height (100cqh: the region is a size container), up to a desk-like spacing.
+     The right panel reads the same height, so its rows keep the same pitch. */
+  --kr-row-gap: clamp(0px, calc((100cqh - 2 * var(--kr-pad-y) - var(--kr-lib-h) - 5 * var(--kr-row-h)) / 5), 20px);
   --band: var(--accent);
   position: relative;
   height: 100%;
@@ -21,7 +26,7 @@
 }
 
 /* Library key: full width over the rows, as on the desk. */
-.kr-lib { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
+.kr-lib { --ctl-h: var(--kr-lib-h); display: flex; flex: none; }
 .kr-lib .cbtn { flex: 1 1 auto; padding: 0; }
 
 .kr-rows {
@@ -144,13 +149,8 @@
 
 /* Short windows: five rows plus the Library key must fit beside the screen. */
 @media (max-height: 820px) {
-  .kpanel { --kr-row-gap: 2px; --kr-pad-y: 4px; }
-  .kr-lib { --ctl-h: var(--ctl-h-strip); }
+  .kpanel { --kr-pad-y: 4px; --kr-lib-h: var(--ctl-h-strip); }
 }
 @media (max-height: 740px) {
-  .kpanel { --kr-row-gap: 0px; --kr-pad-y: 0px; }
-}
-/* Tall windows: a desk-like spacing. */
-@media (min-height: 1000px) {
-  .kpanel { --kr-row-gap: 14px; }
+  .kpanel { --kr-pad-y: 0px; }
 }
