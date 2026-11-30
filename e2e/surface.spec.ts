@@ -1,5 +1,5 @@
 // Surface with 48 inputs: 24 strips per layer scroll sideways when they don't
-// fit, the minimap and the selection bring strips into view, layer keys A-F,
+// fit, the overview bar and the selection bring strips into view, layer keys A-F,
 // and the page itself never scrolls.
 import { expect, test, type Page } from '@playwright/test';
 
@@ -63,7 +63,7 @@ function stripsMetrics() {
   };
 }
 
-test('1366x768: 24 strips scroll sideways; minimap brings strip 24 into view; page never scrolls', async ({ page }) => {
+test('1366x768: 24 strips scroll sideways; overview bar brings strip 24 into view; page never scrolls', async ({ page }) => {
   await openWith24(page);
   await expect(page.locator('.strip')).toHaveCount(24);
   const m0 = await page.evaluate(stripsMetrics);
@@ -76,9 +76,11 @@ test('1366x768: 24 strips scroll sideways; minimap brings strip 24 into view; pa
   // Strip 24 is rendered with channel 24's name even while out of view.
   await expect(page.locator('.strip[data-strip="23"] .strip-num')).toHaveText('24');
 
-  // Minimap: 24 numbered cells; click the last one.
+  // Overview bar: 24 unnumbered segments (the numbers are on the strips); click the last one.
+  await expect(page.locator('.minimap')).toBeVisible();
+  await expect(page.locator('.minimap')).toHaveAttribute('aria-label', 'Strip overview: click or drag to scroll');
   await expect(page.locator('.mm-cell')).toHaveCount(24);
-  await expect(page.locator('.mm-cell').nth(23)).toHaveText('24');
+  await expect(page.locator('.mm-cell').nth(23)).toHaveText('');
   await expect(page.locator('.minimap-window')).toBeVisible();
   await page.locator('.mm-cell').nth(23).click();
   await expect.poll(async () => (await page.evaluate(stripsMetrics)).last, { timeout: 3000 }).toBe(true);
@@ -86,7 +88,7 @@ test('1366x768: 24 strips scroll sideways; minimap brings strip 24 into view; pa
   expect(m1.first).toBe(false);
   expect(m1.pageScrollH).toBeLessThanOrEqual(m1.innerH);
 
-  // Dragging the minimap window back to the left scrolls to strip 1.
+  // Dragging the overview window back to the left scrolls to strip 1 (the drop is not a click).
   const win = page.locator('.minimap-window');
   const box = (await win.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -181,6 +183,7 @@ test('1920x1080: all 24 strips fit without scrolling in balanced and mix view', 
     expect(m.pageScrollH).toBeLessThanOrEqual(m.innerH);
     expect(m.pageScrollW).toBeLessThanOrEqual(m.innerW);
     await expect(page.locator('.minimap')).toHaveClass(/is-full/);
+    await expect(page.locator('.minimap'), `${mode} overview bar hidden`).toBeHidden();
   }
 });
 

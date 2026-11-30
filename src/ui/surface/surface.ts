@@ -1,4 +1,4 @@
-// Fader surface: layer keys, 24 strips of the current layer (scroll sideways, minimap above) and Main LR.
+// Fader surface: layer keys, 24 strips of the current layer (scroll sideways, overview bar above) and Main LR.
 // Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
 import { createLearnKey } from '../learn/learn';
 import './surface.css';
@@ -114,9 +114,12 @@ class Strip {
     this.el = div('strip');
     this.el.dataset['strip'] = String(slot);
 
-    // Name / colour display.
-    this.head = div('strip-head', this.el);
-    this.numEl = div('strip-num', this.head);
+    // Number cell over the scribble strip: the number travels with its strip, so it
+    // always lines up (a row above the scrolling strips would not).
+    const top = div('strip-top', this.el);
+    this.numEl = div('strip-num', top);
+    this.numEl.textContent = String(slot + 1);
+    this.head = div('strip-head', top);
     this.nameEl = div('strip-name', this.head);
     this.nameEl.addEventListener('dblclick', () => this.beginRename());
     this.srcEl = document.createElement('span');
@@ -252,8 +255,7 @@ class Strip {
       if (this.chId !== -1) {
         this.chId = -1;
         delete this.el.dataset['channel'];
-        this.numEl.textContent = '–';
-        this.numEl.style.background = '';
+        this.numEl.textContent = String(this.slot + 1);
         this.head.style.setProperty('--strip-color', '#4d5460');
         this.lastColor = '';
         this.lastName = '';
@@ -286,7 +288,6 @@ class Strip {
     }
     if (ch.color !== this.lastColor) {
       this.lastColor = ch.color;
-      this.numEl.style.background = ch.color;
       this.head.style.setProperty('--strip-color', ch.color);
     }
     if (ch.source !== this.lastSource || ch.stereo !== this.lastStereo) {
@@ -322,38 +323,21 @@ class Strip {
 const one = new Float64Array(1);
 const oneHold = new Float64Array(1);
 
-/** One minimap cell: channel number plus mute / PAFL dots. */
+/** One overview segment: coloured for mute / PAFL, outlined when selected. */
 class MinimapCell {
-  readonly el: HTMLButtonElement;
-  private readonly num: HTMLSpanElement;
-  private lastNum = '';
+  readonly el: HTMLDivElement;
   private lastMute: boolean | null = null;
   private lastPafl: boolean | null = null;
   private lastSel: boolean | null = null;
   private lastEmpty: boolean | null = null;
 
   constructor(slot: number) {
-    this.el = document.createElement('button');
-    this.el.type = 'button';
-    this.el.className = 'mm-cell';
+    this.el = div('mm-cell');
     this.el.dataset['slot'] = String(slot);
-    this.el.setAttribute('aria-label', `Strip ${slot + 1}`);
-    const mute = document.createElement('i');
-    mute.className = 'mm-dot mm-mute';
-    const pafl = document.createElement('i');
-    pafl.className = 'mm-dot mm-pafl';
-    this.num = document.createElement('span');
-    this.num.className = 'mm-num';
-    this.el.append(mute, this.num, pafl);
   }
 
   render(ch: ChannelState | null, selected: boolean, groupMuted = false): void {
     const empty = ch === null;
-    const num = ch ? String(ch.id + 1) : '·';
-    if (num !== this.lastNum) {
-      this.lastNum = num;
-      this.num.textContent = num;
-    }
     if (empty !== this.lastEmpty) {
       this.lastEmpty = empty;
       this.el.classList.toggle('is-empty', empty);
@@ -371,7 +355,6 @@ class MinimapCell {
     if (selected !== this.lastSel) {
       this.lastSel = selected;
       this.el.classList.toggle('is-selected', selected);
-      this.el.setAttribute('aria-current', selected ? 'true' : 'false');
     }
   }
 }
@@ -380,7 +363,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const { store } = ctx;
 
   // ---- surface: a key row on top (Copy / Paste / Reset, soft keys, meter style),
-  //      then layer keys (left) + minimap over strips ----
+  //      then layer keys (left) + overview bar over strips ----
   regions.surface.innerHTML = '';
   const root = div('surface', regions.surface);
   const topRow = div('surface-row', root);
@@ -521,7 +504,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const stripCol = div('strip-col', main);
   const minimap = div('minimap', stripCol);
   minimap.setAttribute('role', 'group');
-  minimap.setAttribute('aria-label', 'Strip overview: click to scroll, drag the window');
+  minimap.setAttribute('aria-label', 'Strip overview: click or drag to scroll');
   const mmCells = div('minimap-cells', minimap);
   const cells: MinimapCell[] = [];
   for (let i = 0; i < STRIPS_PER_LAYER; i++) {
@@ -588,10 +571,10 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   });
   masterBody.appendChild(masterFader.el);
 
-  // ---- horizontal scrolling: culling, minimap window, scroll-into-view ----
+  // ---- horizontal scrolling: culling, overview window, scroll-into-view ----
   const canScroll = (): boolean => stripsEl.scrollWidth > stripsEl.clientWidth + 1;
 
-  /** Recompute which strips are in view and move the minimap window. */
+  /** Recompute which strips are in view and move the overview window (bar hidden when all fit). */
   const updateViewport = (): void => {
     const viewL = stripsEl.scrollLeft;
     const viewW = stripsEl.clientWidth;
@@ -646,15 +629,21 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     { passive: false },
   );
 
-  // Minimap: click a cell to bring that strip into view; drag the window to scroll.
-  mmCells.addEventListener('click', (ev) => {
-    const cell = ev.target instanceof Element ? ev.target.closest<HTMLElement>('.mm-cell') : null;
-    if (!cell) return;
-    scrollSlotIntoView(Number(cell.dataset['slot']), true);
-  });
+  // Overview bar: click to bring that strip into view; drag the window to scroll.
+  // The click after a window drag is swallowed so the drop does not also jump.
   let dragStartX = 0;
   let dragStartScroll = 0;
   let dragMoved = false;
+  let skipBarClick = false;
+  minimap.addEventListener('click', (ev: MouseEvent) => {
+    if (skipBarClick) {
+      skipBarClick = false;
+      return;
+    }
+    const r = minimap.getBoundingClientRect();
+    const slot = Math.floor(((ev.clientX - r.left) / Math.max(1, r.width)) * STRIPS_PER_LAYER);
+    scrollSlotIntoView(Math.min(STRIPS_PER_LAYER - 1, Math.max(0, slot)), true);
+  });
   mmWindow.addEventListener('pointerdown', (ev: PointerEvent) => {
     if (ev.button !== 0) return;
     ev.preventDefault();
@@ -676,12 +665,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     if (!mmWindow.classList.contains('is-dragging')) return;
     mmWindow.classList.remove('is-dragging');
     if (mmWindow.hasPointerCapture(ev.pointerId)) mmWindow.releasePointerCapture(ev.pointerId);
-    if (!dragMoved) {
-      // A click on the window counts as a click on the cell under it.
-      const r = minimap.getBoundingClientRect();
-      const slot = Math.floor(((ev.clientX - r.left) / Math.max(1, r.width)) * STRIPS_PER_LAYER);
-      scrollSlotIntoView(Math.min(STRIPS_PER_LAYER - 1, Math.max(0, slot)), true);
-    }
+    skipBarClick = dragMoved;
   };
   mmWindow.addEventListener('pointerup', endWindowDrag);
   mmWindow.addEventListener('pointercancel', endWindowDrag);

@@ -78,7 +78,7 @@ function measureRows(rows: Array<[string, string]>): RowReport[] {
 /** Labels that must not be cut when they are short enough to fit. */
 function truncatedLabels(): string[] {
   const out: string[] = [];
-  const sel = '.strip-name, .vb-label, .chain-lbl, .softkey, .skey, .cbtn, .tg, .scr-ch-name, .knob-label, .mainmeter-title, .master-title';
+  const sel = '.strip-num, .strip-name, .vb-label, .chain-lbl, .softkey, .skey, .cbtn, .tg, .scr-ch-name, .knob-label, .mainmeter-title, .master-title';
   for (const e of document.querySelectorAll<HTMLElement>(sel)) {
     if (!e.checkVisibility()) continue;
     const text = (e.textContent ?? '').trim();

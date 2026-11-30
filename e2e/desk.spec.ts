@@ -73,7 +73,7 @@ test('the desk starts as the worship-band preset with VOX and BAND soft keys', a
   await expect(page.locator('.strip[data-strip="0"] .strip-name')).toHaveText('Kick');
   await expect(page.locator('.strip[data-strip="15"] .strip-name')).toHaveText('VOX 1');
   // Drum strips share one scribble colour; vocals another.
-  const color = (i: number) => page.locator(`.strip[data-strip="${i}"] .strip-num`).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const color = (i: number) => page.locator(`.strip[data-strip="${i}"] .strip-head`).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await color(0)).toBe(await color(4));
   expect(await color(0)).not.toBe(await color(15));
   // Soft keys: PFL Clear, one key per group, TAP / REC disabled, named for assistive tech.
