@@ -68,14 +68,14 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor pages with graphs and GR meter | Done |
 | M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups, 8-channel processing overview | Done. Assignable layers in the UI added (Setup > Layers). Side-chain filters (gate HPF/LPF, comp HPF) and the comp parallel Mix are on the Gate and Comp pages. |
 | M4 | Practice scenarios, room simulation, hints, Learn cards | Done |
-| M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 to 4 |
+| M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 to 5 |
 
 ## Backlog
 
-- **Training course, levels 3 to 5.** The Learn panel (Learn key, L) has levels 1 Newcomer, 2 Beginner, 3 Intermediate and 4 Advanced (run on practice scenarios and timed events): short lessons checked live by the app, level unlock, progress saved locally with export and reset (`src/course/`, `src/ui/course/`). To come: 5 Master (full Sunday run-through, scenes, libraries, training others).
 - **Hosted song library.** Song packs (JSON manifest, stems downloaded and kept in Cache Storage) are built; loading from a link works today. To come: hosting licence-clean content on static object storage with CORS (e.g. Cloudflare R2), compressed to Opus/MP3, never in this repo. Creative Commons sources or recordings the church band agrees to share. Cambridge MT redistribution terms are unverified; do not host their stems without confirming.
 - **Reopen last stems folder.** In Chrome and Edge, remember the last loaded folder via the File System Access API so one click plus a permission prompt reloads it. Other browsers keep the normal Load buttons.
 - **Feedback without GitHub.** Bug and Feature open a popup form in the app instead of GitHub's issue page. A small Cloudflare Worker (free tier) files the GitHub issue with a token scoped to issues on this repo, with Turnstile and a length limit against spam. The popup says reports are public and asks for no personal details; no email field. Needs a Cloudflare account and a fine-grained token from the owner. Fallback if not: a form service that emails reports. Not urgent.
+- **Preamp recall safe for scenes.** Scenes recall everything, Preamp included, so a scene stored before a soundcheck undoes the new gains; the Level 5 run-through teaches "store over Song" as the workaround. Add a recall safe for Preamp (and later other recall filters, as on the console); if it ships, drop the run-through's Store step.
 - **Church layout preset.** Recreate the user's real console layers (channel names, order, colours, layer split) and typical processing as a loadable preset, from photos of the board.
 
 ## Open questions

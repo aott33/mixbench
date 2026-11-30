@@ -240,6 +240,24 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
    A missed event is taken back and fires again on the next pass; the tech's fixes stay. A song shorter than the events' spacing simply fires them on later passes.
 - The Learn panel's status row shows "Step n of m: label" for a lesson with steps, with the seconds left while a timed step is live.
 
+## Course Level 5: Master (`src/course/level5.ts`)
+
+Five lessons on the worship desk, in this order (layers and the vocal chain come before scenes, because a scene stores both). Meters in console units. On "Nowhere" the MC (ch 20) has no audio, so MC is checked by fader and mute only. Scenes are matched by name, first match in list order: walk `/walk/`, song `/song/`, talk `/talk|mc|speak|sermon/`.
+
+1. **Layers for the service** (`l5-service-layers`): one of layers C to F holds every stem channel and MC, with VOX 1 and MC on neighbouring strips in one bank of 8; then a layer key to that layer and Sel on VOX 1 there. A "Copy layer on A, Paste layer on {L}" hint shows while the layer holds only VOX 1 and MC.
+2. **Your vocal chain** (`l5-vocal-chain`): the latest Channel library store from VOX 1 (still in the user library) has HPF in at 80 to 150 Hz and the Comp in; a Comp entry is stored; a `reset` of VOX 1 after that store; a recall of the entry onto VOX 1 after the reset, with HPF, PEQ, Comp and pan equal to the entry; Gain set again (peak 0 to +12, no Pk, judged only on what played since the last Preamp, HPF or Gate change); the Comp entry recalled on the backing vocal (VOX 2 with a stem, else another vocal stem; skipped with none) with an equal Comp.
+3. **Scenes for the service** (`l5-service-scenes`): Walk-in, Song and Talk exist and were stored or overwritten in the lesson. Walk-in: every vocal stem muted, FX muted, a band stem open. Song: no stem muted, FX open, VOX 1 FX Send above -90 and fader -10 to +5. Talk: every stem muted, FX muted by a mute group, MC unmuted at -10 to +5 (the worship VOX group holds MC, so the vocals mute on their own keys). Mute means the channel's key or a group. The list runs Walk-in, Song, Talk, and they are recalled in that order after the last store (other recalls may come between).
+4. **Sunday run-through** (`l5-sunday-run`, `runthrough`): needs the three scenes ("Store Walk-in, Song and Talk first (lesson 3)."). Six timed steps; a missed limit fails the run ("Time ran out on {step}. Reset lesson to run it again."); hints show after 8 s.
+   1. Soundcheck (180 s, fires on a Song recall): two band stems get the hot-inputs gain (peak at +18). Pass: every stem -6 to +12, no Pk, faders -10 to +5. The tech's gains stay.
+   2. Store the fix (30 s): a store over Song.
+   3. Walk-in (30 s): Walk-in recalled, playing, the Walk-in rules hold on the live desk.
+   4. Song 1 (fires on a Song recall): a hidden fault from `runThroughFault` (edgy lead vocal, or boomy bass, no room) starting at `midSongFromS` (40 % in), baked at the recall during the clean part. The limit is the playing time to the onset plus 90 s (`StepEffect.limitS`). Pass: a change to the target's PEQ, comp or fader after the onset; the fix (edgy: the Level 3 HM rule; boomy: PEQ 3 dB down somewhere in 100 to 250 Hz); the target unmuted with its fader within 6 dB of the step start, the band kept up, no Pk. Hints never name the fault: "Something changed partway through the song. What stands out now?", then after 30 s "PAFL the lead vocal, then the bass. Open PEQ with RTA on." The scenario ends keeping the fix (`endScenarioKeep`). Scene keys say "Finish this part of the run first." while steps 1 and 4 hold the mix.
+   5. Talk (20 s, then held 3 s): the Talk rules on the live desk, by recall or mute group keys.
+   6. Song 2 (20 s to recall, then held 20 s): Song recalled, nothing muted, FX open, no Pk.
+5. **Hand it on** (`l5-hand-on`, blind): a scenario picked from hot-inputs, thin-vocal, bright-vocal, edgy-notes, vocal-lost and quiet-intro (Boomy room stays out), no title, wait lines only, 4 playing minutes from ready; on time-out the panel names the problem, never its values. Then the handover pack, in any order and also before the fix: a scenes export holding Walk-in, Song and Talk, a library export with a user Channel entry, and a progress export (asked for as cues, since blind lessons hide hints). The check stops at the download events.
+
+Timed steps: a step's `enter` may return `limitS` to time that firing in place of the step's own limit (`withRunLimit`, `liveLimitS`); `StepEnv.positionS` is the transport position at the firing.
+
 ## Performance
 
 - Target 24 channels at 48 kHz with < 30% CPU on a mid-range laptop.

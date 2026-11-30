@@ -39,6 +39,8 @@ export interface StepEnv {
   history: LessonHistory;
   /** Random in [0, 1). */
   rnd: () => number;
+  /** Transport position when the step fired, seconds (NaN or undefined when unknown). */
+  positionS?: number;
 }
 
 /** What firing a step does. All optional: a step with no effect still blocks undo past its start. */
@@ -51,6 +53,11 @@ export interface StepEffect {
   cue?: string;
   /** Anything the check needs later (the channel picked, its gain before): history.step.data. */
   data?: unknown;
+  /**
+   * This firing's limit in place of the step's `limitS`, on the step's clock. The run-through uses it to time
+   * the fix from a mid-song fault's onset: playing seconds to the onset plus the fix time.
+   */
+  limitS?: number;
 }
 
 /** What happens to the step's setup (and any carried from earlier steps) when it passes. */
@@ -118,6 +125,8 @@ export interface RunState {
   holdSinceMs: number | null;
   /** Misses on the current step. */
   misses: number;
+  /** The live step's limit set by its enter (StepEffect.limitS), else null (the step's own). */
+  limitS: number | null;
   /** Step ids missed at least once in this run. */
   missed: string[];
   /** The step whose miss text shows until it fires again. */
@@ -167,6 +176,7 @@ export function startRun(nowMs: number, eventCount = 0): RunState {
     belowAt: false,
     holdSinceMs: null,
     misses: 0,
+    limitS: null,
     missed: [],
     lastMissId: null,
     passed: [],
@@ -190,6 +200,17 @@ function arm(run: RunState, input: RunInput): void {
   run.elapsedS = 0;
   run.belowAt = false;
   run.holdSinceMs = null;
+  run.limitS = null;
+}
+
+/** The live step's limit: its firing's override (StepEffect.limitS), else its own. */
+export function liveLimitS(run: Readonly<RunState>, step: RunStep | undefined): number | undefined {
+  return run.limitS ?? step?.limitS;
+}
+
+/** Apply a firing's StepEffect.limitS to the run (the caller does this right after enter()). */
+export function withRunLimit(run: Readonly<RunState>, limitS: number | undefined): RunState {
+  return { ...run, limitS: limitS !== undefined && Number.isFinite(limitS) ? Math.max(0, limitS) : null };
 }
 
 /** Advance the run by one tick. Returns a new state and what the caller must do, in order. */
@@ -223,6 +244,7 @@ export function advanceRun(prev: Readonly<RunState>, steps: readonly RunStep[], 
       run.firedEvents = input.eventCount;
       run.elapsedS = 0;
       run.holdSinceMs = null;
+      run.limitS = null;
       if (run.lastMissId === step.id) run.lastMissId = null;
       actions.push({ type: 'fire', step: run.index });
     }
@@ -249,7 +271,8 @@ export function advanceRun(prev: Readonly<RunState>, steps: readonly RunStep[], 
   } else {
     run.holdSinceMs = null;
   }
-  if (step.limitS !== undefined && run.elapsedS >= step.limitS) {
+  const limit = liveLimitS(run, step);
+  if (limit !== undefined && run.elapsedS >= limit) {
     if ((step.onMiss ?? 'repeat') === 'fail') {
       run.phase = 'failed';
       run.failedId = step.id;
@@ -268,8 +291,9 @@ export function advanceRun(prev: Readonly<RunState>, steps: readonly RunStep[], 
 /** Seconds left on the live step's limit, or null (untimed, or not live). */
 export function secondsLeft(run: Readonly<RunState>, steps: readonly RunStep[]): number | null {
   const step = steps[run.index];
-  if (!step || run.phase !== 'live' || step.limitS === undefined) return null;
-  return Math.max(0, step.limitS - run.elapsedS);
+  const limit = liveLimitS(run, step);
+  if (!step || run.phase !== 'live' || limit === undefined) return null;
+  return Math.max(0, limit - run.elapsedS);
 }
 
 // ---- what checks and the panel see ----------------------------------------------
