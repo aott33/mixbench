@@ -49,13 +49,24 @@ export interface PanelHandlers {
   onCard(id: LearnCardId, anchor: HTMLElement): void;
   onExport(): void;
   onResetProgress(): void;
+  /** Course or Practice tab picked. */
+  onMode(mode: PanelMode): void;
 }
+
+/** Which tab the panel shows: the course lessons or the practice scenarios. */
+export type PanelMode = 'course' | 'practice';
 
 export interface PanelView {
   el: HTMLElement;
   render(m: PanelModel): void;
   setStatus(done: boolean, hint: string): void;
   setCollapsed(collapsed: boolean): void;
+  /** Show the Course or the Practice tab. */
+  setMode(mode: PanelMode): void;
+  /** Where the practice view mounts (shown only on the Practice tab). */
+  practiceHost: HTMLElement;
+  /** The collapsed tab's Not yet / Done line (the practice view sets it on its tab). */
+  setTabState(done: boolean): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -94,6 +105,23 @@ export function createPanel(h: PanelHandlers): PanelView {
   const collapse = key('‹', 'course-iconkey phead-key', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
   const close = key('×', 'course-iconkey phead-key', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
   head.append(title, collapse, close);
+
+  // Course / Practice: small keys under the header, the shown one lit like the level keys.
+  const modes = el('div', 'course-modes');
+  modes.setAttribute('role', 'tablist');
+  modes.setAttribute('aria-label', 'Learn mode');
+  const modeKeys = new Map<PanelMode, HTMLButtonElement>();
+  for (const [m, label] of [['course', 'Course'], ['practice', 'Practice']] as const) {
+    const b = el('button', 'course-mode', label);
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.dataset['testid'] = `course-tab-${m}`;
+    b.addEventListener('click', () => h.onMode(m));
+    modeKeys.set(m, b);
+    modes.appendChild(b);
+  }
+  const practiceHost = el('div', 'course-practice');
+  practiceHost.dataset['testid'] = 'practice';
 
   const body = el('div', 'course-body');
   const levelRow = el('div', 'course-levelrow');
@@ -163,10 +191,30 @@ export function createPanel(h: PanelHandlers): PanelView {
   const resetAll = key('Reset progress', 'course-key course-key-quiet', () => h.onResetProgress(), { testid: 'course-reset-progress' });
   foot.append(reset, spacer, exp, resetAll);
 
-  root.append(tab, head, body, live, foot);
+  root.append(tab, head, modes, body, live, practiceHost, foot);
 
   let shownDone: boolean | null = null;
   let shownHint = '';
+  let mode: PanelMode = 'course';
+  let isCollapsed = false;
+  const applyVisibility = (): void => {
+    const course = mode === 'course' && !isCollapsed;
+    modes.hidden = isCollapsed;
+    body.hidden = !course;
+    live.hidden = !course || lessonBox.hidden;
+    reset.hidden = mode !== 'course' || lessonBox.hidden;
+    practiceHost.hidden = isCollapsed || mode !== 'practice';
+    foot.hidden = !course; // progress keys belong to the course
+    for (const [m, b] of modeKeys) {
+      b.classList.toggle('is-shown', m === mode);
+      b.setAttribute('aria-selected', String(m === mode));
+    }
+  };
+  const setTabState = (done: boolean): void => {
+    tabState.textContent = done ? 'Done' : 'Not yet';
+    tabState.classList.toggle('is-done', done);
+  };
+  applyVisibility();
 
   return {
     el: root,
@@ -196,8 +244,7 @@ export function createPanel(h: PanelHandlers): PanelView {
         m.skipped === 1
           ? '1 earlier lesson is not done yet. You can carry on.'
           : `${m.skipped} earlier lessons are not done yet. You can carry on.`;
-      live.hidden = lessonBox.hidden;
-      reset.hidden = lessonBox.hidden;
+      applyVisibility();
       locked.hidden = m.unlocked && !!m.lesson;
       steps.hidden = !m.unlocked || m.rows.length === 0;
 
@@ -258,8 +305,7 @@ export function createPanel(h: PanelHandlers): PanelView {
         shownDone = done;
         state.textContent = done ? 'Done' : 'Not yet';
         state.classList.toggle('is-done', done);
-        tabState.textContent = done ? 'Done' : 'Not yet';
-        tabState.classList.toggle('is-done', done);
+        if (mode === 'course') setTabState(done);
       }
       if (hintText !== shownHint) {
         shownHint = hintText;
@@ -269,12 +315,19 @@ export function createPanel(h: PanelHandlers): PanelView {
     },
     setCollapsed(collapsed) {
       root.classList.toggle('is-collapsed', collapsed);
+      isCollapsed = collapsed;
       head.hidden = collapsed;
-      body.hidden = collapsed;
-      live.hidden = collapsed || lessonBox.hidden;
-      foot.hidden = collapsed;
       tab.hidden = !collapsed;
+      applyVisibility();
     },
+    setMode(m) {
+      if (m === mode) return;
+      mode = m;
+      if (m === 'course') shownDone = null; // the course's next setStatus repaints the collapsed tab
+      applyVisibility();
+    },
+    practiceHost,
+    setTabState,
   };
 }
 

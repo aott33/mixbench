@@ -96,3 +96,38 @@ describe('progress', () => {
     expect(progressFileName(now)).toBe('mixbench-course-2026-11-30.json');
   });
 });
+
+import { isScenarioDone, markScenarioDone, SCENARIO_IDS } from '../../src/course/progress';
+
+describe('scenario completions', () => {
+  it('marks a scenario once and keeps it through save and load', () => {
+    const s = memStorage();
+    const p = emptyProgress();
+    expect(p.scenarios).toEqual({});
+    expect(markScenarioDone(p, 'boomy-room', new Date('2026-11-30T10:00:00Z'))).toBe(true);
+    expect(markScenarioDone(p, 'boomy-room')).toBe(false);
+    saveProgress(p, s);
+    const back = loadProgress(s);
+    expect(isScenarioDone(back, 'boomy-room')).toBe(true);
+    expect(back.scenarios['boomy-room']).toBe('2026-11-30T10:00:00.000Z');
+  });
+
+  it('parsing is tolerant: older documents and bad entries', () => {
+    expect(parseProgress(JSON.stringify({ v: 1, done: {}, lesson: null })).scenarios).toEqual({});
+    const p = parseProgress(JSON.stringify({ v: 1, done: {}, scenarios: { 'thin-vocal': '2026-01-01', nope: '2026-01-01', 'hot-inputs': 3 } }));
+    expect(p.scenarios).toEqual({ 'thin-vocal': '2026-01-01' });
+    expect(parseProgress(JSON.stringify({ v: 1, scenarios: [1, 2] })).scenarios).toEqual({});
+    expect(parseProgress(JSON.stringify({ scenarios: { 'thin-vocal': 'x' } })).v).toBe(1);
+  });
+
+  it('the export carries them', () => {
+    const p = emptyProgress();
+    markScenarioDone(p, 'vocal-lost', new Date('2026-11-30T10:00:00Z'));
+    expect(exportProgress(p).scenarios).toEqual({ 'vocal-lost': '2026-11-30T10:00:00.000Z' });
+    expect(exportProgress(p).version).toBe(1);
+  });
+
+  it('knows every scenario id', () => {
+    expect(SCENARIO_IDS).toHaveLength(7);
+  });
+});

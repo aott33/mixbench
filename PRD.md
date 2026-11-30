@@ -67,13 +67,12 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 | M1 | Audio engine, stem loading, 48 channels on layers A-F, faders, mute, pan, meters, Main LR, transport | Done |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor pages with graphs and GR meter | Done |
 | M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups | Done. Not built: 8-channel processing overview, assignable layers in the UI, side-chain filters and comp parallel path in the UI |
-| M4 | Practice scenarios, room simulation, hints, Learn cards | Learn cards done; the rest open |
-| M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 and 2 |
+| M4 | Practice scenarios, room simulation, hints, Learn cards | Done |
+| M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 to 3 |
 
 ## Backlog
 
-- **Training course, levels 3 to 5.** The Learn panel (Learn key, L) has levels 1 Newcomer and 2 Beginner: short lessons checked live by the app, level unlock, progress saved locally with export and reset (`src/course/`, `src/ui/course/`). To come: 3 Intermediate (EQ, compression, gate, a balanced mix), 4 Advanced (problem songs, room issues, vocal clarity, quick fixes), 5 Master (full Sunday run-through, scenes, libraries, training others).
-- **Practice scenarios and room simulation.** See SPEC.md "Practice scenarios".
+- **Training course, levels 3 to 5.** The Learn panel (Learn key, L) has levels 1 Newcomer, 2 Beginner and 3 Intermediate (run on practice scenarios): short lessons checked live by the app, level unlock, progress saved locally with export and reset (`src/course/`, `src/ui/course/`). To come: 4 Advanced (gate, problem songs, room issues, vocal clarity, quick fixes), 5 Master (full Sunday run-through, scenes, libraries, training others).
 - **Hosted song library.** Song packs (JSON manifest, stems downloaded and kept in Cache Storage) are built; loading from a link works today. To come: hosting licence-clean content on static object storage with CORS (e.g. Cloudflare R2), compressed to Opus/MP3, never in this repo. Creative Commons sources or recordings the church band agrees to share. Cambridge MT redistribution terms are unverified; do not host their stems without confirming.
 - **Reopen last stems folder.** In Chrome and Edge, remember the last loaded folder via the File System Access API so one click plus a permission prompt reloads it. Other browsers keep the normal Load buttons.
 - **Feedback without GitHub.** Bug and Feature open a popup form in the app instead of GitHub's issue page. A small Cloudflare Worker (free tier) files the GitHub issue with a token scoped to issues on this repo, with Turnstile and a length limit against spam. The popup says reports are public and asks for no personal details; no email field. Needs a Cloudflare account and a fine-grained token from the owner. Fallback if not: a form service that emails reports. Not urgent.

@@ -16,7 +16,7 @@ function emptyChannelMeters(): ChannelMeters {
     inPeakDb: -Infinity,
     inHoldDb: -Infinity,
     inRmsDb: -Infinity,
-    outPeakDb: -Infinity,
+    outPeakDb: -Infinity, outRmsDb: -Infinity,
     compInDb: -Infinity,
     compGrDb: 0,
     gateOpen: true,

@@ -49,6 +49,8 @@ export function restore(raw: unknown, current: Readonly<AppState>, loadedStems: 
   if (typeof layer === 'number' && Number.isInteger(layer) && layer >= 0 && layer < res.state.mix.layers.length) res.state.ui.layer = layer;
   if (TABS.includes(ui['tab'] as ScreenTab)) res.state.ui.tab = ui['tab'] as ScreenTab;
   if (VIEW_MODES.includes(ui['viewMode'] as ViewMode)) res.state.ui.viewMode = ui['viewMode'] as ViewMode;
+  // A scenario is never saved; a restored mix never starts one (older saves have no such field either).
+  res.state.scenario = null;
   return res;
 }
 
@@ -83,6 +85,11 @@ export interface AutosaveOptions {
   /** Document (visibilitychange) and window (pagehide) to listen on; null in tests. */
   doc?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'> | null;
   win?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null;
+  /**
+   * The state to write (default: the store's). main.ts passes the scenario controller's stateToSave so a
+   * running practice scenario or lesson setup writes the user's own mix.
+   */
+  source?: () => Readonly<AppState>;
 }
 
 export interface Autosave {
@@ -107,6 +114,7 @@ export function installAutosave(store: StoreLike, exportOpts: ExportOptions, opt
   const clearI = opts.clearInterval ?? ((id) => clearInterval(id as ReturnType<typeof setInterval>));
   const doc = opts.doc === undefined ? (typeof document === 'undefined' ? null : document) : opts.doc;
   const win = opts.win === undefined ? (typeof window === 'undefined' ? null : window) : opts.win;
+  const source = opts.source ?? (() => store.get());
   let dirty = false;
   const unsub = store.subscribe((st, prev) => {
     if (dirty) return;
@@ -121,7 +129,7 @@ export function installAutosave(store: StoreLike, exportOpts: ExportOptions, opt
   const flush = (): boolean => {
     if (!dirty) return false;
     dirty = false;
-    return write(snapshot(store.get(), exportOpts));
+    return write(snapshot(source(), exportOpts));
   };
   const timer = setI(flush, every);
   const onHide = (): void => {

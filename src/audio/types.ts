@@ -1,5 +1,6 @@
 // Contract between the audio engine, worklets and UI. The UI never touches AudioNodes.
 import type { CompState, GateState } from '../state/model';
+import type { PhraseMap, ScenarioStatus } from '../scenarios/types';
 
 // ---- Worklet protocol -------------------------------------------------------
 
@@ -57,6 +58,7 @@ export interface ChannelMeters {
   inHoldDb: number;
   inRmsDb: number;
   outPeakDb: number; // post-fader
+  outRmsDb: number; // post-fader RMS (power sum of L and R for stereo)
   compInDb: number;
   compGrDb: number;
   gateOpen: boolean;
@@ -116,4 +118,21 @@ export interface EngineApi {
   spectrumBinHz(): number;
   /** Drop the analyser tap now (RTA switched off, PEQ page closed) instead of after the idle timeout. */
   releaseSpectrum(): void;
+  // Scenario members are optional only so the FakeEngines in src/ui/*/dev.ts still compile; Engine has them all.
+  /** Progress of analysing/baking the current scenario's target stem ('idle' with no scenario). */
+  readonly scenarioStatus?: ScenarioStatus;
+  /** Subscribe to scenarioStatus changes. Returns an unsubscribe function. */
+  onScenarioStatus?(cb: (status: ScenarioStatus) => void): () => void;
+  /**
+   * Phrase map of the current scenario target's clean stem, or null (no target, not ready yet).
+   * With a soft-dip fault, `soft` is the set of phrases the fault dips.
+   */
+  scenarioPhrases?(): PhraseMap | null;
+  /**
+   * Input meter reading (dBFS, as ChannelMeters.inPeakDb) of this stem's clean peak with the preamp
+   * at 0 dB, trim and pad off. Null for an unknown stem.
+   */
+  inputPeakAtUnityDb?(stemId: string): number | null;
+  /** True while a scenario room preset is colouring Main LR (not PAFL). */
+  readonly roomActive?: boolean;
 }

@@ -1,5 +1,14 @@
 // Course progress: which lessons are done and when. localStorage, no personal data.
 import { LESSONS, LEVELS, lessonsOf, type LevelDef } from './levels';
+import type { ScenarioId } from '../scenarios/types';
+
+/** Every practice scenario id (for tolerant parsing of saved completions). */
+// A Record so the compiler flags a scenario id added to the union but missing here.
+const SCENARIO_ID_SET: Record<ScenarioId, true> = {
+  'hot-inputs': true, 'boomy-room': true, 'vocal-lost': true, 'thin-vocal': true, 'edgy-notes': true, 'quiet-intro': true, 'bright-vocal': true,
+};
+export const SCENARIO_IDS = Object.keys(SCENARIO_ID_SET) as ScenarioId[];
+const isScenarioId = (id: string): id is ScenarioId => (SCENARIO_IDS as readonly string[]).includes(id);
 
 export const PROGRESS_KEY = 'mixbench.course.v1';
 
@@ -9,6 +18,8 @@ export interface CourseProgress {
   done: Record<string, string>;
   /** Lesson shown when the panel opens next. */
   lesson: string | null;
+  /** Practice scenario id -> ISO date when it was first passed (outside the course too). */
+  scenarios: Partial<Record<ScenarioId, string>>;
 }
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -22,7 +33,7 @@ function defaultStorage(): StorageLike | null {
 }
 
 export function emptyProgress(): CourseProgress {
-  return { v: 1, done: {}, lesson: null };
+  return { v: 1, done: {}, lesson: null, scenarios: {} };
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -39,6 +50,11 @@ export function parseProgress(text: string | null): CourseProgress {
     if (isRecord(raw['done'])) {
       for (const [id, at] of Object.entries(raw['done'])) {
         if (typeof at === 'string' && LESSONS.some((l) => l.id === id)) out.done[id] = at;
+      }
+    }
+    if (isRecord(raw['scenarios'])) {
+      for (const [id, at] of Object.entries(raw['scenarios'])) {
+        if (typeof at === 'string' && isScenarioId(id)) out.scenarios[id] = at;
       }
     }
     if (typeof raw['lesson'] === 'string' && LESSONS.some((l) => l.id === raw['lesson'])) out.lesson = raw['lesson'];
@@ -88,6 +104,17 @@ export function clearDone(p: CourseProgress, lessonId: string): void {
   delete p.done[lessonId];
 }
 
+export function isScenarioDone(p: CourseProgress, id: ScenarioId): boolean {
+  return id in p.scenarios;
+}
+
+/** Mark a practice scenario passed (first time only). Returns true when it was not passed before. */
+export function markScenarioDone(p: CourseProgress, id: ScenarioId, now: Date = new Date()): boolean {
+  if (isScenarioDone(p, id)) return false;
+  p.scenarios[id] = now.toISOString();
+  return true;
+}
+
 /** Lessons done in a level, out of its total. */
 export function levelCount(p: CourseProgress, level: number): { done: number; total: number } {
   const ls = lessonsOf(level);
@@ -121,6 +148,8 @@ export interface ProgressExport {
   exportedAt: string;
   levels: Array<{ level: number; title: string; complete: boolean; completedAt: string | null; done: number; total: number }>;
   lessons: Array<{ id: string; level: number; title: string; done: boolean; doneAt: string | null }>;
+  /** Practice scenarios passed: id -> ISO date. */
+  scenarios: Partial<Record<ScenarioId, string>>;
 }
 
 /** Export document: levels, lessons, dates. No names, no audio, nothing personal. */
@@ -134,6 +163,7 @@ export function exportProgress(p: CourseProgress, now: Date = new Date()): Progr
       return { level: lv.level, title: lv.title, complete: levelComplete(p, lv.level), completedAt: levelCompletedAt(p, lv.level), done: c.done, total: c.total };
     }),
     lessons: LESSONS.map((l) => ({ id: l.id, level: l.level, title: l.title, done: isDone(p, l.id), doneAt: p.done[l.id] ?? null })),
+    scenarios: { ...p.scenarios },
   };
 }
 

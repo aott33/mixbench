@@ -37,6 +37,12 @@ function meters(peaks: Record<number, number>, span = 10): MeterHistory {
     maxPeak: (ch) => peaks[ch] ?? -Infinity,
     hitPk: (ch) => (peaks[ch] ?? -Infinity) >= 15,
     span: () => span,
+    framesIn: () => [],
+    framesSeconds: () => 0,
+    medianGr: () => NaN,
+    levelDb: () => -Infinity,
+    bandLevelDb: () => -Infinity,
+    lastChangeMs: () => -Infinity,
   };
 }
 const quiet = meters({}, 0);
@@ -48,7 +54,7 @@ describe('course data', () => {
     expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
     expect(lessonsOf(1)).toHaveLength(4);
     expect(lessonsOf(2)).toHaveLength(5);
-    expect(lessonsOf(3)).toHaveLength(0);
+    expect(lessonsOf(3)).toHaveLength(5);
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
     for (const l of LESSONS) {
       const lines = l.intro.split('\n');

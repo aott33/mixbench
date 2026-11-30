@@ -20,6 +20,8 @@ import { mountNowLoaded, mountSongsButton } from '../songs';
 import { isZipFile } from '../../songs/zip';
 import { openShortcuts } from '../shortcuts';
 import { isCourseOpen, onCourseOpen, toggleCoursePanel } from '../course';
+import { blockedReason } from '../../scenarios/controller';
+import { roomChipText } from '../practice/roomchip';
 
 export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, FLAC, MP3, OGG, M4A, AIFF, or a zip of them.';
 
@@ -270,6 +272,13 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   paflChip.append(paflText);
   bar.appendChild(paflChip);
 
+  // ---- Room sim chip (visible while a practice scenario has a room on Main LR) ----
+  const roomChip = document.createElement('div');
+  roomChip.className = 'tb-pafl tb-room';
+  roomChip.dataset['testid'] = 'room-chip';
+  roomChip.hidden = true;
+  bar.appendChild(roomChip);
+
   // ---- hidden file inputs (the Songs dialog and tests use them) ----
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
@@ -462,17 +471,25 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const redoItem = menuItem('Redo', 'Ctrl+Shift+Z', () => {
     if (!store.redo()) toast('Nothing to redo', { duration: 1500, id: 'history' });
   });
+  /** A practice scenario or lesson setup owns the mix: New mix, Import and desk presets wait. */
+  const blocked = (): boolean => {
+    const why = blockedReason(store);
+    if (why) toast(why, { duration: 2500, id: 'practice-blocked' });
+    return why !== null;
+  };
   if (io) {
     heading('Mix');
     const { newMix, forgetLastSong } = io;
     if (newMix) {
       const newItem = menuItem('New mix', '', () => {
+        if (blocked()) return;
         toast('Reset every channel to the desk defaults? Stems stay.', {
           duration: null,
           id: 'new-mix',
           action: {
             label: 'Apply',
             onClick: () => {
+              if (blocked()) return;
               newMix();
               toast('New mix', { variant: 'success', duration: 2500, id: 'new-mix' });
             },
@@ -491,12 +508,14 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       }
     });
     exportItem.dataset['testid'] = 'export-mix';
-    const importItem = menuItem('Import mix…', '', () => importInput.click());
+    const importItem = menuItem('Import mix…', '', () => {
+      if (!blocked()) importInput.click();
+    });
     importItem.dataset['testid'] = 'import-mix';
     importInput.addEventListener('change', () => {
       const f = importInput.files?.[0];
       importInput.value = '';
-      if (!f) return;
+      if (!f || blocked()) return;
       void (async () => {
         try {
           const text = await f.text();
@@ -534,11 +553,13 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   heading('Desk preset');
   const presetItems = new Map<string, HTMLButtonElement>();
   const applyDesk = (p: DeskPreset): void => {
+    if (blocked()) return;
     store.update((d) => applyPreset(d, p), { coalesce: false });
     toast(`Desk: ${p.title}`, { variant: 'success', id: 'desk' });
   };
   for (const p of DESK_PRESETS) {
     const item = menuItem(p.title, '', () => {
+      if (blocked()) return;
       if (currentPresetId(store.get().mix) === p.id) {
         toast(`The desk already shows ${p.title}.`, { duration: 2500, id: 'desk' });
         return;
@@ -668,6 +689,11 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       shownChip = chip;
       paflChip.hidden = chip === '';
       paflText.textContent = chip;
+    }
+    const room = roomChipText(st);
+    if (roomChip.textContent !== room) {
+      roomChip.textContent = room;
+      roomChip.hidden = room === '';
     }
     play.setActive(st.transport.playing);
     play.setLabel(st.transport.playing ? '❚❚' : '▶︎');

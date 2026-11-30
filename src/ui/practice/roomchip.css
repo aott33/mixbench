@@ -1,0 +1,2 @@
+/* Same shape as the PAFL chip (.tb-pafl in topbar.css), lit in the Learn accent. */
+.tb-pafl.tb-room { background: var(--lit-sel); color: var(--lit-sel-fg); }

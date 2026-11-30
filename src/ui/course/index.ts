@@ -16,7 +16,7 @@ import {
   type Lesson,
   type LessonHistory,
 } from '../../course/levels';
-import { MeterMonitor } from '../../course/monitor';
+import { MeterMonitor, MONITOR_SECONDS, SCENARIO_MONITOR_SECONDS } from '../../course/monitor';
 import {
   clearDone,
   clearStoredProgress,
@@ -36,7 +36,10 @@ import { toast } from '../toast';
 import { openSongsDialog } from '../songs';
 import { addTestSignal } from '../testsignal';
 import { openLearnCard } from '../learn/learn';
-import { createPanel, type PanelModel, type PanelView } from './panel';
+import { createPanel, type PanelMode, type PanelModel, type PanelView } from './panel';
+import { createPractice } from '../practice/practice';
+import { endLessonSetup, endScenario, startLessonSetup, startScenario } from '../../scenarios/controller';
+import { buildScenario, type ScenarioCheckCtx } from '../../scenarios/checks';
 
 /** Hint shows after this long with no progress on the lesson. */
 export const HINT_AFTER_MS = 20_000;
@@ -60,6 +63,8 @@ export interface CourseApi {
   progress(): CourseProgress;
   /** Run the check now (tests). */
   evaluate(): void;
+  /** Hint from the last check, '' when done or none (tests). */
+  lastHint(): string;
 }
 
 type OpenListener = (open: boolean) => void;
@@ -119,17 +124,26 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   let restoring = false;
   let hintSince = 0;
   let lastHint = '';
+  let lastCheckHint = '';
   let renderKey = '';
 
   const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const lesson = (): Lesson | null => (lessonId ? (lessonById(lessonId) ?? null) : null);
-  const history = (): LessonHistory => ({ events, target: hot?.ch ?? null });
+  // Level 3: the scenario the lesson started, with its check context.
+  let courseCtx: ScenarioCheckCtx | null = null;
+  const history = (): LessonHistory => ({
+    events,
+    target: hot?.ch ?? null,
+    scenario: courseCtx ? { ...courseCtx, phrases: engine.scenarioPhrases?.() ?? null } : null,
+  });
 
   const emitOpen = (): void => {
     for (const l of openListeners) l(open);
   };
 
-  // ---- lesson 4: one hot channel ----
+  // ---- lesson setup: one hot channel (Read the meters) ----
+  // Runs through the scenario controller, so autosave keeps the user's own gain and a reload never brings
+  // the hot channel back; ending it takes the boost out unless the tech changed that gain.
   const setupHot = (): void => {
     const l = lesson();
     if (!l?.hotChannel || hot) return;
@@ -139,34 +153,55 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     const orig = st.mix.channels[ch]!.preamp.gainDb;
     const set = hotGain(orig);
     hot = { ch, orig, set };
-    store.update((d) => (d.mix.channels[ch]!.preamp.gainDb = set), { history: false });
+    startLessonSetup(store, (mix) => (mix.channels[ch]!.preamp.gainDb = set));
   };
   const restoreHot = (): void => {
     if (!hot) return;
-    const { ch, orig, set } = hot;
     hot = null;
     restoring = true; // the store listener must not heat a new channel on this change
     try {
-      store.update(
-        (d) => {
-          const c = d.mix.channels[ch];
-          if (c && c.preamp.gainDb === set) c.preamp.gainDb = orig; // leave a gain the tech changed
-        },
-        { history: false },
-      );
+      endLessonSetup(store);
     } finally {
       restoring = false;
     }
+  };
+
+  // ---- lesson setup: Level 3 runs its practice scenario (needs a song; retried when one loads) ----
+  const setupScenario = (): void => {
+    const l = lesson();
+    if (!l?.scenario || courseCtx) return;
+    const st = store.get();
+    if (!hasSong(st)) return;
+    if (st.scenario) endScenario(store);
+    const built = buildScenario(l.scenario, store.get(), engine, 'course');
+    if (!built.ok) return;
+    courseCtx = built.ctx;
+    startScenario(store, built.setup ? { state: built.state, setup: built.setup } : { state: built.state });
+    if (built.ctx.target !== null) monitor.stamps.touch(built.ctx.target);
   };
 
   const beginLesson = (): void => {
     events = [];
     hintSince = now();
     lastHint = '';
+    // Scenario checks look at dynamics over several phrases; the other lessons keep the short window.
+    const seconds = lesson()?.scenario ? SCENARIO_MONITOR_SECONDS : MONITOR_SECONDS;
+    if (monitor.seconds !== seconds) monitor.resize(seconds);
     setupHot();
+    setupScenario();
   };
+  let leaving = false;
   const endLesson = (): void => {
     restoreHot();
+    // A scenario the course started ends with its lesson (a practice one started elsewhere stays).
+    // `leaving` stops the store listener from starting it again before the lesson changes.
+    leaving = true;
+    try {
+      if (store.get().scenario?.origin === 'course') endScenario(store);
+    } finally {
+      leaving = false;
+      courseCtx = null;
+    }
   };
 
   // ---- model ----
@@ -253,6 +288,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       downloadJson(name, exportProgress(progress));
       toast(`Exported ${name}`, { variant: 'success' });
     },
+    onMode: (m) => setMode(m),
     onResetProgress: () => {
       toast('Reset course progress?', {
         duration: null,
@@ -275,6 +311,26 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   });
   region.appendChild(view.el);
 
+  // ---- Course / Practice tabs: one runs at a time ----
+  let mode: PanelMode = 'course';
+  const practice = createPractice({ store, engine, monitor, progress: () => progress, setTabState: (d) => view.setTabState(d) });
+  view.practiceHost.appendChild(practice.el);
+  function setMode(m: PanelMode): void {
+    if (m === mode) return;
+    mode = m;
+    view.setMode(m);
+    if (m === 'practice') {
+      if (open) endLesson();
+      practice.setShown(open);
+    } else {
+      practice.setShown(false); // ends a running practice scenario
+      if (open) {
+        beginLesson();
+        renderFull();
+      }
+    }
+  }
+
   const renderFull = (): void => {
     const st = store.get();
     const m = model(st);
@@ -295,7 +351,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
 
   // ---- the live check ----
   function evaluate(force = false): void {
-    if (!open && !force) return;
+    if (mode !== 'course' || (!open && !force)) return;
     const l = lesson();
     if (!l) return;
     const st = store.get();
@@ -304,6 +360,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       return;
     }
     const res = l.check(st, monitor, history());
+    lastCheckHint = res.done ? '' : (res.hint ?? '');
     const t = now();
     const hint = res.done ? '' : (res.hint ?? '');
     if (hint !== lastHint) {
@@ -332,13 +389,15 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       root.classList.add('course-open');
       root.classList.remove('course-collapsed');
       view.setCollapsed(false);
-      beginLesson();
+      if (mode === 'course') beginLesson();
+      else practice.setShown(true);
       renderFull();
       emitOpen();
     },
     close() {
       if (!open) return;
       open = false;
+      practice.setShown(false);
       endLesson();
       root.classList.remove('course-open', 'course-collapsed');
       emitOpen();
@@ -358,6 +417,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     selectLesson(id) {
       const l = lessonById(id);
       if (!l) return;
+      if (mode === 'practice') setMode('course');
       if (l.id !== lessonId) {
         endLesson();
         lessonId = l.id;
@@ -371,23 +431,31 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     currentLesson: () => lessonId,
     progress: () => progress,
     evaluate: () => evaluate(true),
+    lastHint: () => lastCheckHint,
   };
   api = ctl;
 
   // Events and re-renders follow the store while a lesson is open.
   store.subscribe((st, prev) => {
-    if (!open) return;
+    monitor.stamps.observe(st, prev); // "since" for scenario checks: only frames after the last comp/fader/PEQ move
+    if (!open || mode !== 'course') return;
     events.push(...diffEvents(prev, st));
     if (events.length > 2000) events.splice(0, events.length - 2000);
     if (!hot && !restoring && lesson()?.hotChannel) setupHot();
+    // A course scenario that ended on its own (new song) starts again on the new desk.
+    if (!leaving) {
+      if (courseCtx && !st.scenario) courseCtx = null;
+      if (!courseCtx && lesson()?.scenario) setupScenario();
+    }
     renderIfChanged();
     evaluate();
   });
 
   // Meter history at ~10 Hz, and the check with it.
   setInterval(() => {
-    monitor.sample(now() / 1000, engine.meters, store.get().transport.playing);
-    evaluate();
+    monitor.sample(now() / 1000, engine.meters, store.get().transport.playing, engine.position());
+    if (mode === 'practice') practice.evaluate();
+    else evaluate();
   }, TICK_MS);
 
   // L toggles the panel; Esc collapses it (after the other Esc jobs).

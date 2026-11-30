@@ -1,3 +1,4 @@
+import type { ScenarioState } from '../scenarios/types';
 // Mix data types. Dynamics thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { MuteGroup } from './mutegroups';
 import { defaultLayers, type Layers } from './layers';
@@ -152,6 +153,8 @@ export interface AppState {
   mix: MixState;
   transport: TransportState;
   ui: UiState;
+  /** Running practice scenario; outside `mix` so it never reaches undo, autosave, scenes or mix files. */
+  scenario: ScenarioState | null;
 }
 
 /** Input channels (the console has 48). The surface shows 24 per layer, 6 layers. */
@@ -225,5 +228,6 @@ export function defaultAppState(): AppState {
       screen: 'processing',
       rta: true,
     },
+    scenario: null,
   };
 }
