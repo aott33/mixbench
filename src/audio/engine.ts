@@ -188,7 +188,9 @@ export class Engine implements EngineApi {
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      // 'playback' asks for a larger buffer. A few tens of ms of extra delay is
+      // fine for mixing practice and avoids dropouts when the page is busy drawing.
+      this.ctx = new AudioContext({ latencyHint: 'playback' });
       // Created outside a user gesture (e.g. for decoding) it must stay silent
       // until start(); suspending is a no-op if the browser already blocked it.
       if (!this._started) void this.ctx.suspend().catch(() => undefined);
