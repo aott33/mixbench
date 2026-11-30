@@ -5,6 +5,7 @@
   --strip-gap: 4px;
   --strip-pad: 5px;
   --strip-min: 64px;
+  --layer-w: 56px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -36,6 +37,8 @@
   flex: none;
 }
 .arm-key.cbtn { min-width: 50px; padding: 0 8px; }
+/* Copy sits over the layer keys: same width, same left edge. */
+.arm-key-copy.cbtn { width: var(--layer-w); min-width: 0; padding: 0; }
 /* Reset is destructive: red tint while unlit, solid red when armed. */
 .arm-key-reset.cbtn { color: color-mix(in srgb, var(--lit-mute) 70%, var(--text)); border-color: rgba(229, 72, 77, 0.45); }
 .arm-key-reset.cbtn:hover { border-color: var(--lit-mute); }
@@ -63,7 +66,7 @@
   flex-direction: column;
   gap: 6px;
   flex: none;
-  width: 56px;
+  width: var(--layer-w);
   min-height: 0;
 }
 .layer-keys {
