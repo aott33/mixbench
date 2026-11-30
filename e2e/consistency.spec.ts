@@ -154,10 +154,12 @@ for (const size of SIZES) {
 
   test(`short labels are not cut with an ellipsis at ${size.width}x${size.height}`, async ({ page }) => {
     await openWithBand(page, size);
-    for (const tab of ['peq', 'comp', 'preamp', 'gate', 'hpf']) {
-      await setUi(page, 'balanced', tab);
-      await page.waitForTimeout(50);
-      expect(await page.evaluate(truncatedLabels), `balanced/${tab}`).toEqual([]);
+    for (const mode of ['balanced', 'process'] as const) {
+      for (const tab of ['peq', 'comp', 'preamp', 'gate', 'hpf']) {
+        await setUi(page, mode, tab);
+        await page.waitForTimeout(50);
+        expect(await page.evaluate(truncatedLabels), `${mode}/${tab}`).toEqual([]);
+      }
     }
   });
 

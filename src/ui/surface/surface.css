@@ -310,6 +310,8 @@
 @container (max-width: 60px) {
   .strip-head { padding: 0 2px; }
   .strip-name { font-size: 10px; letter-spacing: -0.02em; padding: 0 1px; }
+  /* The PAFL key's print does not fit beside its lamp: the lamp alone shows the state. */
+  .mode-process .strip-pafl-label { display: none; }
 }
 
 /* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights

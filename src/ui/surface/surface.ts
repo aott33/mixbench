@@ -156,6 +156,7 @@ class Strip {
       variant: 'pafl',
       toggle: true,
       className: 'strip-pafl',
+      ariaLabel: 'PAFL', // the printed label hides in narrow process-view strips (lamp only)
       onClick: () => {
         const id = this.chId;
         if (id < 0) return;
@@ -164,6 +165,10 @@ class Strip {
         });
       },
     });
+    const paflLabel = document.createElement('span');
+    paflLabel.className = 'strip-pafl-label';
+    paflLabel.textContent = 'PAFL';
+    this.pafl.el.replaceChildren(paflLabel);
     keys.append(this.mute.el, this.sel.el, this.pafl.el);
 
     // Pk / signal LED pair, as beside the console's fader.

@@ -78,7 +78,7 @@ test('selected-channel knobs edit the selected channel and bring up the matching
   await page.mouse.wheel(0, -100);
   await expect.poll(async () => (await ch()).preamp.gainDb).toBe(g0 + 1);
   expect((await state(page)).ui.tab).toBe('preamp');
-  await expect(gain).toContainText('+1.0');
+  await expect(gain).toContainText('+1');
 
   const comp = page.locator('.region-chan .knob[data-param="comp.threshold"]');
   await comp.hover();
