@@ -1,5 +1,5 @@
 // Scenes: whole-desk snapshots in an ordered list with a current pointer. Pure list ops and file format; SceneList adds persistence.
-import { defaultAppState, type AppState } from './model';
+import { defaultAppState, type AppState, type MixState } from './model';
 import { exportMix, importMix, MIX_FILE_APP, type MixFile } from './serialize';
 import { diffPaths } from './store';
 import { KEYS, readJson, writeJson } from './storage';
@@ -91,13 +91,37 @@ export function moveScene(scenes: readonly Scene[], id: string, dir: 1 | -1): Sc
 }
 
 /**
- * True when the desk differs from the scene. PAFL keys are not part of a scene,
- * so they are ignored.
+ * The mix a recall leaves on the desk: the scene's mix with the desk's recall
+ * safes kept (the safes themselves are never recalled). With the Preamp safe on,
+ * every channel keeps its Gain, Trim, Pad and Pol.
+ */
+export function recallMix(desk: Readonly<MixState>, scene: Readonly<MixState>): MixState {
+  const out = structuredClone(scene) as MixState;
+  out.recallSafe = { ...desk.recallSafe };
+  if (desk.recallSafe.preamp) {
+    out.channels.forEach((c, i) => {
+      const keep = desk.channels[i];
+      if (keep) c.preamp = { ...keep.preamp };
+    });
+  }
+  return out;
+}
+
+/**
+ * True when the desk differs from the scene. PAFL keys and the recall safes are
+ * not recalled, so they are ignored; so is the Preamp while its safe is on.
  */
 export function sceneDiffers(state: Readonly<AppState>, scene: Scene): boolean {
   const now = exportMix(state).mix;
   const then = scene.mix.mix;
-  const strip = (m: MixFile['mix']): MixFile['mix'] => ({ ...m, channels: m.channels.map((c) => ({ ...c, pafl: false })) });
+  const safePreamp = state.mix.recallSafe.preamp;
+  const strip = (m: MixFile['mix']): MixFile['mix'] => {
+    const { recallSafe: _safe, ...rest } = m;
+    return {
+      ...rest,
+      channels: m.channels.map((c) => ({ ...c, pafl: false, ...(safePreamp ? { preamp: { gainDb: 0, trimDb: 0, pad: false, polarity: false } } : {}) })),
+    };
+  };
   return diffPaths(strip(now), strip(then)).length > 0;
 }
 

@@ -16,6 +16,7 @@ import {
   mcChannel,
   pickSoundcheckHot,
   PRECONDITION_CUE,
+  SAFE_CUE,
   RUNTHROUGH_STEPS,
   secondsToOnset,
   selOnLayer,
@@ -121,10 +122,10 @@ describe('Level 5 data', () => {
     );
   });
 
-  it('run-through: six timed steps that fail on a miss; hand it on: blind, pool without Boomy room', () => {
+  it('run-through: five timed steps that fail on a miss; hand it on: blind, pool without Boomy room', () => {
     const run = lessonById('l5-sunday-run')!;
     expect(run.runthrough).toBe(true);
-    expect(run.steps?.map((s) => s.label)).toEqual(['Soundcheck', 'Store the fix', 'Walk-in', 'Song 1', 'Talk', 'Song 2']);
+    expect(run.steps?.map((s) => s.label)).toEqual(['Soundcheck', 'Walk-in', 'Song 1', 'Talk', 'Song 2']);
     expect(run.steps?.every((s) => s.limitS !== undefined && s.onMiss === 'fail')).toBe(true);
     expect(RUNTHROUGH_STEPS.find((s) => s.id === 'song-1')?.limitS).toBe(RUNTHROUGH_FAULT_LIMIT_S);
     const hand = lessonById('l5-hand-on')!;
@@ -408,6 +409,13 @@ describe('Sunday run-through', () => {
     expect(lesson.check(desk(), meters(), ok).cue).toBe('Recall Song on the Scenes screen.');
   });
 
+  it('will not start with the Preamp recall safe off, since nothing stores the soundcheck gains', () => {
+    const ok = hist([], { scenes: threeScenes() }, { step: stepCtx({ phase: 'armed' }) });
+    const off = desk();
+    off.mix.recallSafe.preamp = false;
+    expect(lesson.check(off, meters(), ok)).toEqual({ done: false, cue: SAFE_CUE });
+  });
+
   it('soundcheck fires on a Song recall and heats two band stems over Pk', () => {
     const sc = step('soundcheck');
     const h = (ev: LessonEvent[]) => hist([], { scenes: threeScenes() }, { step: stepCtx({ phase: 'armed', sinceArmed: ev }) });
@@ -436,13 +444,6 @@ describe('Sunday run-through', () => {
     expect(sc.check(desk(), meters({ peaks: { ...peaks, [BASS]: 18 } }), hist()).hint).toBe('Bass is hitting Pk; lower its Gain.');
     expect(sc.check(desk(), meters({ peaks: { ...peaks, [KICK]: -10 } }), hist()).hint).toBe('Kick peaks below -6; raise its Gain.');
     expect(sc.check(desk(STEMS, false), meters({ peaks }), hist()).hint).toBe('Press Play.');
-  });
-
-  it('store wants a store over Song after the step fired', () => {
-    const s = step('store');
-    const h = (ev: LessonEvent[]) => hist([], { scenes: threeScenes() }, { step: stepCtx({ sinceFired: ev }) });
-    expect(s.check(desk(), meters(), h([storeAll[0]!])).done).toBe(false);
-    expect(s.check(desk(), meters(), h([storeAll[1]!])).done).toBe(true);
   });
 
   it('walk-in wants the recall, the song playing and the Walk-in rules live', () => {

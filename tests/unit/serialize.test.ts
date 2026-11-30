@@ -248,3 +248,31 @@ describe('importMix round trip', () => {
     expect(res2.warnings).toEqual([]);
   });
 });
+
+describe('recall safe', () => {
+  it('defaults to Preamp safe on', () => {
+    expect(defaultAppState().mix.recallSafe).toEqual({ preamp: true });
+  });
+
+  it('round-trips through a mix file, on and off', () => {
+    for (const on of [true, false]) {
+      const st = defaultAppState();
+      st.mix.recallSafe.preamp = on;
+      const file = exportMix(st);
+      expect(file.mix.recallSafe).toEqual({ preamp: on });
+      const back = importMix(JSON.parse(JSON.stringify(file)), defaultAppState());
+      expect(back.state.mix.recallSafe).toEqual({ preamp: on });
+      expect(back.warnings).toEqual([]);
+    }
+  });
+
+  it('old files without it, or with junk, load the default (on)', () => {
+    const cur = defaultAppState();
+    cur.mix.recallSafe.preamp = false;
+    const file = exportMix(defaultAppState()) as unknown as { mix: Record<string, unknown> };
+    delete file.mix['recallSafe'];
+    expect(importMix(file, cur).state.mix.recallSafe).toEqual({ preamp: true });
+    file.mix['recallSafe'] = { preamp: 'yes' };
+    expect(importMix(file, cur).state.mix.recallSafe).toEqual({ preamp: true });
+  });
+});

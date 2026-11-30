@@ -46,7 +46,7 @@ Audio stays on your computer. Nothing is uploaded.
 - Processing overview (O): 8 channels of a bank side by side; touch a block to open that channel's page.
 - Copy / Paste / Reset, mute groups, desk presets, undo.
 - One reverb: FX send per channel, an FX page (Decay, Pre-delay, HPF, LPF) and an FX return strip beside Main LR.
-- Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
+- Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON. A Preamp recall safe (on by default) keeps the gains when a scene recalls.
 - Transport with loop and scrubber. Test signals when you have no stems.
 - The mix and the last song come back on the next visit. In Chrome and Edge, Reopen loads the last stems folder again in one click.
 - Learn: "?" cards on every block, and a course of short lessons the app checks as you work, five levels from first steps to a full Sunday run-through.

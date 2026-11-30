@@ -248,7 +248,7 @@ test('Scenes for the service: store three, put them in order, recall them in ord
   await expect(page.getByTestId('course-state')).toHaveText('Done');
 });
 
-test('Sunday run-through: six timed steps on a short song, with a mid-song fault fixed while it plays', async ({ page }) => {
+test('Sunday run-through: five timed steps on a short song, with a mid-song fault fixed while it plays', async ({ page }) => {
   test.setTimeout(240_000);
   await openWithSong(page);
   await play(page);
@@ -257,7 +257,7 @@ test('Sunday run-through: six timed steps on a short song, with a mid-song fault
   await expect(page.getByTestId('course-lesson-title')).toContainText('Sunday run-through');
   const step = async () => (await result(page))?.step;
   const res = () => result(page);
-  await expect.poll(res).toMatchObject({ step: { n: 1, of: 6, label: 'Soundcheck', phase: 'armed' } });
+  await expect.poll(res).toMatchObject({ step: { n: 1, of: 5, label: 'Soundcheck', phase: 'armed' } });
   await expect(page.getByTestId('course-hint')).toHaveText('Recall Song on the Scenes screen.');
 
   // 1. Soundcheck: the Song recall fires it and two band stems go over Pk.
@@ -268,22 +268,22 @@ test('Sunday run-through: six timed steps on a short song, with a mid-song fault
   expect(heated).toHaveLength(2);
   for (const id of heated) expect([KICK, SNARE, BASS]).toContain(id);
   expect((await step())?.secondsLeft).toBeGreaterThan(170);
-  await expect(page.getByTestId('course-task')).toHaveText('Recall Song, press Play and set every channel so peaks sit between -6 and +12 with no Pk.');
+  await expect(page.getByTestId('course-task')).toHaveText('Recall Song, press Play and set every channel so peaks sit between -6 and +12 with no Pk. Recall safe keeps these gains through the next recalls.');
   // Scenes are held while the soundcheck runs.
   expect(await scenesApi(page, 'return s.storeNew();')).toBeNull();
   await expect(page.getByTestId('toast').filter({ hasText: 'Finish this part of the run first.' })).toBeVisible();
   await setCleanGains(page);
-  await expect.poll(res, { timeout: 30_000 }).toMatchObject({ step: { n: 2, label: 'Store the fix' } });
+  await expect.poll(res, { timeout: 30_000 }).toMatchObject({ step: { n: 2, label: 'Walk-in' } });
+  const cleanGains = (await state(page)).mix.channels.map((c) => c.preamp.gainDb);
 
-  // 2. Store over Song, 3. Walk-in.
-  await scenesApi(page, 's.overwrite(a);', ids.song);
-  await expect.poll(res).toMatchObject({ step: { n: 3, label: 'Walk-in' } });
+  // 2. Walk-in: the Preamp recall safe keeps the soundcheck gains through the recall.
   await scenesApi(page, 's.recall(a);', ids.walk);
-  await expect.poll(res).toMatchObject({ step: { n: 4, label: 'Song 1', phase: 'armed' } });
+  await expect.poll(res).toMatchObject({ step: { n: 3, label: 'Song 1', phase: 'armed' } });
+  expect((await state(page)).mix.channels.map((c) => c.preamp.gainDb)).toEqual(cleanGains);
 
-  // 4. Song 1: the recall starts the hidden fault; it arrives partway through the song.
+  // 3. Song 1: the recall starts the hidden fault; it arrives partway through the song.
   await scenesApi(page, 's.recall(a);', ids.song);
-  await expect.poll(res).toMatchObject({ step: { n: 4, phase: 'live' } });
+  await expect.poll(res).toMatchObject({ step: { n: 3, phase: 'live' } });
   const sc = (await state(page)).scenario!;
   expect(sc.room).toBeNull();
   expect(['edgy-notes', 'boomy-room']).toContain(sc.id);
@@ -296,18 +296,18 @@ test('Sunday run-through: six timed steps on a short song, with a mid-song fault
   } else {
     await update(page, 'const c = d.mix.channels[a]; c.peq.on = true; Object.assign(c.peq.bands[1], { freq: 160, gainDb: -6, q: 1.4 });', BASS);
   }
-  await expect.poll(res, { timeout: 20_000 }).toMatchObject({ step: { n: 5, label: 'Talk' } });
+  await expect.poll(res, { timeout: 20_000 }).toMatchObject({ step: { n: 4, label: 'Talk' } });
   expect((await state(page)).scenario).toBeNull(); // the fault stopped, the fix stayed
   const fixed = (await state(page)).mix.channels[sc.id === 'edgy-notes' ? VOX1 : BASS]!;
   expect(fixed.peq.on).toBe(true);
 
-  // 5. Talk (held 3 s), 6. Song 2 (20 s with no Pk).
+  // 4. Talk (held 3 s), 5. Song 2 (20 s with no Pk).
   await scenesApi(page, 's.recall(a);', ids.talk);
-  await expect.poll(res, { timeout: 10_000 }).toMatchObject({ step: { n: 6, label: 'Song 2' } });
+  await expect.poll(res, { timeout: 10_000 }).toMatchObject({ step: { n: 5, label: 'Song 2' } });
   await scenesApi(page, 's.recall(a);', ids.song);
   await expect.poll(res, { timeout: 40_000 }).toMatchObject({ done: true }); // a failure prints the step, hint and cue
   await expect(page.getByTestId('course-state')).toHaveText('Done');
-  expect((await step())).toMatchObject({ n: 6, of: 6, phase: 'complete' });
+  expect((await step())).toMatchObject({ n: 5, of: 5, phase: 'complete' });
 });
 
 test('Hand it on: a blind fix within 4 minutes, then the handover pack', async ({ page }) => {

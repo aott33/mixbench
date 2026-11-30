@@ -92,3 +92,10 @@
 .scr-scene-v { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .scr-scene { display: inline-flex; gap: 5px; min-width: 0; white-space: nowrap; }
 .mode-mix .scenes-page { display: none; }
+
+/* Recall safes row under the list. */
+.scenes-safes { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.scenes-safes-label { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
+.scenes-safe { flex: none; padding: 0 12px; }
+.scenes-safe.is-active { background: var(--lit-green); color: var(--lit-green-fg); border-color: transparent; box-shadow: 0 0 8px var(--lit-green-glow); }
+.scenes-safes-text { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
