@@ -21,7 +21,7 @@ import { isZipFile } from '../../songs/zip';
 import { droppedFolderHandle } from '../../songs/folder';
 import { rememberDroppedFolder } from '../songs/folder';
 import { openShortcuts } from '../shortcuts';
-import { isCourseOpen, onCourseOpen, toggleCoursePanel } from '../course';
+import { isCourseOpen, onCourseOpen, onCourseRun, openCoursePanel, toggleCoursePanel } from '../course';
 import { blockedReason } from '../../scenarios/controller';
 import { roomChipText } from '../practice/roomchip';
 
@@ -282,6 +282,35 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   roomChip.dataset['testid'] = 'room-chip';
   roomChip.hidden = true;
   bar.appendChild(roomChip);
+
+  // ---- Learn run chip (a practice scenario or lesson running with the Learn panel closed; opens it) ----
+  const runChip = document.createElement('button');
+  runChip.type = 'button';
+  runChip.className = 'tb-pafl tb-room tb-run';
+  runChip.dataset['testid'] = 'run-chip';
+  runChip.hidden = true;
+  const runTitle = document.createElement('span');
+  runTitle.className = 'tb-run-title';
+  const runPrefix = document.createElement('span');
+  runPrefix.className = 'tb-run-prefix'; // "Practice: " / "Lesson: ", dropped under 1280 px
+  const runName = document.createTextNode('');
+  runTitle.append(runPrefix, runName);
+  const runDetail = document.createElement('span');
+  runDetail.className = 'tb-run-detail';
+  runChip.append(runTitle, runDetail);
+  runChip.addEventListener('click', () => openCoursePanel());
+  onCourseRun((chip) => {
+    runChip.hidden = chip === null;
+    const title = chip?.title ?? '';
+    const cut = title.indexOf(': ') + 2;
+    runPrefix.textContent = title.slice(0, cut);
+    runName.data = title.slice(cut);
+    runDetail.textContent = chip?.detail ?? '';
+    runDetail.hidden = !chip?.detail;
+    runChip.classList.toggle('is-done', !!chip?.done);
+    runChip.setAttribute('aria-label', chip ? `${chip.title}${chip.detail ? `, ${chip.detail}` : ''}. Open Learn` : 'Open Learn');
+  });
+  bar.appendChild(runChip);
 
   // ---- hidden file inputs (the Songs dialog and tests use them) ----
   const fileInput = document.createElement('input');
@@ -700,7 +729,14 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     }
     const room = roomChipText(st);
     if (roomChip.textContent !== room) {
-      roomChip.textContent = room;
+      // " ON" is its own span so the chip can drop it under 1280 px.
+      const on = room.endsWith(' ON') ? room.length - 3 : room.length;
+      const tail = document.createElement('span');
+      tail.className = 'tb-room-on';
+      tail.textContent = room.slice(on);
+      const text = document.createElement('span');
+      text.append(room.slice(0, on), tail);
+      roomChip.replaceChildren(text);
       roomChip.hidden = room === '';
     }
     play.setActive(st.transport.playing);
