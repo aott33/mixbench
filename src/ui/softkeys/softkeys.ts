@@ -11,6 +11,7 @@ import {
   removeMuteGroup,
   renameMuteGroup,
   setGroupChannel,
+  setGroupFx,
   muteGroupTitle,
   toggleMuteGroup,
 } from '../../state/mutegroups';
@@ -217,7 +218,7 @@ export function openMuteGroupEditor(ctx: UiContext): void {
       });
       const count = document.createElement('span');
       count.className = 'mg-count';
-      count.textContent = `${g.channels.length} ch`;
+      count.textContent = `${g.channels.length} ch${g.fx ? ' + FX' : ''}`;
       const onKeyBtn = createButton('Muted', {
         variant: 'mute',
         toggle: true,
@@ -246,6 +247,27 @@ export function openMuteGroupEditor(ctx: UiContext): void {
       const grid = div('mg-channels', row);
       grid.setAttribute('role', 'group');
       grid.setAttribute('aria-label', `Channels in ${g.name}`);
+      // The FX return can be in a group too (first, so it is easy to find).
+      const fxLab = document.createElement('label');
+      fxLab.className = 'mg-ch mg-fx' + (g.fx ? ' is-in' : '');
+      const fxCb = document.createElement('input');
+      fxCb.type = 'checkbox';
+      fxCb.checked = g.fx === true;
+      fxCb.dataset['fx'] = 'true';
+      fxCb.addEventListener('change', () =>
+        store.update(
+          (d) => {
+            setGroupFx(d.mix.muteGroups, gi, fxCb.checked);
+          },
+          { coalesce: false },
+        ),
+      );
+      const fxNum = document.createElement('b');
+      fxNum.textContent = 'FX';
+      const fxName = document.createElement('span');
+      fxName.textContent = 'Return';
+      fxLab.append(fxCb, fxNum, fxName);
+      grid.appendChild(fxLab);
       for (const ch of st.mix.channels) {
         if (!showAll && !listed(st, ch.id, g.channels)) continue;
         const lab = document.createElement('label');

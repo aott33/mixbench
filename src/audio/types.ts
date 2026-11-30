@@ -74,6 +74,9 @@ export interface MeterSnapshot {
   paflPeakDb: [number, number];
   paflHoldDb: [number, number];
   paflActive: boolean;
+  /** FX return (reverb) meter: post-filter, post-mute, pre-fader. */
+  fxPeakDb: [number, number];
+  fxHoldDb: [number, number];
 }
 
 /** FFT size of the RTA analyser (see EngineApi.getSpectrum). */

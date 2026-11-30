@@ -1,5 +1,5 @@
 // Autosave and restore of the working mix, stored as a validated mix file plus a few ui fields.
-import { defaultChannel, VIEW_MODES, type AppState, type MixState, type ScreenTab, type ViewMode } from './model';
+import { defaultChannel, defaultFx, VIEW_MODES, type AppState, type MixState, type ScreenTab, type ViewMode } from './model';
 import { defaultLayers } from './layers';
 import { exportMix, importMix, type ExportOptions, type ImportResult, type LoadedStem, type MixFile } from './serialize';
 import { applyPreset, WORSHIP_24 } from './presets';
@@ -166,6 +166,7 @@ export function newMix(draft: AppState): void {
   });
   const main: MixState['main'] = { fader: 0.75, mute: false };
   draft.mix.main = main;
+  draft.mix.fx = defaultFx();
   draft.mix.layers = defaultLayers(n);
   applyPreset(draft, WORSHIP_24);
 }

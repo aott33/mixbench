@@ -1,7 +1,7 @@
 // Course content: levels and lessons as data, with pure check functions.
 import type { AppState, ChannelState } from '../state/model';
 import { faderPosToDb, clamp } from '../audio/dsp/math';
-import { paflChannels } from '../state/pafl';
+import { anyPafl } from '../state/pafl';
 import { mutedThenUnmuted, paflSeen, selectedChannels, visitedLayerAndBack, type LessonEvent } from './events';
 import { PK_METER, type MeterHistory } from './monitor';
 import type { LearnCardId } from '../learn/cards';
@@ -169,7 +169,7 @@ const listenToOne: Lesson = {
     if (target === null) return { done: false, hint: NO_SOURCE_HINT };
     const name = channelName(state, target);
     if (!paflSeen(history.events, target)) return { done: false, hint: `Press PAFL on ${name}.` };
-    if (paflChannels(state).length > 0) return { done: false, hint: 'Press PFL Clear (soft key above the strips).' };
+    if (anyPafl(state)) return { done: false, hint: 'Press PFL Clear (soft key above the strips).' };
     return { done: true };
   },
 };

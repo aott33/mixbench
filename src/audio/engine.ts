@@ -1,8 +1,10 @@
-// Web Audio engine: 48 channel slots, Main LR, PAFL bus, transport and meters. Applies store state by diffing.
+// Web Audio engine: 48 channel slots, FX reverb return, Main LR, PAFL bus, transport and meters. Applies store state by diffing.
 import type { Store } from '../state/store';
 import type { AppState, ChannelState, PeqBand, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';
-import { isGroupMuted } from '../state/mutegroups';
+import { isFxGroupMuted, isGroupMuted } from '../state/mutegroups';
+import { anyPafl } from '../state/pafl';
+import { FxReturn } from './fx';
 import { dbToGain, faderPosToGain, gainToDb, MIN_DB } from './dsp/math';
 import { ChannelStrip, makeWorkletNode, peqBiquadQ, peqBiquadType, RAMP_TC } from './channel';
 import { hpfResponse } from './dsp/hpf';
@@ -133,6 +135,12 @@ export class Engine implements EngineApi {
     { holdDb: MIN_DB, holdUntil: 0 },
     { holdDb: MIN_DB, holdUntil: 0 },
   ];
+  /** The reverb and its return strip (created in buildBuses). */
+  private fx: FxReturn | null = null;
+  private readonly fxHold = [
+    { holdDb: MIN_DB, holdUntil: 0 },
+    { holdDb: MIN_DB, holdUntil: 0 },
+  ];
 
   // RTA analyser: one node, tapped post-PEQ on whichever channel the UI asks about.
   private analyser: AnalyserNode | null = null;
@@ -182,6 +190,8 @@ export class Engine implements EngineApi {
       paflPeakDb: [MIN_DB, MIN_DB],
       paflHoldDb: [MIN_DB, MIN_DB],
       paflActive: false,
+      fxPeakDb: [MIN_DB, MIN_DB],
+      fxHoldDb: [MIN_DB, MIN_DB],
     };
     for (let i = 0; i < NUM_CHANNELS; i++) {
       this.channels.push({
@@ -262,6 +272,7 @@ export class Engine implements EngineApi {
     const state = this.store.get();
     for (let i = 0; i < NUM_CHANNELS; i++) this.syncChannel(state.mix.channels[i]!, null);
     this.applyMain(state, null);
+    this.applyFx(state, true);
     this.applyPafl(state);
     this.syncRoom(state);
     this.syncScenario(state);
@@ -288,6 +299,8 @@ export class Engine implements EngineApi {
     this.room?.dispose();
     this.room = null;
     this.roomKey = '';
+    this.fx?.dispose();
+    this.fx = null;
     const ctx = this.ctx;
     this.ctx = null;
     this._started = false;
@@ -320,8 +333,14 @@ export class Engine implements EngineApi {
     this.room.output.connect(ctx.destination);
     this.paflBus.connect(this.paflToDest).connect(this.paflMeter).connect(ctx.destination);
 
+    // FX return: every strip's FX send feeds fx.input (see buildChannel).
+    this.fx = new FxReturn(ctx, { useWorklets: this.workletsReady });
+    this.fx.output.connect(this.mainIn);
+    this.fx.paflSend.connect(this.paflBus);
+
     this.listenBusMeter(this.mainMeter, this.meters.mainPeakDb, this.meters.mainHoldDb, this.meters.mainRmsDb, this.mainHold);
     this.listenBusMeter(this.paflMeter, this.meters.paflPeakDb, this.meters.paflHoldDb, null, this.paflHold);
+    this.listenBusMeter(this.fx.meter, this.meters.fxPeakDb, this.meters.fxHoldDb, null, this.fxHold);
   }
 
   /** Route a stereo bus meter worklet's messages into the snapshot arrays (with 1.5 s hold). */
@@ -358,6 +377,7 @@ export class Engine implements EngineApi {
       if (ch !== pc || groupsChanged) this.syncChannel(ch, pc);
     }
     if (s.mix.main !== prev.mix.main) this.applyMain(s, prev);
+    if (s.mix.fx !== prev.mix.fx || groupsChanged) this.applyFx(s, false);
     this.applyPafl(s);
     // The store clones the whole state on every update, so these diff by value.
     this.syncRoom(s);
@@ -417,6 +437,7 @@ export class Engine implements EngineApi {
     const strip = new ChannelStrip(ctx, { channels: width, useWorklets: this.workletsReady });
     strip.output.connect(this.mainIn);
     strip.paflSend.connect(this.paflBus);
+    if (this.fx) strip.fxSend.connect(this.fx.input);
     rt.strip = strip;
 
     const m = this.meters.channels[ch.id]!;
@@ -515,9 +536,17 @@ export class Engine implements EngineApi {
     }
   }
 
+  /** FX return: mute groups that include the FX return fold into its mute. The return diffs against its own last state. */
+  private applyFx(s: Readonly<AppState>, force: boolean): void {
+    if (!this.fx) return;
+    const fx = s.mix.fx;
+    const muted = fx.returnMute || isFxGroupMuted(s.mix);
+    this.fx.apply(muted === fx.returnMute ? fx : { ...fx, returnMute: muted }, force);
+  }
+
   private applyPafl(s: Readonly<AppState>): void {
     if (!this.ctx || !this.mainToDest || !this.paflToDest) return;
-    const active = s.mix.channels.some((c) => c.pafl);
+    const active = anyPafl(s);
     if (active === this.meters.paflActive && this._started) return;
     this.meters.paflActive = active;
     const t = this.ctx.currentTime;

@@ -1,6 +1,7 @@
 // One input channel: node graph and parameter setters. Signal flow is in SPEC.md.
 import type { ChannelState, GateState, CompState, HpfState, PeqBand } from '../state/model';
 import { consoleToDbfs, dbToGain, faderPosToGain } from './dsp/math';
+import { FX_SEND_OFF_DB } from '../state/model';
 import { BUTTERWORTH_Q_DB, hpfDesign, qToWebAudioDb } from './dsp/hpf';
 import { peqBandShape } from './dsp/peq';
 import { COMP_PROCESSOR, GATE_PROCESSOR, METER_PROCESSOR } from './types';
@@ -72,6 +73,11 @@ export function peqBiquadQ(index: number, band: PeqBand): number {
   return t === 'highpass' || t === 'lowpass' ? BUTTERWORTH_Q_DB : band.q;
 }
 
+/** Linear gain of a stored FX send level (dB; FX_SEND_OFF_DB or lower is -inf). */
+export function fxSendGain(db: number): number {
+  return db <= FX_SEND_OFF_DB ? 0 : dbToGain(db);
+}
+
 /** Linear preamp gain for a preamp state: gain + digital trim + pad. */
 export function preampGain(p: ChannelState['preamp']): number {
   return dbToGain(p.gainDb + p.trimDb + (p.pad ? -20 : 0));
@@ -130,6 +136,8 @@ export class ChannelStrip {
   readonly panner: StereoPannerNode;
   /** Post-mute, pre-fader send. Gain 1 when PAFL is active, 0 otherwise. */
   readonly paflSend: GainNode;
+  /** FX send: post-fader (so post-mute), pre-pan. The engine connects it to the FX bus. */
+  readonly fxSend: GainNode;
 
   /** Post-pan output; connect to the Main bus. */
   get output(): AudioNode {
@@ -173,6 +181,7 @@ export class ChannelStrip {
       : new GainNode(ctx);
     this.panner = new StereoPannerNode(ctx, { pan: 0 });
     this.paflSend = new GainNode(ctx, { gain: 0 });
+    this.fxSend = new GainNode(ctx, { gain: 0 });
 
     this.input
       .connect(this.preamp)
@@ -191,6 +200,7 @@ export class ChannelStrip {
       .connect(this.outMeter)
       .connect(this.panner);
     this.mute.connect(this.paflSend);
+    this.fader.connect(this.fxSend);
   }
 
   /** Fixed trim applied before the preamp (set once per source, not ramped). */
@@ -268,6 +278,7 @@ export class ChannelStrip {
     if (!prev || prev.fader !== ch.fader) ramp(this.fader.gain, faderPosToGain(ch.fader), t);
     if (!prev || prev.pan !== ch.pan) ramp(this.panner.pan, ch.pan, t);
     if (!prev || prev.pafl !== ch.pafl) ramp(this.paflSend.gain, ch.pafl ? 1 : 0, t);
+    if (!prev || prev.fxSendDb !== ch.fxSendDb) ramp(this.fxSend.gain, fxSendGain(ch.fxSendDb), t);
 
     this.state = ch;
   }
@@ -302,7 +313,7 @@ export class ChannelStrip {
   dispose(): void {
     const nodes: AudioNode[] = [
       this.input, this.preamp, this.polarity, this.inMeter, ...this.hpf, this.gate,
-      ...this.peq, this.comp, this.mute, this.fader, this.outMeter, this.panner, this.paflSend,
+      ...this.peq, this.comp, this.mute, this.fader, this.outMeter, this.panner, this.paflSend, this.fxSend,
     ];
     for (const n of nodes) {
       try {

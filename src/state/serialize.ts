@@ -2,13 +2,18 @@
 import {
   COMP_SC_HPF,
   defaultChannel,
+  defaultFx,
+  FX_SEND_MAX_DB,
+  FX_SEND_OFF_DB,
   GATE_SC_HPF,
   GATE_SC_LPF,
   HPF_SLOPES,
+  REVERB_RANGES,
   type AppState,
   type BandType,
   type ChannelState,
   type CompState,
+  type FxState,
   type GateState,
   type HpfSlope,
   type HpfState,
@@ -17,6 +22,7 @@ import {
   type PeqBand,
   type PeqState,
   type PreampState,
+  type ReverbState,
   type SourceKind,
 } from './model';
 import { defaultLayers, sanitizeLayers, type Layers } from './layers';
@@ -28,6 +34,9 @@ export const MIX_FILE_VERSION = 1;
 
 /** Per-channel settings as stored in the file (no runtime ids). */
 export type ChannelSettings = Omit<ChannelState, 'id' | 'stemId'>;
+
+/** FX settings as stored in the file: the listen key is not part of a saved mix. */
+export type SavedFx = Omit<FxState, 'returnPafl'>;
 
 export interface MixFile {
   app: typeof MIX_FILE_APP;
@@ -41,6 +50,8 @@ export interface MixFile {
     layers?: Layers;
     /** Mute groups (soft keys). Optional; older files have none. */
     muteGroups?: MuteGroup[];
+    /** Reverb and FX return (PAFL is not saved). Optional; older files have none (defaults). */
+    fx?: SavedFx;
   };
   /** Channel index (as a string key) -> stem file name, for channels playing a stem. */
   stems: Record<string, string>;
@@ -77,7 +88,14 @@ export function exportMix(state: Readonly<AppState>, opts: ExportOptions = {}): 
     }
     return structuredClone(rest);
   });
-  const mix: MixFile['mix'] = { channels, main: structuredClone(state.mix.main), layers: structuredClone(state.mix.layers), muteGroups: structuredClone(state.mix.muteGroups) };
+  const { returnPafl: _listen, ...fx } = state.mix.fx;
+  const mix: MixFile['mix'] = {
+    channels,
+    main: structuredClone(state.mix.main),
+    layers: structuredClone(state.mix.layers),
+    muteGroups: structuredClone(state.mix.muteGroups),
+    fx: structuredClone(fx),
+  };
   return {
     app: MIX_FILE_APP,
     kind: MIX_FILE_KIND,
@@ -224,6 +242,35 @@ export function importComp(v: unknown, def: CompState): CompState {
   };
 }
 
+/** FX send in dB; null (or "-inf") from a hand-edited file means off. */
+export function importFxSend(v: unknown, fallback: number): number {
+  if (v === null || (typeof v === 'string' && /inf|off/i.test(v))) return FX_SEND_OFF_DB;
+  return num(v, fallback, FX_SEND_OFF_DB, FX_SEND_MAX_DB);
+}
+
+export function importReverb(v: unknown, def: ReverbState): ReverbState {
+  const r = isRec(v) ? v : {};
+  const R = REVERB_RANGES;
+  return {
+    decayS: num(r['decayS'], def.decayS, R.decayS.min, R.decayS.max),
+    preDelayMs: num(r['preDelayMs'], def.preDelayMs, R.preDelayMs.min, R.preDelayMs.max),
+    hpfHz: num(r['hpfHz'], def.hpfHz, R.hpfHz.min, R.hpfHz.max),
+    lpfHz: num(r['lpfHz'], def.lpfHz, R.lpfHz.min, R.lpfHz.max),
+  };
+}
+
+/** FX section of a file; missing or broken fields take the defaults. The listen key always starts off. */
+export function importFx(v: unknown): FxState {
+  const def = defaultFx();
+  const r = isRec(v) ? v : {};
+  return {
+    reverb: importReverb(r['reverb'], def.reverb),
+    returnFader: num(r['returnFader'], def.returnFader, 0, 1),
+    returnMute: bool(r['returnMute'], def.returnMute),
+    returnPafl: false,
+  };
+}
+
 function importChannel(v: unknown, id: number): ChannelState {
   const def = defaultChannel(id);
   const r = isRec(v) ? v : {};
@@ -244,6 +291,7 @@ function importChannel(v: unknown, id: number): ChannelState {
     pafl: false, // listen keys are not part of a saved mix
     fader: num(r['fader'], def.fader, 0, 1),
     pan: num(r['pan'], def.pan, -1, 1),
+    fxSendDb: importFxSend(r['fxSendDb'], def.fxSendDb),
   };
 }
 
@@ -332,7 +380,9 @@ export function importMix(json: unknown, current: Readonly<AppState>, loadedStem
     if (mixIn['layers'] !== undefined) warnings.push('Layer assignments in the file were not valid; the factory layout was used.');
   }
   const muteGroups = readMuteGroups(mixIn['muteGroups'], n, warnings);
-  const mix: MixState = { channels, main, layers, muteGroups };
+  if (mixIn['fx'] !== undefined && !isRec(mixIn['fx'])) warnings.push('FX settings in the file were not valid; the defaults were used.');
+  const fx = importFx(mixIn['fx']);
+  const mix: MixState = { channels, main, layers, muteGroups, fx };
   state.mix = mix;
   if (state.ui.selected >= n) state.ui.selected = 0;
   return { state, warnings, missingStems: missing };
@@ -349,7 +399,7 @@ export function importMixText(text: string, current: Readonly<AppState>, loadedS
   return importMix(json, current, loadedStems);
 }
 
-/** Validate mute groups from a file: max 16 groups, names trimmed to 12 chars, channel ids in range. */
+/** Validate mute groups from a file: max 16 groups, names trimmed to 12 chars, channel ids in range, fx only when true. */
 function readMuteGroups(v: unknown, numChannels: number, warnings: string[]): MuteGroup[] {
   if (v === undefined) return [];
   if (!Array.isArray(v)) {
@@ -364,7 +414,7 @@ function readMuteGroups(v: unknown, numChannels: number, warnings: string[]): Mu
     const chans = Array.isArray(r['channels'])
       ? [...new Set(r['channels'].filter((c): c is number => Number.isInteger(c) && c >= 0 && c < numChannels))]
       : [];
-    out.push({ name, channels: chans, on: r['on'] === true });
+    out.push({ name, channels: chans, on: r['on'] === true, ...(r['fx'] === true ? { fx: true as const } : {}) });
   }
   return out;
 }

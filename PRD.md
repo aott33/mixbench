@@ -17,7 +17,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 
 - Controlling a real console over the network.
 - Reading or writing real SQ show files.
-- Monitor mixes, matrix, DCAs, FX rack, Dante/routing pages.
+- Monitor mixes, matrix, DCAs, FX rack, Dante/routing pages. Exception: one reverb (a post-fader FX send per channel, the FX page and an FX return strip), so volunteers can practise adding reverb to vocals.
 - Phone and small-tablet layouts (desktop only).
 - Bundling copyrighted audio.
 

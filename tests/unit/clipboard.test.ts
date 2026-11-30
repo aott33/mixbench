@@ -29,10 +29,10 @@ function dialledIn(id: number): ChannelState {
 }
 
 describe('copyProcessing / pasteProcessing', () => {
-  it('copies preamp, HPF, gate, PEQ, comp and pan only, as a deep copy', () => {
+  it('copies preamp, HPF, gate, PEQ, comp, pan and FX send only, as a deep copy', () => {
     const src = dialledIn(5);
     const clip = copyProcessing(src);
-    expect(Object.keys(clip).sort()).toEqual(['comp', 'gate', 'hpf', 'pan', 'peq', 'preamp']);
+    expect(Object.keys(clip).sort()).toEqual(['comp', 'fxSendDb', 'gate', 'hpf', 'pan', 'peq', 'preamp']);
     expect(clip.preamp).toEqual(src.preamp);
     expect(clip.peq.bands[1]).toEqual({ freq: 250, gainDb: -4, q: 2, type: 'bell' });
     // Deep copy: editing the source afterwards does not change the clipboard.

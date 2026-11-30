@@ -8,6 +8,7 @@ export interface LayoutRegions {
   eqStrip: HTMLElement; // PEQ knobs right of the screen
   rotary: HTMLElement; // touch-and-turn knob at the right end of the screen keys
   surface: HTMLElement; // layer keys and strips
+  fxReturn: HTMLElement; // FX return strip, beside Main LR
   master: HTMLElement; // Main LR strip
 }
 
@@ -33,6 +34,9 @@ export function createLayout(root: HTMLElement): LayoutRegions {
   const eqStrip = el('region-eq', right);
   const bottom = el('region-bottom', root);
   const surface = el('region-surface', bottom);
-  const master = el('region-master', bottom);
-  return { topbar, screen, screenKeys, chanStrip, mainMeter, eqStrip, rotary, surface, master };
+  // FX return and Main LR share one panel so the 24 strips still fit at 1920 wide.
+  const masters = el('region-masters', bottom);
+  const fxReturn = el('region-fxret', masters);
+  const master = el('region-master', masters);
+  return { topbar, screen, screenKeys, chanStrip, mainMeter, eqStrip, rotary, surface, fxReturn, master };
 }

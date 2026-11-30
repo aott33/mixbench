@@ -12,6 +12,7 @@ import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
 import { createOverviewTab } from './tab-overview';
 import { createMetersPage } from '../meters/meters';
+import { createFxPage } from '../fx/fxpage';
 import { createScenesPage, sceneTitle, type ScenesController } from '../scenes/scenes';
 import { createSetupPage } from '../setup/setup';
 import { canExpandGraph } from '../viewmode';
@@ -29,7 +30,7 @@ export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }>
 ];
 
 /** Title bar page name for the screens other than Processing. */
-const SCREEN_TITLES: Partial<Record<ScreenPage, string>> = { meters: 'Meters', scenes: 'Scenes', setup: 'Setup' };
+const SCREEN_TITLES: Partial<Record<ScreenPage, string>> = { meters: 'Meters', scenes: 'Scenes', fx: 'FX', setup: 'Setup' };
 
 export function pageLabel(tab: ScreenTab): string {
   return PAGES.find((p) => p.id === tab)?.label ?? tab;
@@ -169,6 +170,11 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
   metersPage.el.hidden = true;
   root.appendChild(metersPage.el);
 
+  // ---- FX screen (screen key) --------------------------------------------------
+  const fxPage = createFxPage(ctx);
+  fxPage.el.hidden = true;
+  root.appendChild(fxPage.el);
+
   // ---- Scenes screen (screen key) ----------------------------------------------
   const scenesPage = opts.scenes ? createScenesPage(opts.scenes, () => ctx.store.get()) : null;
   if (scenesPage) {
@@ -242,9 +248,11 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       const meters = state.ui.screen === 'meters';
       const scenes = state.ui.screen === 'scenes' && scenesPage !== null;
       const setup = state.ui.screen === 'setup';
-      body.hidden = meters || scenes || setup;
+      const fx = state.ui.screen === 'fx';
+      body.hidden = meters || scenes || setup || fx;
       metersPage.el.hidden = !meters;
       setupPage.el.hidden = !setup;
+      fxPage.el.hidden = !fx;
       if (setup) setupPage.focus();
       else setupPage.blur();
       if (scenesPage) {
@@ -254,10 +262,12 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       root.classList.toggle('is-meters', meters);
       root.classList.toggle('is-scenes', scenes);
       root.classList.toggle('is-setup', setup);
+      root.classList.toggle('is-fx', fx);
     }
     if (state.ui.screen === 'meters') metersPage.update(state);
     if (state.ui.screen === 'scenes') scenesPage?.update(state);
     if (state.ui.screen === 'setup') setupPage.update(state);
+    if (state.ui.screen === 'fx') fxPage.update(state);
     // The overview shows a whole bank, so a new Sel updates it in place instead of rebuilding it.
     if (state.ui.tab !== curTab || (state.ui.selected !== curSel && curTab !== 'overview')) build(state);
     else view?.update(state);
@@ -292,6 +302,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       updateCompactGr(state);
     } else if (state.ui.screen === 'meters') {
       metersPage.frame(ctx.engine.meters, state);
+    } else if (state.ui.screen === 'fx') {
+      fxPage.frame(ctx.engine.meters);
     } else if (state.ui.screen === 'processing') {
       view?.frame(ctx.engine.meters, state);
       chain.frame(ctx.engine.meters, state);

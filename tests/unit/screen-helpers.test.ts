@@ -83,9 +83,9 @@ describe('PEQ position bars', () => {
 });
 
 describe('screen keys', () => {
-  it('Processing, Meters, Scenes and Setup work; Processing and Routing are teal', () => {
+  it('Processing, Meters, FX, Scenes and Setup work; Processing and Routing are teal', () => {
     expect(SCREEN_KEYS.map((k) => k.label)).toEqual(['Processing', 'Routing', 'Meters', 'FX', 'Scenes', 'Setup', 'Utility', 'I/O']);
-    expect(SCREEN_KEYS.filter((k) => k.page).map((k) => k.id)).toEqual(['processing', 'meters', 'scenes', 'setup']);
+    expect(SCREEN_KEYS.filter((k) => k.page).map((k) => k.id)).toEqual(['processing', 'meters', 'fx', 'scenes', 'setup']);
     expect(SCREEN_KEYS.filter((k) => k.teal).map((k) => k.id)).toEqual(['processing', 'routing']);
   });
 });

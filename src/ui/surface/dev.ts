@@ -34,6 +34,8 @@ class FakeEngine implements EngineApi {
     paflPeakDb: [-120, -120],
     paflHoldDb: [-120, -120],
     paflActive: false,
+    fxPeakDb: [-120, -120],
+    fxHoldDb: [-120, -120],
   };
   private pos = 0;
   private lastT = performance.now();
