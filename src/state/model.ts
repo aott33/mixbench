@@ -99,9 +99,10 @@ export const VIEW_MODES: readonly ViewMode[] = ['balanced', 'mix', 'process'];
 /**
  * Which screen the screen keys under the touchscreen show. 'processing' is the
  * selected-channel processing screen (pages = ScreenTab); 'meters' is the
- * all-channels meter page. The other console screens are not in Mixbench yet.
+ * all-channels meter page; 'scenes' the scene list. The other console screens
+ * are not in Mixbench yet.
  */
-export type ScreenPage = 'processing' | 'meters';
+export type ScreenPage = 'processing' | 'meters' | 'scenes';
 
 export interface TransportState {
   playing: boolean;
