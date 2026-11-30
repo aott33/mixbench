@@ -5,12 +5,14 @@ import { diffEvents, type LessonEvent } from '../../course/events';
 import {
   assignedChannels,
   hasSong,
+  type CheckResult,
   hotGain,
   LEVELS,
   LESSONS,
   lessonById,
   lessonsOf,
   lessonTask,
+  stepsCheck,
   levelDef,
   pickHotChannel,
   type Lesson,
@@ -38,8 +40,37 @@ import { addTestSignal } from '../testsignal';
 import { openLearnCard } from '../learn/learn';
 import { createPanel, type PanelMode, type PanelModel, type PanelView } from './panel';
 import { createPractice } from '../practice/practice';
-import { endLessonSetup, endScenario, startLessonSetup, startScenario } from '../../scenarios/controller';
-import { buildScenario, type ScenarioCheckCtx } from '../../scenarios/checks';
+import {
+  endLessonSetup,
+  endScenario,
+  endScenarioKeep,
+  endStepSetup,
+  startLessonSetup,
+  startScenario,
+  startStepSetup,
+  type ProtectOptions,
+} from '../../scenarios/controller';
+import { buildScenario, unavailableReason, type ScenarioCheckCtx } from '../../scenarios/checks';
+import { scenarioText } from '../../scenarios/catalog';
+import type { ScenarioId } from '../../scenarios/types';
+import {
+  advanceRun,
+  blindRevealText,
+  failText,
+  hintDelayMs,
+  MISSED_TEXT,
+  pickBlindScenario,
+  startRun,
+  statusLine,
+  stepInfo,
+  type RunAction,
+  type RunState,
+  type StepContext,
+  type StepFinish,
+} from '../../course/steps';
+import { emitLessonEvent, onLessonEvent } from '../../course/signals';
+import { libraryStore } from '../../library/store';
+import type { Scene } from '../../state/scenes';
 
 /** Hint shows after this long with no progress on the lesson. */
 export const HINT_AFTER_MS = 20_000;
@@ -65,6 +96,16 @@ export interface CourseApi {
   evaluate(): void;
   /** Hint from the last check, '' when done or none (tests). */
   lastHint(): string;
+  /** The last check result, with `cue` and `step` filled in (tests, and the panel once it shows steps). */
+  lastResult(): CheckResult | null;
+  /** Test hook: run a lesson that is not in LESSONS (e2e drives a tiny timed lesson). Not used by the app. */
+  startTestLesson(lesson: Omit<Lesson, 'check'> & Partial<Pick<Lesson, 'check'>>): void;
+}
+
+/** The scene list as the course reads it (N2). */
+export interface CourseScenes {
+  readonly scenes: readonly Scene[];
+  readonly currentId: string | null;
 }
 
 type OpenListener = (open: boolean) => void;
@@ -106,7 +147,7 @@ function isTextTarget(t: EventTarget | null): boolean {
 }
 
 /** Mount the panel as the last column of the middle row. Returns the controller (also on window.__mixbenchCourse). */
-export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
+export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: CourseScenes } = {}): CourseApi {
   const { store, engine } = ctx;
   const middle = root.querySelector<HTMLElement>('.region-middle') ?? root;
   const region = document.createElement('div');
@@ -120,6 +161,8 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   let lessonId: string | null = progress.lesson ?? LESSONS[0]!.id;
   let viewLevel = lessonById(lessonId)?.level ?? 1;
   let events: LessonEvent[] = [];
+  /** Events trimmed off the front of `events`, so event counts never go back (steps index by them). */
+  let eventBase = 0;
   let hot: HotChannel | null = null;
   let restoring = false;
   let hintSince = 0;
@@ -128,13 +171,65 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   let renderKey = '';
 
   const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const lesson = (): Lesson | null => (lessonId ? (lessonById(lessonId) ?? null) : null);
+  let testLesson: Lesson | null = null;
+  const findLesson = (id: string): Lesson | undefined => (testLesson?.id === id ? testLesson : lessonById(id));
+  const lesson = (): Lesson | null => (lessonId ? (findLesson(lessonId) ?? null) : null);
   // Level 3: the scenario the lesson started, with its check context.
   let courseCtx: ScenarioCheckCtx | null = null;
+  /** The scenario the lesson runs now (its own, the blind pick, or a step's). */
+  let scenarioId: ScenarioId | null = null;
+  /** Blind lessons: the pick for this lesson run, and the one before (Reset lesson picks another). */
+  let blindPick: ScenarioId | null = null;
+  let blindPrev: ScenarioId | null = null;
+  /** A step ended the lesson's scenario: do not start it again. */
+  let scenarioClosed = false;
+  // Timed steps (src/course/steps.ts).
+  let run: RunState | null = null;
+  let runData: Record<string, unknown> = {};
+  /** Practice changes the steps hold now (a step's own, or carried from an earlier step). */
+  let stepFx = { setup: false, scenario: false };
+  let stepCue: string | null = null;
+  let lastResult: CheckResult | null = null;
+  let evaluating = false;
+  const eventCount = (): number => eventBase + events.length;
+  const eventsFrom = (abs: number): LessonEvent[] => events.slice(Math.max(0, abs - eventBase));
+  const pushEvents = (es: readonly LessonEvent[]): void => {
+    events.push(...es);
+    if (events.length > 2000) {
+      const cut = events.length - 2000;
+      events.splice(0, cut);
+      eventBase += cut;
+    }
+  };
+  const stepContext = (): StepContext | undefined => {
+    const steps = lesson()?.steps;
+    if (!run || !steps) return undefined;
+    const step = steps[Math.min(run.index, steps.length - 1)];
+    return {
+      index: run.index,
+      id: step?.id ?? '',
+      phase: run.phase,
+      sinceArmed: eventsFrom(run.armedEvents),
+      sinceFired: run.firedMs === null ? [] : eventsFrom(run.firedEvents),
+      firedMs: run.firedMs,
+      elapsedS: run.elapsedS,
+      misses: run.misses,
+      data: step ? runData[step.id] : undefined,
+      runData,
+    };
+  };
   const history = (): LessonHistory => ({
     events,
     target: hot?.ch ?? null,
     scenario: courseCtx ? { ...courseCtx, phrases: engine.scenarioPhrases?.() ?? null } : null,
+    scenarioId: courseCtx ? scenarioId : null,
+    scenarioReady: engine.scenarioStatus === undefined ? undefined : engine.scenarioStatus === 'ready',
+    step: stepContext(),
+    desk: {
+      scenes: deps.scenes?.scenes ?? [],
+      currentSceneId: deps.scenes?.currentId ?? null,
+      library: libraryStore.get(),
+    },
   });
 
   const emitOpen = (): void => {
@@ -169,23 +264,39 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   // ---- lesson setup: Level 3 runs its practice scenario (needs a song; retried when one loads) ----
   const setupScenario = (): void => {
     const l = lesson();
-    if (!l?.scenario || courseCtx) return;
+    if (!l || courseCtx || scenarioClosed) return;
+    if (!l.scenario && !l.scenarioPool) return;
     const st = store.get();
     if (!hasSong(st)) return;
+    if (l.scenarioPool && !blindPick) {
+      blindPick = pickBlindScenario(l.scenarioPool, (id) => unavailableReason(id, st) === null, Math.random(), blindPrev);
+    }
+    const id = l.scenario ?? blindPick;
+    if (!id) return;
     if (st.scenario) endScenario(store);
-    const built = buildScenario(l.scenario, store.get(), engine, 'course');
+    const built = buildScenario(id, store.get(), engine, 'course');
     if (!built.ok) return;
     courseCtx = built.ctx;
+    scenarioId = id;
     startScenario(store, built.setup ? { state: built.state, setup: built.setup } : { state: built.state });
     if (built.ctx.target !== null) monitor.stamps.touch(built.ctx.target);
   };
 
   const beginLesson = (): void => {
     events = [];
+    eventBase = 0;
     hintSince = now();
     lastHint = '';
+    lastResult = null;
+    scenarioClosed = false;
+    blindPick = null;
+    runData = {};
+    stepFx = { setup: false, scenario: false };
+    stepCue = null;
+    run = lesson()?.steps ? startRun(now(), 0) : null;
     // Scenario checks look at dynamics over several phrases; the other lessons keep the short window.
-    const seconds = lesson()?.scenario ? SCENARIO_MONITOR_SECONDS : MONITOR_SECONDS;
+    const l0 = lesson();
+    const seconds = l0?.scenario || l0?.scenarioPool || l0?.steps ? SCENARIO_MONITOR_SECONDS : MONITOR_SECONDS;
     if (monitor.seconds !== seconds) monitor.resize(seconds);
     setupHot();
     setupScenario();
@@ -197,11 +308,106 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     // `leaving` stops the store listener from starting it again before the lesson changes.
     leaving = true;
     try {
+      endStepSetup(store);
       if (store.get().scenario?.origin === 'course') endScenario(store);
     } finally {
       leaving = false;
       courseCtx = null;
+      scenarioId = null;
+      run = null;
+      stepFx = { setup: false, scenario: false };
+      stepCue = null;
     }
+  };
+
+  // ---- timed steps: apply the runner's actions to the store ----
+  /** End what the steps hold. A blind lesson's scenario belongs to its run and ends with the step too. */
+  const endStepEffects = (mode: StepFinish): void => {
+    if (mode === 'carry') return;
+    const l = lesson();
+    if (stepFx.setup) endStepSetup(store);
+    const ownsScenario = stepFx.scenario || (!!l?.blind && courseCtx !== null);
+    if (ownsScenario && store.get().scenario) {
+      if (mode === 'keep') endScenarioKeep(store);
+      else endScenario(store);
+      courseCtx = null;
+      scenarioClosed = true;
+    }
+    stepFx = { setup: false, scenario: false };
+    stepCue = null;
+  };
+  const applyRunAction = (l: Lesson, a: RunAction): void => {
+    const steps = l.steps ?? [];
+    const opts: ProtectOptions = l.runthrough ? { origin: 'runthrough' } : {};
+    if (a.type === 'fire') {
+      const step = steps[a.step];
+      if (!step) return;
+      const eff = step.enter?.({ state: store.get(), engine, history: history(), rnd: Math.random }) ?? null;
+      runData[step.id] = eff?.data;
+      stepCue = eff?.cue ?? null;
+      if (eff?.scenario) {
+        startScenario(store, eff.scenario.setup ? { state: eff.scenario.state, setup: eff.scenario.setup } : { state: eff.scenario.state }, opts);
+        courseCtx = eff.scenario.ctx;
+        scenarioId = eff.scenario.state.id;
+        stepFx = { setup: false, scenario: true };
+        if (eff.scenario.ctx.target !== null) monitor.stamps.touch(eff.scenario.ctx.target);
+      }
+      if (eff?.mix) {
+        startStepSetup(store, eff.mix, opts);
+        stepFx.setup = true;
+      } else if (!eff?.scenario) {
+        store.clearHistory(); // undo cannot step back past a timed event
+      }
+    } else if (a.type === 'pass') {
+      endStepEffects(a.finish);
+    } else if (a.type === 'miss' || a.type === 'fail') {
+      endStepEffects('restore');
+    }
+  };
+  /** Run one step tick: judge, advance, apply. Returns the check result with cue and step filled in. */
+  const tickSteps = (l: Lesson, st: Readonly<AppState>, t: number): CheckResult => {
+    const steps = l.steps ?? [];
+    if (!run) run = startRun(t, eventCount());
+    const h = history();
+    let res = l.check(st, monitor, h);
+    const step = steps[run.index];
+    const whenOk = run.phase === 'armed' && step?.when ? step.when(st, monitor, h) : true;
+    const { run: next, actions } = advanceRun(run, steps, {
+      nowMs: t,
+      playing: st.transport.playing,
+      positionS: engine.position(),
+      durationS: st.transport.duration,
+      eventCount: eventCount(),
+      whenOk,
+      checkDone: run.phase === 'live' && res.done,
+    });
+    run = next;
+    if (actions.length > 0) {
+      leaving = true;
+      try {
+        for (const a of actions) applyRunAction(l, a);
+      } finally {
+        leaving = false;
+      }
+      res = l.check(store.get(), monitor, history());
+    }
+    const cur = steps[Math.min(run.index, steps.length - 1)];
+    let cue = res.cue;
+    if (run.phase === 'failed') {
+      const failedId = run.failedId;
+      const failed = steps.find((x) => x.id === failedId);
+      cue = l.blind && blindPick ? blindRevealText(scenarioText(blindPick).title) : failText(failed?.label ?? 'this step');
+    } else if (run.phase === 'live' && !cue && stepCue) {
+      cue = stepCue;
+    } else if (run.phase === 'armed' && cur && run.lastMissId === cur.id) {
+      cue = MISSED_TEXT;
+    }
+    const out: CheckResult = { ...res, done: run.phase === 'complete' };
+    if (cue) out.cue = cue;
+    else delete out.cue;
+    const info = stepInfo(run, steps);
+    if (info) out.step = info;
+    return out;
   };
 
   // ---- model ----
@@ -269,6 +475,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     onResetLesson: () => {
       const l = lesson();
       if (!l) return;
+      blindPrev = blindPick;
       clearDone(progress, l.id);
       saveProgress(progress);
       endLesson();
@@ -286,6 +493,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     onExport: () => {
       const name = progressFileName();
       downloadJson(name, exportProgress(progress));
+      emitLessonEvent({ type: 'progress-export' });
       toast(`Exported ${name}`, { variant: 'success' });
     },
     onMode: (m) => setMode(m),
@@ -351,7 +559,15 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
 
   // ---- the live check ----
   function evaluate(force = false): void {
-    if (mode !== 'course' || (!open && !force)) return;
+    if (mode !== 'course' || (!open && !force) || evaluating) return;
+    evaluating = true; // step actions change the store, whose listener evaluates again
+    try {
+      evaluateNow();
+    } finally {
+      evaluating = false;
+    }
+  }
+  function evaluateNow(): void {
     const l = lesson();
     if (!l) return;
     const st = store.get();
@@ -359,9 +575,11 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       view.setStatus(isDone(progress, l.id), '');
       return;
     }
-    const res = l.check(st, monitor, history());
-    lastCheckHint = res.done ? '' : (res.hint ?? '');
     const t = now();
+    const res = l.steps ? tickSteps(l, st, t) : l.check(st, monitor, history());
+    lastResult = res;
+    if (l.steps) renderIfChanged(); // a new step shows its own task
+    lastCheckHint = res.done ? '' : (res.hint ?? '');
     const hint = res.done ? '' : (res.hint ?? '');
     if (hint !== lastHint) {
       lastHint = hint;
@@ -373,7 +591,9 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       renderIfChanged(); // tick the step, unlock Next
     }
     const done = isDone(progress, l.id);
-    view.setStatus(done, done ? '' : t - hintSince >= HINT_AFTER_MS ? hint : '');
+    const timedLive = !!run && run.phase === 'live' && l.steps?.[run.index]?.limitS !== undefined;
+    const line = statusLine(res, { hintAgeMs: t - hintSince, delayMs: hintDelayMs(timedLive, HINT_AFTER_MS), blind: l.blind });
+    view.setStatus(done, done ? '' : line);
   }
 
   const ctl: CourseApi = {
@@ -415,7 +635,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     isOpen: () => open,
     isCollapsed: () => collapsed,
     selectLesson(id) {
-      const l = lessonById(id);
+      const l = findLesson(id);
       if (!l) return;
       if (mode === 'practice') setMode('course');
       if (l.id !== lessonId) {
@@ -432,6 +652,15 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     progress: () => progress,
     evaluate: () => evaluate(true),
     lastHint: () => lastCheckHint,
+    lastResult: () => lastResult,
+    startTestLesson(l) {
+      testLesson = l.steps ? { ...l, check: stepsCheck(l.steps) } : { check: () => ({ done: false }), ...l };
+      if (lessonId === l.id) {
+        endLesson();
+        lessonId = null;
+      }
+      ctl.selectLesson(l.id);
+    },
   };
   api = ctl;
 
@@ -439,15 +668,25 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
   store.subscribe((st, prev) => {
     monitor.stamps.observe(st, prev); // "since" for scenario checks: only frames after the last comp/fader/PEQ move
     if (!open || mode !== 'course') return;
-    events.push(...diffEvents(prev, st));
-    if (events.length > 2000) events.splice(0, events.length - 2000);
+    pushEvents(diffEvents(prev, st));
     if (!hot && !restoring && lesson()?.hotChannel) setupHot();
     // A course scenario that ended on its own (new song) starts again on the new desk.
     if (!leaving) {
-      if (courseCtx && !st.scenario) courseCtx = null;
-      if (!courseCtx && lesson()?.scenario) setupScenario();
+      if (courseCtx && !st.scenario) {
+        courseCtx = null;
+        stepFx.scenario = false;
+      }
+      const l = lesson();
+      if (!courseCtx && (l?.scenario || l?.scenarioPool)) setupScenario();
     }
     renderIfChanged();
+    evaluate();
+  });
+
+  // Scene, library and export actions (outside the store) are lesson events too.
+  onLessonEvent((e) => {
+    if (!open || mode !== 'course') return;
+    pushEvents([e]);
     evaluate();
   });
 

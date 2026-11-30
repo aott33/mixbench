@@ -43,6 +43,8 @@ function meters(peaks: Record<number, number>, span = 10): MeterHistory {
     levelDb: () => -Infinity,
     bandLevelDb: () => -Infinity,
     lastChangeMs: () => -Infinity,
+    lastInputChangeMs: () => -Infinity,
+    playedSince: () => span,
   };
 }
 const quiet = meters({}, 0);
