@@ -40,7 +40,9 @@ test('gate and comp side-chain filters and Mix: edit, light up, persist across a
   const gateIn = page.locator('.tg[data-param="gate.on"]');
   await gateIn.click();
   const bg = (sel: string) => page.locator(sel).evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await bg('.tg[data-param="gate.scHpf.on"]')).toBe(await bg('.tg[data-param="gate.on"]'));
+  // Away from hover, and polled: the key's colour has a short transition.
+  await page.mouse.move(0, 0);
+  await expect.poll(async () => (await bg('.tg[data-param="gate.scHpf.on"]')) === (await bg('.tg[data-param="gate.on"]'))).toBe(true);
   await lpfIn.click();
   await lpfIn.click();
   await expect(lpfIn).toHaveAttribute('aria-pressed', 'false');
