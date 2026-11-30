@@ -8,7 +8,7 @@ import type { Store } from '../../state/store';
 import type { EngineApi } from '../../audio/types';
 import { MeterMonitor, SCENARIO_MONITOR_SECONDS, type MeterHistory } from '../../course/monitor';
 import { isScenarioDone, markScenarioDone, saveProgress, type CourseProgress } from '../../course/progress';
-import { SCENARIOS, scenarioText, type ScenarioText } from '../../scenarios/catalog';
+import { PRACTICE_SCENARIOS as SCENARIOS, scenarioText, type ScenarioText } from '../../scenarios/catalog';
 import { buildScenario, checkScenario, scenarioTarget, unavailableReason, type CheckResult, type ScenarioCheckCtx } from '../../scenarios/checks';
 import { endScenario, startScenario } from '../../scenarios/controller';
 import type { ScenarioId, ScenarioStatus } from '../../scenarios/types';
@@ -29,7 +29,7 @@ export function setScenarioEvaluator(fn: ScenarioEvaluator): void {
 /** "{ch}" replaced with the target channel's name (or the usual desk name when there is none yet). */
 export function fillCh(text: string, s: ScenarioText, state: Readonly<AppState>, target: number | null): string {
   const name = target !== null ? state.mix.channels[target]?.name : undefined;
-  const fallback = s.needs === 'bass' ? 'Bass' : 'VOX 1';
+  const fallback = s.needs === 'bass' ? 'Bass' : s.needs === 'snare' ? 'Snare' : 'VOX 1';
   return text.split('{ch}').join(name && name.trim() ? name : fallback);
 }
 

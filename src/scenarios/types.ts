@@ -8,12 +8,11 @@ export type ScenarioId =
   | 'thin-vocal'
   | 'edgy-notes'
   | 'quiet-intro'
-  | 'bright-vocal';
+  | 'bright-vocal'
+  // ---- Level 4 (course Level 4 "Advanced") ----
+  | Level4ScenarioId;
 
-/**
- * Course Level 4 scenarios whose faults and room exist (catalog.ts) but whose text, checks and progress
- * entries come with the lessons. Fold them into ScenarioId then; the catalog functions already take both.
- */
+/** Course Level 4 scenarios (text, checks and progress entries with the rest; quick-fixes is course only). */
 export type Level4ScenarioId = 'muddy-vocal' | 'snare-spill' | 'ringing-room' | 'problem-song' | 'quick-fixes';
 
 /** One hidden fault, without its timing. */

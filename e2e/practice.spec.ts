@@ -21,7 +21,7 @@ type Win = { __foh: { store: { get(): St; update(fn: (d: St) => void): void } } 
 
 const state = (page: Page) => page.evaluate(() => (window as unknown as Win).__foh.store.get());
 const VOX1 = 15;
-const IDS = ['hot-inputs', 'boomy-room', 'vocal-lost', 'thin-vocal', 'edgy-notes', 'quiet-intro', 'bright-vocal'];
+const IDS = ['hot-inputs', 'boomy-room', 'vocal-lost', 'thin-vocal', 'edgy-notes', 'quiet-intro', 'bright-vocal', 'muddy-vocal', 'snare-spill', 'ringing-room', 'problem-song'];
 
 async function open(page: Page, size = { width: 1366, height: 768 }): Promise<void> {
   await page.setViewportSize(size);
@@ -50,7 +50,7 @@ async function openPractice(page: Page): Promise<void> {
 test('Start waits for a song and says why', async ({ page }) => {
   await open(page);
   await openPractice(page);
-  await expect(page.locator('.practice-item')).toHaveCount(7);
+  await expect(page.locator('.practice-item')).toHaveCount(11); // quick-fixes is course only
   for (const id of IDS) await expect(page.getByTestId(`practice-item-${id}`)).toBeVisible();
   await page.getByTestId('practice-item-thin-vocal').click();
   await expect(page.getByTestId('practice-start')).toBeDisabled();

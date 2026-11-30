@@ -81,6 +81,7 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 ### Gate (worklet)
 - Threshold -72 to +18 dB (console units), depth 0 to 60 dB, attack 50 µs to 300 ms, hold 10 ms to 5 s, release 10 ms to 1 s.
 - Side-chain filters on the detector only: SC HPF 20 Hz to 5 kHz and SC LPF 100 Hz to 20 kHz, 12 dB/oct, each with its own In key (off by default). They stop, say, the kick opening a tom gate; the audio path is untouched. Open lamp. GR meter 0 to -30 dB.
+- Taught in course Level 4 ("Snare gate", on kick spill in the snare mic).
 
 ### PEQ
 - 4 bands. Freq 20 Hz to 20 kHz, gain ±15 dB. Width shown and edited in octaves, 1.5 oct (widest) to 1/9 oct (narrowest); the model stores Q with Q = sqrt(2^N) / (2^N - 1), default 1 oct (Q 1.414). LF selectable Shelf / Bell / HPF, HF selectable Shelf / Bell / LPF; the HPF/LPF types are 12 dB/oct Butterworth with no gain or width control.
@@ -181,13 +182,14 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 
 ## Practice scenarios
 
-Learn panel, Practice tab (`src/ui/practice/`): pick a scenario, Start, Hint (three, gentle to direct), Stop. Course Level 3 runs scenarios 2, 7, 5, 3, 6 as lessons. Only one runs at a time.
+Learn panel, Practice tab (`src/ui/practice/`): pick a scenario, Start, Hint (three, gentle to direct), Stop. Course Level 3 runs scenarios 2, 7, 5, 3, 6 as lessons; Level 4 runs 8 to 11, then Quick fixes (course only, not on the Practice tab). Only one runs at a time. The scenario keys are numbered; the picked one also shows its title.
 
 - Data and text: `src/scenarios/catalog.ts`. Checks and setup: `src/scenarios/checks.ts`. Start/stop and mix protection: `src/scenarios/controller.ts`. Contract: `src/scenarios/types.ts`.
 - State: `AppState.scenario` (outside `mix`, so never in undo, autosave, scenes or mix files). While one runs, autosave keeps the mix from before it started, undo cannot step past the start, and scene store/recall, mix import, New mix and desk presets are blocked. Stop puts the mix back.
 - Hidden faults: when a scenario starts, the engine analyses the target stem into phrases (`src/audio/scenario/analyse.ts`) and renders a faulted copy in an OfflineAudioContext (`bake.ts`), which plays in place of the stem. Controls stay flat; only ears, meters and the RTA show the fault. Nothing generated is shipped.
 - Phrases: 50 ms RMS hops, 300 ms smoothing, active above max - 35 dB, phrases at least 0.5 s with gaps under 250 ms merged. Runs over 3 s are split where the level moves between loud and soft, then into ~2 s blocks, so vocals with bleed still have phrases. Loud: within 4 dB of the 80th percentile phrase level (and at least the top 40%). Soft: 8 dB or more under it; with the soft-dip fault, the dipped phrases.
 - Targets: bass (channel named Bass, then stem name, then SynBs) and lead vocal (VOX 1, then stem name, then one lead-named channel). No match: the scenario says what it needs.
+- Level 4 targets: the snare (channel named Snare, then a snare stem, then Tom/OH when its stem is a tom) with a Kick channel (named, then stem) for the spill; Problem song needs the lead vocal and the bass.
 - Dynamics checks use the course meter history (40 s window) classified by transport position, counting only frames after the last change to the target's comp, fader or PEQ. "Keep the band up": fails if a band channel is newly muted or the band faders drop more than 6 dB on average.
 - Text describes the sound and the mix, never the person: people may practise on their own team's recordings.
 
@@ -199,6 +201,14 @@ Scenarios (meters in console units):
 5. **Edgy loud notes:** hidden +7 dB peak at 2.6 to 3.9 kHz (Q 4) only on loud phrases. Pass: HM cut of 2 dB or more at 2.5 to 4 kHz, Width 1/2 oct or narrower.
 6. **Quiet intro:** hidden -10 dB on the soft phrases (opening ones first). Pass: median GR 3 to 8 dB on loud phrases, make-up Gain +3 dB or more, soft phrases no more than 6 dB under the band, band kept up.
 7. **Bright vocal:** hidden +3.5 dB high shelf at 5 kHz. Pass: HM or HF cut of 2 to 4 dB with Freq 4 to 8 kHz, and no PEQ band cut below 2 kHz by centre Freq (the HPF does not count).
+
+Level 4 scenarios (`checks.ts`, Level 4 block; thresholds are named constants there):
+
+8. **Muddy vocal:** hidden +6 dB low-mid peak (250 to 450 Hz, Q 1.4) and a -4 dB shelf at 2.5 kHz on the vocal; its HPF is put out (visible). Pass, in order: HPF in at 80 to 150 Hz; PEQ in; response at the hidden peak -2.5 dB or lower; nothing from 150 to 600 Hz cut deeper than 8 dB; power mean of the response over 2.5 to 5 kHz between +1.5 and +6 dB (HM bell or HF shelf).
+9. **Snare spill:** the Kick stem mixed into the snare, low-passed at 1.5 kHz, 2 ms late, at a level the engine sets so Threshold alone cannot pass. Pass, in order: Gate in, Depth 15 dB or more; at least 3 playing seconds since the last Preamp, HPF or Gate change on the snare; then the gate simulation (`EngineApi.scenarioGateSim`, the real gate kernel over the baked stem with the channel's Preamp, HPF and Gate) shows kick-only hits opening it 10 % of the time or less, snare hits opening it 90 % of the time or more, and the snare tail kept (-3 dB or better from 20 to 120 ms). SC HPF in is not a rule: on the spill design no Threshold passes without it (offline test), so the numbers force it; the hints name it.
+10. **Ringing room:** a hidden ring on the vocal (500 Hz to 2 kHz, Q 30, +9 dB, 0.6 s decay) and the live room (+2 dB at 3 kHz, more reverb). Pass: PEQ in; response at the ring -5 dB or lower; an octave either side no deeper than -1.5 dB (1/3 oct or narrower); the vocal fader no more than 3 dB under where it started.
+11. **Problem song:** one stem channel (not a vocal or the bass, outside the vocal's bank when one is) has its Gain set so its peak lands at +18; the vocal fader is 8 dB down (floor -40); a hidden +6 dB peak at 125 to 200 Hz on the bass (`extraFaults`). The check reports only the highest open problem: no stem channel at Pk, then the hot channel's peaks -6 to +12, then 3 s of loud vocal phrases after the last vocal change, the band kept up and the vocal within 3 dB of the loudest other channel there, then a bass cut of 3 dB or more in 100 to 250 Hz. The order is taught, not enforced.
+12. **Quick fixes** (course only): no hidden faults; see Course Level 4.
 
 Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optional ConvolverNode with an impulse generated at runtime, after the Main LR meter, so the meter shows the desk's output. PAFL does not pass through the room, like headphones at a real desk. A "Room sim ON" chip shows in the top bar while it is on.
 
@@ -217,6 +227,18 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
 - Protection: step setups use the scenario controller (`startStepSetup` / `endStepSetup`, layered on a running scenario), and a run-through lesson's setups block scenes and mix actions with "Finish this part of the run first." `endScenarioKeep` ends a scenario and keeps the tech's edits.
 - Blind lessons (`blind`, `scenarioPool`): the course picks a scenario that can run on the desk (never Boomy room, and not the last pick), hides its name and every check hint except the wait lines, and names the problem (never its values) when time runs out.
 - ChangeStamps keep a second stamp for Preamp, HPF and Gate changes (`lastInputChangeMs`); `playedSince` gives playing seconds since a moment.
+
+## Course Level 4 (Advanced)
+
+"Vocal clarity, the gate, a ringing room, a problem song, quick fixes." Lessons in `src/course/levels.ts` (Level 4 block):
+
+1. **Clear vocal** runs Muddy vocal. 2. **Snare gate** runs Snare spill. 3. **Ringing room** runs Ringing room (the task does not name the vocal: finding it with PAFL is part of the lesson). 4. **Problem song** runs Problem song.
+5. **Quick fixes** (`src/course/quickfixes.ts`) is a timed-step lesson that holds the mix as a run-through. Three events while the song plays, each firing at a share of the song (25, 55, 85 %) and limited in playing seconds (`QUICK_FIX_*_LIMIT_S`):
+   - Channel over Pk (15 s): a band stem channel outside the selected channel's bank gets Gain +15 dB, at least enough to peak at +18. Fixed when its Gain is back within 3 dB of where it was (or lower) and it shows no Pk for 3 playing seconds after the last Gain change.
+   - Vocal drops out (10 s): VOX 1 is muted. Fixed when it is not muted (own mute or a group).
+   - Cue (5 s): the cue line shows at once and the band is opened first. Fixed when every assigned non-vocal channel is muted (channel mutes or a group) and VOX 1 is not.
+   A missed event is taken back and fires again on the next pass; the tech's fixes stay. A song shorter than the events' spacing simply fires them on later passes.
+- The Learn panel's status row shows "Step n of m: label" for a lesson with steps, with the seconds left while a timed step is live.
 
 ## Performance
 

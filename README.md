@@ -49,12 +49,12 @@ Audio stays on your computer. Nothing is uploaded.
 - Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
 - Transport with loop and scrubber. Test signals when you have no stems.
 - The mix and the last song come back on the next visit.
-- Learn: "?" cards on every block, and a course of short lessons the app checks as you work (levels 1 to 3 so far).
+- Learn: "?" cards on every block, and a course of short lessons the app checks as you work (levels 1 to 4 so far).
 - Practice: 7 problem mixes to fix (boomy room, edgy vocal, a vocal that gets lost and more), with a room simulation and hints. The problem is added to your own song while you practise and taken away when you stop.
 
 ![The Learn panel beside the screen: a Level 2 lesson on the vocal HPF](docs/learn.png)
 
-Not yet: course levels 4 and 5.
+Not yet: course level 5.
 
 ## Keyboard shortcuts
 

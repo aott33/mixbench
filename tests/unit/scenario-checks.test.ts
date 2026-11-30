@@ -54,8 +54,11 @@ function start(id: ScenarioId, st: AppState, peaks?: Record<string, number>): Sc
 }
 
 describe('scenario catalog', () => {
-  it('has the 7 scenarios with 3 hints each and no fault values in the text', () => {
-    expect(SCENARIOS.map((s) => s.id)).toEqual(['hot-inputs', 'boomy-room', 'vocal-lost', 'thin-vocal', 'edgy-notes', 'quiet-intro', 'bright-vocal']);
+  it('has the 12 scenarios with 3 hints each and no fault values in the text', () => {
+    expect(SCENARIOS.map((s) => s.id)).toEqual([
+      'hot-inputs', 'boomy-room', 'vocal-lost', 'thin-vocal', 'edgy-notes', 'quiet-intro', 'bright-vocal',
+      'muddy-vocal', 'snare-spill', 'ringing-room', 'problem-song', 'quick-fixes',
+    ]);
     for (const s of SCENARIOS) {
       expect(s.hints).toHaveLength(3);
       const text = [s.title, s.brief, s.task, ...s.hints, s.pass].join(' ');

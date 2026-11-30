@@ -12,8 +12,13 @@ export interface ScenarioText {
   /** Gentle to direct; shown one at a time. */
   hints: [string, string, string];
   pass: string;
-  /** What the scenario needs on the desk. */
-  needs: 'any' | 'bass' | 'vocal';
+  /**
+   * What the scenario needs on the desk. 'snare': a snare (or tom) and a kick, both with stems;
+   * 'vocal-bass': a lead vocal (the target) and a bass.
+   */
+  needs: 'any' | 'bass' | 'vocal' | 'snare' | 'vocal-bass';
+  /** false: course only, not listed on the Practice tab (quick-fixes runs as timed course steps). */
+  practice?: false;
 }
 
 export const SCENARIOS: readonly ScenarioText[] = [
@@ -108,7 +113,77 @@ export const SCENARIOS: readonly ScenarioText[] = [
     pass: 'The top is smoother and the words are still clear.',
     needs: 'vocal',
   },
+  // ---- Level 4 (course Level 4 "Advanced") ----
+  {
+    id: 'muddy-vocal',
+    title: 'Muddy vocal',
+    brief: 'The vocal sounds boxy and dull, as if it is behind a curtain. The words are hard to follow under the band. The HPF is out as well. Clean it up from the start of the chain.',
+    task: 'On {ch}, put the HPF in at 80 to 150 Hz, cut the low mid mud between 200 and 500 Hz, and lift the presence between 2.5 and 5 kHz.',
+    hints: [
+      'Start at the bottom of the chain and work up. What should every vocal have in?',
+      'Sel {ch}, press HPF In. Then open PEQ, boost LM narrow and sweep between 200 and 500 Hz until it sounds boxiest.',
+      'Turn that LM boost into a 3 to 5 dB cut at a 1 oct Width, then raise HM 2 to 3 dB around 3 kHz.',
+    ],
+    pass: 'The vocal is clear and forward without sounding thin or harsh.',
+    needs: 'vocal',
+  },
+  {
+    id: 'snare-spill',
+    title: 'Snare spill',
+    brief: 'The snare channel carries a lot of kick, so the low end flams and gets muddy every time the snare fader comes up. A gate should help, but set the usual way it either chops soft snare hits or lets the kick through.',
+    task: 'Put the Gate in on {ch} so each snare hit opens it and kick hits do not, with Depth 15 dB or more.',
+    hints: [
+      "PAFL {ch} and watch the gate's Open lamp. When does it light without a snare hit?",
+      'Sel {ch}, open Gate, press In and set Threshold so snare hits open it. Then press SC HPF In.',
+      'Raise SC HPF Freq until the Open lamp stays dark on kick hits, about 300 to 600 Hz, then lower Threshold until every snare hit opens it.',
+    ],
+    pass: 'The snare opens cleanly on every hit and the kick stays out of it.',
+    needs: 'snare',
+  },
+  {
+    id: 'ringing-room',
+    title: 'Ringing room',
+    brief: 'The room is hard and live today. One vocal mic picks up a ringing tone that hangs on after phrases end, like feedback about to start.',
+    task: 'Cut the ring on {ch} by 5 dB or more with a narrow PEQ band, and keep its fader within 3 dB of where it was.',
+    hints: [
+      'Listen at the ends of phrases. Which vocal channel has the tone hanging on?',
+      'PAFL {ch}, boost HM about 8 dB at its narrowest Width and sweep Freq slowly. The ring leaps out when you cross it.',
+      'Make it a 6 to 9 dB cut, Width 1/3 oct or narrower. Leave the fader where it is.',
+    ],
+    pass: 'The ring is gone and the vocal keeps its level and tone.',
+    needs: 'vocal',
+  },
+  {
+    id: 'problem-song',
+    title: 'Problem song',
+    brief: 'This song has three problems at once: something distorts, the vocal is buried and the low end is boomy. Work through them in order of what hurts the service most.',
+    task: 'Clear every Pk with Gain (peaks -6 to +12), bring {ch} up so it sits above the band, and cut the bass 3 dB or more between 100 and 250 Hz.',
+    hints: [
+      'Open the Overview and play. Look for the worst problem first: a lit Pk.',
+      'Lower Gain on the channel hitting Pk until it peaks between -6 and +12. Then raise the {ch} fader until the words are clear on loud phrases.',
+      'Last, Sel the bass, open PEQ and cut LM 3 to 6 dB with its Freq between 100 and 250 Hz.',
+    ],
+    pass: 'Nothing distorts, the words are clear and the low end is tight.',
+    needs: 'vocal-bass',
+  },
+  {
+    id: 'quick-fixes',
+    title: 'Quick fixes',
+    brief: 'Nothing is wrong yet. Play the song and stay ready: three problems arrive while it plays. Each one has a time limit, as it would in a service.',
+    task: 'Fix a channel hitting Pk within 15 s, a vocal that drops out within 10 s, and act on the cue within 5 s.',
+    hints: [
+      'Keep your eyes moving across the meters, not on one channel.',
+      'Open the Overview: a lit Pk or a dark meter stands out across 8 channels at once.',
+      'A vocal that goes silent with a moving song is usually a mute. Look for a lit Mute key or a red edge tab.',
+    ],
+    pass: 'Three problems, three quick fixes. That is the speed a service needs.',
+    needs: 'vocal',
+    practice: false,
+  },
 ];
+
+/** Scenarios listed on the Practice tab (quick-fixes is course only). */
+export const PRACTICE_SCENARIOS: readonly ScenarioText[] = SCENARIOS.filter((s) => s.practice !== false);
 
 export function scenarioText(id: ScenarioId): ScenarioText {
   const s = SCENARIOS.find((x) => x.id === id);
