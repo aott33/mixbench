@@ -201,3 +201,153 @@ export function pickSoftPhrases(map: PhraseAnalysis): Seg[] {
   }
   return phrases.filter((_, i) => picked.has(i));
 }
+
+// ---- Drum hits (snare gate) -------------------------------------------------------
+
+/** Hop of the hit detector (peak per hop). */
+export const HIT_HOP_S = 0.005;
+/** An onset is a rise of at least this much... */
+export const HIT_RISE_DB = 9;
+/** ...over the lowest hop in this window before it. */
+export const HIT_RISE_WINDOW_S = 0.02;
+/** A hit's peak is the highest sample from its onset to this much later. */
+export const HIT_PEAK_WINDOW_S = 0.05;
+/** No new onset this soon after the last one (one hit, not its second hop). */
+export const HIT_MIN_GAP_S = 0.05;
+/** Real hits: peak within this of the 90th-percentile hit peak (ghost notes and noise drop out). */
+export const HIT_RANGE_DB = 20;
+/** Hops this far under the stem's loudest hop are never onsets (noise floor, dither). */
+const HIT_FLOOR_RANGE_DB = 60;
+/** Kick-only: no snare onset within this of the kick onset. */
+export const KICK_ONLY_GAP_S = 0.08;
+/** A snare onset this close to a kick onset and this far under the snare's 90th-percentile peak is kick bleed, not a hit. */
+export const BLEED_UNDER_DB = 12;
+/** Length of the stretch the gate simulation runs over. */
+export const GATE_SECTION_S = 30;
+
+export interface HitAnalysis {
+  /** Onset times, seconds. */
+  onsets: number[];
+  /** Sample peak (dBFS) of each hit, aligned with `onsets`. */
+  peakDb: number[];
+}
+
+const ampDb = (a: number): number => (a > 0 ? 20 * Math.log10(a) : -200);
+
+/** Max |sample| over channels per hop, in dBFS (-200 for silence). */
+export function hopPeaksDb(buf: PcmLike, hopS = HIT_HOP_S): Float64Array {
+  const hop = Math.max(1, Math.round(buf.sampleRate * hopS));
+  const n = Math.ceil(buf.length / hop);
+  const pk = new Float64Array(n);
+  for (let c = 0; c < buf.numberOfChannels; c++) {
+    const d = buf.getChannelData(c);
+    for (let k = 0; k < n; k++) {
+      const end = Math.min(d.length, (k + 1) * hop);
+      let m = pk[k]!;
+      for (let i = k * hop; i < end; i++) {
+        const a = Math.abs(d[i]!);
+        if (a > m) m = a;
+      }
+      pk[k] = m;
+    }
+  }
+  for (let k = 0; k < n; k++) pk[k] = ampDb(pk[k]!);
+  return pk;
+}
+
+/**
+ * Drum hits of a clean stem: 5 ms hops, an onset where the hop peak rises HIT_RISE_DB or more over the
+ * lowest hop in the 20 ms before (moved back to where the rise starts), peaks over the next 50 ms.
+ * Only hits within HIT_RANGE_DB of the 90th-percentile peak are kept.
+ */
+export function analyseHits(buf: PcmLike): HitAnalysis {
+  const lv = hopPeaksDb(buf);
+  const n = lv.length;
+  let max = -200;
+  for (let k = 0; k < n; k++) if (lv[k]! > max) max = lv[k]!;
+  const floor = max - HIT_FLOOR_RANGE_DB;
+  const hopLen = Math.max(1, Math.round(buf.sampleRate * HIT_HOP_S));
+  const rise = Math.max(1, Math.round(HIT_RISE_WINDOW_S / HIT_HOP_S));
+  const peakHops = Math.max(1, Math.round(HIT_PEAK_WINDOW_S / HIT_HOP_S));
+  const gapHops = Math.max(1, Math.round(HIT_MIN_GAP_S / HIT_HOP_S));
+  const onsets: number[] = [];
+  const peaks: number[] = [];
+  let last = -Infinity;
+  for (let k = 1; k < n; k++) {
+    if (lv[k]! <= floor || k - last < gapHops) continue;
+    let base = Infinity;
+    for (let j = Math.max(0, k - rise); j < k; j++) base = Math.min(base, lv[j]!);
+    if (lv[k]! - base < HIT_RISE_DB) continue;
+    let start = k;
+    while (start - 1 > k - rise && start - 1 > last && lv[start - 1]! >= base + 3) start--;
+    let pk = -200;
+    for (let j = start; j < Math.min(n, k + peakHops); j++) pk = Math.max(pk, lv[j]!);
+    onsets.push((start * hopLen) / buf.sampleRate); // the real hop (221 samples at 44.1 kHz), not 5 ms
+    peaks.push(pk);
+    last = k;
+  }
+  const p90 = percentile(peaks, 0.9);
+  const out: HitAnalysis = { onsets: [], peakDb: [] };
+  peaks.forEach((p, i) => {
+    if (p >= p90 - HIT_RANGE_DB) {
+      out.onsets.push(onsets[i]!);
+      out.peakDb.push(p);
+    }
+  });
+  return out;
+}
+
+/** True when some time in sorted `ts` lies within `gap` of `t`. */
+function near(ts: readonly number[], t: number, gap: number): boolean {
+  let lo = 0;
+  let hi = ts.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if (ts[m]! < t - gap) lo = m + 1;
+    else hi = m;
+  }
+  return lo < ts.length && ts[lo]! <= t + gap;
+}
+
+/**
+ * Snare hits and kick-only hits from the two clean analyses. A weak snare onset right on a kick onset is
+ * the kick bleeding into the snare mic: it is dropped, and that kick stays kick-only.
+ */
+export function splitHits(snare: HitAnalysis, kick: HitAnalysis): { snare: number[]; snarePeakDb: number[]; kickOnly: number[]; kickOnlyIdx: number[] } {
+  const p90 = percentile(snare.peakDb, 0.9);
+  const sn: number[] = [];
+  const snPk: number[] = [];
+  snare.onsets.forEach((t, i) => {
+    const pk = snare.peakDb[i]!;
+    if (near(kick.onsets, t, KICK_ONLY_GAP_S) && pk < p90 - BLEED_UNDER_DB) return;
+    sn.push(t);
+    snPk.push(pk);
+  });
+  const kickOnly: number[] = [];
+  const kickOnlyIdx: number[] = [];
+  kick.onsets.forEach((t, i) => {
+    if (!near(sn, t, KICK_ONLY_GAP_S)) {
+      kickOnly.push(t);
+      kickOnlyIdx.push(i);
+    }
+  });
+  return { snare: sn, snarePeakDb: snPk, kickOnly, kickOnlyIdx };
+}
+
+/** Start of the GATE_SECTION_S stretch with the most of both hit kinds (fewer-kind count first, then the total). */
+export function pickGateSection(snare: readonly number[], kickOnly: readonly number[], duration: number, lenS = GATE_SECTION_S): Seg {
+  if (duration <= lenS) return [0, duration];
+  const count = (ts: readonly number[], a: number): number => ts.filter((t) => t >= a && t < a + lenS).length;
+  let best: Seg = [0, lenS];
+  let bestScore = -1;
+  for (let a = 0; a + lenS <= duration + 1e-9; a += 0.5) {
+    const s = count(snare, a);
+    const k = count(kickOnly, a);
+    const score = Math.min(s, k) * 1e6 + s + k;
+    if (score > bestScore) {
+      bestScore = score;
+      best = [a, a + lenS];
+    }
+  }
+  return best;
+}
