@@ -156,7 +156,6 @@ export function createLearnKey(id: LearnCardId, opts: LearnKeyOptions = {}): HTM
   b.type = 'button';
   b.className = `learn-key${opts.className ? ' ' + opts.className : ''}`;
   b.textContent = '?';
-  b.title = `Learn: ${title}`;
   b.setAttribute('aria-label', `Learn: ${title}`);
   b.setAttribute('aria-haspopup', 'dialog');
   b.dataset['testid'] = `learn-${id}`;

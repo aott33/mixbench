@@ -86,8 +86,7 @@ export function addExpandButton(wrap: HTMLElement, ctx: UiContext): { refresh(st
       if (on === shown) return;
       shown = on;
       btn.classList.toggle('is-on', on);
-      btn.title = on ? 'Collapse graph (F or Esc)' : 'Expand graph (F or double-click empty area)';
-      btn.setAttribute('aria-label', btn.title);
+      btn.setAttribute('aria-label', on ? 'Collapse graph' : 'Expand graph');
       btn.setAttribute('aria-pressed', String(on));
     },
     destroy() {
@@ -136,7 +135,7 @@ export function addResetButton(b: Block, ctx: UiContext, channel: number, key: B
   const btn = el('button', 'blk-reset', b.head);
   btn.type = 'button';
   btn.textContent = 'Reset';
-  btn.title = `Reset the ${BLOCK_NAME[key]} block to its defaults (Ctrl+Z undoes)`;
+  btn.setAttribute('aria-label', `Reset ${BLOCK_NAME[key]}`);
   btn.dataset['testid'] = `reset-${key}`;
   btn.addEventListener('click', () => {
     ctx.store.update((d) => resetBlock(d, channel, key), { coalesce: false });

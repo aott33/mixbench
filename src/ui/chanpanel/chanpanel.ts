@@ -135,7 +135,6 @@ function paramKey(ctx: UiContext, initial: ToggleDesc, label: string, onTouch?: 
     variant: 'accent',
     toggle: true,
     className: 'cp-key',
-    title: initial.title ?? label,
     onClick: () => {
       onTouch?.();
       const on = desc.get(ctx.store.get());
@@ -163,12 +162,11 @@ function div(cls: string, parent?: HTMLElement): HTMLDivElement {
   return d;
 }
 
-function led(parent: HTMLElement, label: string, title: string): HTMLDivElement {
+function led(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElement {
   const wrap = div('cp-led-wrap', parent);
-  wrap.title = title;
   const dot = div('cp-led', wrap);
   dot.setAttribute('role', 'img');
-  dot.setAttribute('aria-label', title);
+  dot.setAttribute('aria-label', ariaLabel);
   const l = div('cp-led-label', wrap);
   l.textContent = label;
   return dot;
@@ -319,7 +317,7 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
       variant: 'plain',
       toggle: true,
       className: 'ep-band',
-      title: `Edit the ${P.BAND_NAMES[b]} band with the knobs`,
+      ariaLabel: `${P.BAND_NAMES[b]} band`,
       onClick: () => {
         band = b;
         rebind();

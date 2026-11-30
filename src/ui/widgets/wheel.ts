@@ -34,5 +34,3 @@ export function wheelDir(e: WheelLike, acc: WheelAcc): -1 | 0 | 1 {
   return e.deltaY > 0 ? -1 : 1;
 }
 
-/** Tooltip text shared by hover-adjustable controls. */
-export const WHEEL_HINT = 'Scroll to adjust (Shift = fine). Double-click to reset.';

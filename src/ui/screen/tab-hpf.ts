@@ -31,7 +31,6 @@ export function createHpfTab(tc: TabContext): TabView {
   const gb = block(root, 'HPF', { grow: true });
   addLearnKey(gb, 'hpf');
   const graphWrap = el('div', 'graph-wrap hpf-graph', gb.el);
-  graphWrap.title = 'Drag left or right to move the cutoff';
   const graph = new Canvas2D(graphWrap, 'graph');
   const notice = outNotice(graphWrap, 'HPF');
   graph.onDraw((g, gw, gh) => {

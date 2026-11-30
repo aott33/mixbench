@@ -64,10 +64,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-function key(label: string, cls: string, onClick: () => void, opts: { title?: string; testid?: string } = {}): HTMLButtonElement {
+function key(label: string, cls: string, onClick: () => void, opts: { ariaLabel?: string; testid?: string } = {}): HTMLButtonElement {
   const b = el('button', `cbtn cbtn-plain ${cls}`, label);
   b.type = 'button';
-  if (opts.title) b.title = opts.title;
+  if (opts.ariaLabel) b.setAttribute('aria-label', opts.ariaLabel);
   if (opts.testid) b.dataset['testid'] = opts.testid;
   b.addEventListener('click', onClick);
   return b;
@@ -82,7 +82,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   const tab = el('button', 'course-tab');
   tab.type = 'button';
   tab.dataset['testid'] = 'course-tab';
-  tab.title = 'Open the lesson (L)';
+  tab.setAttribute('aria-label', 'Open the lesson');
   const tabText = el('span', 'course-tab-text', 'Learn');
   const tabState = el('span', 'course-tab-state', '');
   tab.append(tabText, tabState);
@@ -90,10 +90,8 @@ export function createPanel(h: PanelHandlers): PanelView {
 
   const head = el('div', 'course-head');
   const title = el('span', 'course-title', 'Learn');
-  const collapse = key('‹', 'course-iconkey', () => h.onCollapse(true), { title: 'Collapse (Esc)', testid: 'course-collapse' });
-  collapse.setAttribute('aria-label', 'Collapse');
-  const close = key('×', 'course-iconkey', () => h.onClose(), { title: 'Close (L)', testid: 'course-close' });
-  close.setAttribute('aria-label', 'Close');
+  const collapse = key('‹', 'course-iconkey', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
+  const close = key('×', 'course-iconkey', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
   head.append(title, collapse, close);
 
   const body = el('div', 'course-body');
@@ -156,10 +154,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   body.append(levelRow, steps, lessonBox, locked);
 
   const foot = el('div', 'course-foot');
-  const reset = key('Reset lesson', 'course-key course-key-quiet', () => h.onResetLesson(), {
-    title: 'Clear this lesson and start it again',
-    testid: 'course-reset-lesson',
-  });
+  const reset = key('Reset lesson', 'course-key course-key-quiet', () => h.onResetLesson(), { testid: 'course-reset-lesson' });
   const spacer = el('span', 'course-foot-spacer');
   const exp = key('Export progress', 'course-key course-key-quiet', () => h.onExport(), { testid: 'course-export' });
   const resetAll = key('Reset progress', 'course-key course-key-quiet', () => h.onResetProgress(), { testid: 'course-reset-progress' });
@@ -183,14 +178,13 @@ export function createPanel(h: PanelHandlers): PanelView {
         b.classList.toggle('is-locked', !lv.unlocked);
         b.classList.toggle('is-complete', lv.total > 0 && lv.done === lv.total);
         b.dataset['testid'] = `course-level-${lv.level}`;
-        b.title = `Level ${lv.level} ${lv.title}${lv.total ? ` (${lv.done} of ${lv.total} done)` : ''}${lv.unlocked ? '' : ' (locked)'}`;
+        b.setAttribute('aria-label', `Level ${lv.level} ${lv.title}${lv.total ? ` (${lv.done} of ${lv.total} done)` : ''}${lv.unlocked ? '' : ' (locked)'}`);
         b.textContent = String(lv.level);
         b.addEventListener('click', () => h.onLevel(lv.level));
         levels.appendChild(b);
       }
       const shown = m.levels.find((l) => l.shown);
       levelName.textContent = shown && shown.total > 0 ? `${m.level.title} ${shown.done}/${shown.total}` : m.level.title;
-      levelName.title = `Level ${m.level.level} ${m.level.title}`;
 
       lessonBox.hidden = !m.unlocked || !m.lesson;
       live.hidden = lessonBox.hidden;
@@ -214,7 +208,7 @@ export function createPanel(h: PanelHandlers): PanelView {
         b.classList.toggle('is-current', r.current);
         b.classList.toggle('is-done', r.done);
         b.dataset['testid'] = `course-step-${r.id}`;
-        b.title = `${r.title}${r.done ? ' (done)' : ''}`;
+        b.setAttribute('aria-label', `${r.title}${r.done ? ' (done)' : ''}`);
         b.textContent = r.done ? '✓' : String(m.rows.indexOf(r) + 1);
         b.addEventListener('click', () => h.onLesson(r.id));
         steps.appendChild(b);

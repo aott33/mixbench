@@ -166,7 +166,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const play = createButton('▶︎', {
     className: 'tb-btn tb-btn-icon tb-btn-play',
     toggle: true,
-    title: 'Play / Pause (Space)',
+    ariaLabel: 'Play / Pause',
     onClick: () => {
       void (async () => {
         if (!(await ensureStarted())) return;
@@ -176,7 +176,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   const stop = createButton('■', {
     className: 'tb-btn tb-btn-icon',
-    title: 'Stop and return to start',
+    ariaLabel: 'Stop',
     onClick: () => {
       void ensureStarted();
       store.update((d) => (d.transport.playing = false));
@@ -187,7 +187,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     className: 'tb-btn',
     variant: 'accent',
     toggle: true,
-    title: 'Loop playback',
     onClick: () => store.update((d) => (d.transport.loop = !d.transport.loop)),
   });
   transport.append(play.el, stop.el, loop.el);
@@ -267,7 +266,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   paflChip.hidden = true;
   const paflText = document.createElement('span');
   paflText.className = 'tb-pafl-text';
-  paflChip.title = 'PAFL active';
   paflChip.append(paflText);
   bar.appendChild(paflChip);
 
@@ -307,7 +305,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const learnBtn = createButton('Learn', {
     className: 'tb-btn tb-learn',
     toggle: true,
-    title: 'Short lessons checked by the app (L)',
     onClick: () => toggleCoursePanel(),
   });
   learnBtn.el.dataset['testid'] = 'learn-open';
@@ -322,16 +319,10 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   viewSeg.setAttribute('aria-label', 'View mode');
   viewSeg.dataset['testid'] = 'view-mode';
   const viewButtons = new Map<ViewMode, HTMLButtonElement>();
-  const VIEW_TITLE: Record<ViewMode, string> = {
-    balanced: 'Screen and faders share the window',
-    mix: 'Tall faders, one-line screen',
-    process: 'Tall screen, short faders',
-  };
   for (const m of VIEW_MODES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = VIEW_MODE_LABEL[m];
-    b.title = `${VIEW_TITLE[m]} (V cycles)`;
     b.dataset['mode'] = m;
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => store.update((d) => (d.ui.viewMode = m)));
@@ -346,7 +337,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const bell = document.createElement('button');
   bell.type = 'button';
   bell.className = 'cbtn cbtn-plain tb-btn tb-btn-icon tb-bell';
-  bell.title = 'Messages';
   bell.setAttribute('aria-label', 'Messages');
   bell.setAttribute('aria-haspopup', 'dialog');
   bell.setAttribute('aria-expanded', 'false');
@@ -423,7 +413,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   moreWrap.className = 'tb-more';
   const moreBtn = createButton('More', {
     className: 'tb-btn tb-more-btn has-chevron',
-    title: 'More',
     onClick: () => toggleMenu(),
   });
   moreBtn.el.setAttribute('aria-haspopup', 'menu');

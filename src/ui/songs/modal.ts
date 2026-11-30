@@ -126,12 +126,12 @@ export function openModal(opts: ModalOptions): Modal {
 }
 
 /** A key with the shared look (cbtn from ui/widgets/controls.css). */
-export function key(label: string, opts: { accent?: boolean; danger?: boolean; className?: string; title?: string; testid?: string; onClick?: () => void } = {}): HTMLButtonElement {
+export function key(label: string, opts: { accent?: boolean; danger?: boolean; className?: string; ariaLabel?: string; testid?: string; onClick?: () => void } = {}): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `cbtn ${opts.accent ? 'cbtn-accent songs-key-accent' : 'cbtn-plain'}${opts.danger ? ' songs-key-danger' : ''}${opts.className ? ' ' + opts.className : ''}`;
   b.textContent = label;
-  if (opts.title) b.title = opts.title;
+  if (opts.ariaLabel) b.setAttribute('aria-label', opts.ariaLabel);
   if (opts.testid) b.dataset['testid'] = opts.testid;
   if (opts.onClick) b.addEventListener('click', opts.onClick);
   return b;

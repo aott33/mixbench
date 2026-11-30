@@ -94,7 +94,6 @@ export function dragPixelsForRange(d: Pick<ParamDesc, 'min' | 'max' | 'step' | '
 const FINE_FACTOR = 0.1;
 /** Shared tooltip text. */
 export const RESET_HINT = 'Double-click to type a value, Alt-click to reset';
-export const VALUE_BOX_TITLE = `Drag or scroll to change (Shift = fine). ${RESET_HINT}.`;
 export { wheelSteps, type WheelAcc } from './wheel';
 
 function defaultParse(text: string): number | null {
@@ -135,7 +134,6 @@ export class ValueBox {
     el.setAttribute('role', 'spinbutton');
     el.setAttribute('aria-label', desc.label);
     el.dataset['param'] = desc.id;
-    el.title = VALUE_BOX_TITLE;
 
     const label = document.createElement('div');
     label.className = 'vb-label';
@@ -476,8 +474,6 @@ export interface ToggleDesc {
   segments?: readonly [string, string];
   /** Show the label as a caption above a segmented control. */
   caption?: boolean;
-  /** Optional tooltip. */
-  title?: string;
   get(state: Readonly<AppState>): boolean;
   set(draft: AppState, on: boolean): void;
 }
@@ -529,7 +525,6 @@ export class ToggleButton {
       this.button = b;
       this.el = b;
     }
-    if (desc.title) this.el.title = desc.title;
     this.refresh(ctx.store.get());
   }
 
@@ -577,7 +572,6 @@ export interface ChoiceDesc<T extends string = string> {
   options: readonly ChoiceOption<T>[];
   /** Show the label as a caption above the buttons. */
   caption?: boolean;
-  title?: string;
   get(state: Readonly<AppState>): T;
   set(draft: AppState, v: T): void;
 }
@@ -620,7 +614,6 @@ export class SegmentedChoice<T extends string = string> {
     } else {
       this.el = wrap;
     }
-    if (desc.title) this.el.title = desc.title;
     this.refresh(ctx.store.get());
   }
 

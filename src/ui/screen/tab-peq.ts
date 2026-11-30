@@ -43,7 +43,7 @@ const TYPE_ICON: Record<BandType, string> = {
   hpf: 'M2 12 C 8 12, 9 3, 14 3 L22 3',
   lpf: 'M2 3 L10 3 C 15 3, 16 12, 22 12',
 };
-const TYPE_TITLE: Record<BandType, string> = { shelf: 'Shelf', bell: 'Bell', hpf: 'High-pass (12 dB/oct)', lpf: 'Low-pass (12 dB/oct)' };
+const TYPE_NAME: Record<BandType, string> = { shelf: 'Shelf', bell: 'Bell', hpf: 'High-pass (12 dB/oct)', lpf: 'Low-pass (12 dB/oct)' };
 
 /** Position of a value within its range (0..1), on the descriptor's scale. */
 export function paramFraction(d: Pick<ParamDesc, 'min' | 'max' | 'scale'>, v: number): number {
@@ -129,7 +129,6 @@ export function createPeqTab(tc: TabContext): TabView {
   // ---- Graph ----------------------------------------------------------------
   const top = el('div', 'peq-top', root);
   const gw = el('div', 'graph-wrap peq-graph', top);
-  gw.title = 'Drag a marker: freq and gain. Wheel over it: width. Double-click it: reset gain. Double-click empty space or F: expand.';
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
   const notice = outNotice(gw, 'PEQ');
@@ -477,9 +476,8 @@ export function createPeqTab(tc: TabContext): TabView {
         const btn = el('button', 'peq-type', types);
         btn.type = 'button';
         btn.dataset['type'] = type;
-        btn.title = TYPE_TITLE[type];
         btn.setAttribute('role', 'radio');
-        btn.setAttribute('aria-label', TYPE_TITLE[type]);
+        btn.setAttribute('aria-label', TYPE_NAME[type]);
         const path = TYPE_ICON[type];
         // HF shelf is the mirror image of the LF shelf.
         const transform = type === 'shelf' && b === 3 ? ' transform="translate(24 0) scale(-1 1)"' : '';
@@ -505,7 +503,6 @@ export function createPeqTab(tc: TabContext): TabView {
   rtaBtn.type = 'button';
   rtaBtn.textContent = 'RTA';
   rtaBtn.dataset['testid'] = 'rta-toggle';
-  rtaBtn.title = 'Real-time analyser: the channel’s spectrum (after the PEQ) behind the curve';
   rtaBtn.setAttribute('aria-pressed', 'false');
   rtaBtn.addEventListener('click', () => {
     ctx.store.update((d) => {

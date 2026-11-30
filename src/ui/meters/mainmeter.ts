@@ -50,14 +50,15 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   pafl.className = 'mainmeter-pafl';
   pafl.textContent = 'PAFL';
   pafl.dataset['testid'] = 'main-pafl-lamp';
-  pafl.title = 'PAFL active';
+  pafl.setAttribute('role', 'status');
+  pafl.setAttribute('aria-label', 'PAFL off');
   root.appendChild(pafl);
 
   const talk = document.createElement('button');
   talk.type = 'button';
   talk.className = 'mainmeter-talk';
   talk.textContent = 'Talk';
-  talk.title = 'Not in Mixbench yet';
+  talk.setAttribute('aria-label', 'Talk (not in Mixbench yet)');
   talk.setAttribute('aria-disabled', 'true');
   root.appendChild(talk);
 
@@ -118,6 +119,7 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
     if (m.paflActive !== paflShown) {
       paflShown = m.paflActive;
       pafl.classList.toggle('is-on', paflShown);
+      pafl.setAttribute('aria-label', paflShown ? 'PAFL active' : 'PAFL off');
       title.textContent = paflShown ? 'PAFL' : 'Main LR';
       title.classList.toggle('is-pafl', paflShown);
     }

@@ -2,7 +2,7 @@
 // User changes quantise to `step` (Shift: step/10); set() from state does not.
 import './controls.css';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
-import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
+import { wheelDir, type WheelAcc } from './wheel';
 
 export type KnobScale = 'lin' | 'log';
 
@@ -97,7 +97,6 @@ export function createKnob(opts: KnobOptions): Knob {
 
   const el = document.createElement('div');
   el.className = 'knob' + (opts.className ? ' ' + opts.className : '');
-  el.title = `${WHEEL_HINT} Drag up or down (Shift = fine).`;
   el.tabIndex = 0;
   el.setAttribute('role', 'slider');
 

@@ -2,7 +2,7 @@
 // Mouse/pointer drag (Shift = fine), wheel, keyboard, double-click / Alt-click reset.
 import './controls.css';
 import { clamp, dbToFaderPos, faderPosToDb } from '../../audio/dsp/math';
-import { WHEEL_HINT, wheelDir, type WheelAcc } from './wheel';
+import { wheelDir, type WheelAcc } from './wheel';
 
 export const UNITY_POS = dbToFaderPos(0); // 0.75
 
@@ -36,7 +36,6 @@ const SCALE_DB: readonly number[] = [10, 5, 0, -5, -10, -20, -30, -40, -Infinity
 export function createFader(opts: FaderOptions): Fader {
   const el = document.createElement('div');
   el.className = 'fader';
-  el.title = WHEEL_HINT;
 
   const body = document.createElement('div');
   body.className = 'fader-body';
