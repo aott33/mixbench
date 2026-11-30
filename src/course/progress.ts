@@ -6,6 +6,8 @@ import type { ScenarioId } from '../scenarios/types';
 // A Record so the compiler flags a scenario id added to the union but missing here.
 const SCENARIO_ID_SET: Record<ScenarioId, true> = {
   'hot-inputs': true, 'boomy-room': true, 'vocal-lost': true, 'thin-vocal': true, 'edgy-notes': true, 'quiet-intro': true, 'bright-vocal': true,
+  // Level 4
+  'muddy-vocal': true, 'snare-spill': true, 'ringing-room': true, 'problem-song': true, 'quick-fixes': true,
 };
 export const SCENARIO_IDS = Object.keys(SCENARIO_ID_SET) as ScenarioId[];
 const isScenarioId = (id: string): id is ScenarioId => (SCENARIO_IDS as readonly string[]).includes(id);

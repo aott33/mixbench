@@ -128,6 +128,6 @@ describe('scenario completions', () => {
   });
 
   it('knows every scenario id', () => {
-    expect(SCENARIO_IDS).toHaveLength(7);
+    expect(SCENARIO_IDS).toHaveLength(12);
   });
 });

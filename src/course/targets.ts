@@ -32,3 +32,26 @@ export function findBass(state: Readonly<AppState>): number | null {
   const hit = named(chs, 'Bass') ?? byStem(chs, 'Bass') ?? named(chs, 'SynBs') ?? byStem(chs, 'SynBs');
   return hit ? hit.id : null;
 }
+
+// ---- Level 4: the snare gate ----
+
+const TOM_RE = /tom/i;
+
+/** The kick: the channel named Kick with a stem, else a stem that belongs on Kick, else null. */
+export function findKick(state: Readonly<AppState>): number | null {
+  const chs = stemChannels(state);
+  const hit = named(chs, 'Kick') ?? byStem(chs, 'Kick');
+  return hit ? hit.id : null;
+}
+
+/**
+ * The drum the gate lesson works on: the channel named Snare with a stem, else a stem that belongs on
+ * Snare, else Tom/OH (by name or stem) when its stem file is a tom, else null. Never the kick.
+ */
+export function findSnare(state: Readonly<AppState>): number | null {
+  const chs = stemChannels(state);
+  const hit = named(chs, 'Snare') ?? byStem(chs, 'Snare');
+  if (hit) return hit.id;
+  const tom = chs.find((c) => TOM_RE.test(c.stemId!) && (norm(c.name) === norm('Tom/OH') || stemTarget(c.stemId!)?.names[0] === 'Tom/OH'));
+  return tom ? tom.id : null;
+}

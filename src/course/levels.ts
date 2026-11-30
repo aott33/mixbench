@@ -10,6 +10,8 @@ import { checkScenario, scenarioTarget, type ScenarioCheckCtx } from '../scenari
 import type { Scene } from '../state/scenes';
 import type { LibraryEntry } from '../library/model';
 import { HAND_ON_LIMIT_S, type LessonStep, type StepContext, type StepInfo } from './steps';
+import { quickFixSteps } from './quickfixes';
+import { findLeadVocal } from './targets';
 
 export interface LevelDef {
   level: number;
@@ -22,7 +24,7 @@ export const LEVELS: readonly LevelDef[] = [
   { level: 1, title: 'Newcomer', summary: 'What the desk does: Sel, layers, faders, mute, PAFL, meters.' },
   { level: 2, title: 'Beginner', summary: 'Gain staging, meters, HPF, gain vs fader.' },
   { level: 3, title: 'Intermediate', summary: 'EQ and compression: boomy lows, harsh vocals, a vocal that gets lost.' },
-  { level: 4, title: 'Advanced', summary: 'Later: gate, problem songs, room issues, vocal clarity, quick fixes.' },
+  { level: 4, title: 'Advanced', summary: 'Vocal clarity, the gate, a ringing room, a problem song, quick fixes.' },
   { level: 5, title: 'Master', summary: 'Later: a full Sunday run-through, scenes, libraries, training others.' },
 ];
 
@@ -452,7 +454,73 @@ const quietIntro = scenarioLesson({
   learnCards: ['comp'],
 });
 
-export const LESSONS: readonly Lesson[] = [findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader, boomyRoom, brightVocal, edgyNotes, vocalLost, quietIntro];
+// ---- Level 4: Advanced ------------------------------------------------------------
+// Lessons 1 to 4 run a practice scenario each; lesson 5 runs timed steps (src/course/quickfixes.ts).
+
+const clearVocal = scenarioLesson({
+  level: 4,
+  id: 'l4-clear-vocal',
+  scenario: 'muddy-vocal',
+  title: 'Clear vocal',
+  intro:
+    'A clear vocal usually needs three small moves, in this order.\nHPF first, to take out what sits under the voice. Then a cut in the low mids where it sounds boxy or muddy.\nLast, a small lift in the upper mids for presence. Cut more than you boost.',
+  task: 'Put the HPF in on {ch} at 80 to 150 Hz, cut the muddy low mids, then add a little presence.',
+  learnCards: ['hpf', 'peq'],
+});
+
+const snareGate = scenarioLesson({
+  level: 4,
+  id: 'l4-snare-gate',
+  scenario: 'snare-spill',
+  title: 'Snare gate',
+  intro:
+    'A gate closes a channel between hits. Threshold sets how loud a hit must be to open it; Depth sets how far it closes.\nThe kick spills into the snare mic and opens the gate too. Raising Threshold until the kick stops also loses soft snare hits.\nSC HPF filters only what the gate listens to. Raise it and the kick no longer opens the gate; the snare sound is untouched.',
+  task: 'Gate {ch} so every snare hit opens it and the kick does not. Use SC HPF.',
+  learnCards: ['gate'],
+});
+
+const ringingRoom = scenarioLesson({
+  level: 4,
+  id: 'l4-ringing-room',
+  scenario: 'ringing-room',
+  title: 'Ringing room',
+  intro:
+    'A hard, live room can ring on one note: a tone that hangs on after a word ends, the first sign of feedback.\nPAFL each vocal to find the ring, then sweep for the note as in Level 3.\nCut it narrow and deep. A wide cut, or pulling the fader down, takes the vocal away with it.',
+  task: 'Find the ringing note on the vocal that carries it and cut it narrow, keeping the vocal level up.',
+  learnCards: ['peq', 'pafl'],
+});
+
+const problemSong = scenarioLesson({
+  level: 4,
+  id: 'l4-problem-song',
+  scenario: 'problem-song',
+  title: 'Problem song',
+  intro:
+    'Some songs go wrong in several ways at once. Fix the worst first.\n1 Anything hitting Pk (distortion). 2 Words you cannot hear. 3 Tone, such as a muddy low end.\nThe Overview shows a whole bank at a glance: a lit Pk, a meter too high, a channel left out.',
+  task: 'Fix this song in priority order: clear every Pk, bring {ch} above the band, then clean up the boomy bass.',
+  learnCards: ['overview', 'preamp', 'peq'],
+});
+
+const quickFixes = stepsLesson({
+  level: 4,
+  id: 'l4-quick-fixes',
+  title: 'Quick fixes',
+  intro:
+    'In a service you have seconds, not minutes. Three things go wrong while the song plays.\nKeep the Overview open and your eyes on the meters and mute lamps. Edge tabs point to muted strips off screen.\nWhen a cue appears, act on it at once. A mute group handles the whole band with one key.',
+  task: 'Play the song and fix each problem as it happens: a channel hitting Pk, a vocal that drops out, and the cue.',
+  needsSong: true,
+  learnCards: ['overview', 'mute', 'meters'],
+  target: findLeadVocal,
+  runthrough: true,
+  steps: quickFixSteps(),
+});
+
+const LEVEL4: readonly Lesson[] = [clearVocal, snareGate, ringingRoom, problemSong, quickFixes];
+
+export const LESSONS: readonly Lesson[] = [
+  findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader, boomyRoom, brightVocal, edgyNotes, vocalLost, quietIntro,
+  ...LEVEL4,
+];
 
 export function lessonsOf(level: number): Lesson[] {
   return LESSONS.filter((l) => l.level === level);

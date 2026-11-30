@@ -593,7 +593,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
     const done = isDone(progress, l.id);
     const timedLive = !!run && run.phase === 'live' && l.steps?.[run.index]?.limitS !== undefined;
     const line = statusLine(res, { hintAgeMs: t - hintSince, delayMs: hintDelayMs(timedLive, HINT_AFTER_MS), blind: l.blind });
-    view.setStatus(done, done ? '' : line);
+    view.setStatus(done, done ? '' : line, res.step);
   }
 
   const ctl: CourseApi = {

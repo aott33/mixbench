@@ -1,6 +1,7 @@
 // Course panel view. Pure DOM; the controller in index.ts feeds it a model.
 import './course.css';
 import type { Lesson, LevelDef } from '../../course/levels';
+import type { StepInfo } from '../../course/steps';
 import { getLearnCard, type LearnCardId } from '../learn/learn';
 
 export interface LessonRow {
@@ -59,7 +60,8 @@ export type PanelMode = 'course' | 'practice';
 export interface PanelView {
   el: HTMLElement;
   render(m: PanelModel): void;
-  setStatus(done: boolean, hint: string): void;
+  /** `step`: a lesson with timed steps shows "Step n of m", the label and the seconds left beside the state. */
+  setStatus(done: boolean, hint: string, step?: StepInfo): void;
   setCollapsed(collapsed: boolean): void;
   /** Show the Course or the Practice tab. */
   setMode(mode: PanelMode): void;
@@ -158,9 +160,12 @@ export function createPanel(h: PanelHandlers): PanelView {
   const status = el('div', 'course-status');
   const state = el('span', 'course-state', 'Not yet');
   state.dataset['testid'] = 'course-state';
+  const stepEl = el('span', 'course-stepinfo', '');
+  stepEl.dataset['testid'] = 'course-stepinfo';
+  stepEl.hidden = true;
   const hint = el('span', 'course-hint', '');
   hint.dataset['testid'] = 'course-hint';
-  status.append(state, hint);
+  status.append(state, stepEl, hint);
 
   const actions = el('div', 'course-actions');
   const back = key('Back', 'course-key', () => h.onBack(), { testid: 'course-back' });
@@ -199,6 +204,7 @@ export function createPanel(h: PanelHandlers): PanelView {
 
   let shownDone: boolean | null = null;
   let shownHint = '';
+  let shownStep = '';
   let mode: PanelMode = 'course';
   let isCollapsed = false;
   const applyVisibility = (): void => {
@@ -302,8 +308,18 @@ export function createPanel(h: PanelHandlers): PanelView {
       shownHint = '';
       hint.textContent = '';
       hint.hidden = true;
+      shownStep = '';
+      stepEl.textContent = '';
+      stepEl.hidden = true;
     },
-    setStatus(done, hintText) {
+    setStatus(done, hintText, step) {
+      const stepText = step && !done ? stepLine(step) : '';
+      if (stepText !== shownStep) {
+        shownStep = stepText;
+        stepEl.textContent = stepText;
+        stepEl.hidden = stepText === '';
+        stepEl.classList.toggle('is-timed', !!step && step.secondsLeft !== null);
+      }
       if (done !== shownDone) {
         shownDone = done;
         state.textContent = done ? 'Done' : 'Not yet';
@@ -332,6 +348,12 @@ export function createPanel(h: PanelHandlers): PanelView {
     practiceHost,
     setTabState,
   };
+}
+
+/** "Step 2 of 3: Vocal drops out, 7 s" (seconds left only while a timed step is live). */
+export function stepLine(s: StepInfo): string {
+  const left = s.secondsLeft === null ? '' : `, ${Math.ceil(s.secondsLeft)} s`;
+  return `Step ${s.n} of ${s.of}: ${s.label}${left}`;
 }
 
 /** Text with [label](https://...) links; links open in a new tab. */

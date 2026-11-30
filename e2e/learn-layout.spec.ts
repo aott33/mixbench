@@ -16,12 +16,18 @@ function wav(fn: (t: number) => number, seconds: number): Uint8Array {
   return new Uint8Array(buf);
 }
 
-/** Generated band: kick, bass and a vocal in loud and soft phrases (nothing real is loaded). */
+/** Generated band: kick, snare, bass and a vocal in loud and soft phrases (nothing real is loaded). */
 function song(): Buffer {
   const vocal = (t: number): number => (t % 2 > 1.6 ? 0 : (Math.floor(t / 2) % 2 ? 0.36 : 0.9) * Math.sin(2 * Math.PI * 300 * t));
   const kick = (t: number): number => 0.5 * Math.sin(2 * Math.PI * 60 * (t % 0.5)) * Math.exp(-(t % 0.5) * 12);
   const bass = (t: number): number => 0.2 * Math.sin(2 * Math.PI * 82 * t);
-  return Buffer.from(zipSync({ 'Song/01_Kick.wav': wav(kick, 8), 'Song/06_Bass.wav': wav(bass, 8), 'Song/LeadVox.wav': wav(vocal, 8) }));
+  const snare = (t: number): number => {
+    const p = (t + 0.5) % 1;
+    return 0.4 * Math.sin(2 * Math.PI * 190 * p + 40 * Math.sin(9000 * p)) * Math.exp(-p * 20);
+  };
+  return Buffer.from(
+    zipSync({ 'Song/01_Kick.wav': wav(kick, 8), 'Song/02_Snare.wav': wav(snare, 8), 'Song/06_Bass.wav': wav(bass, 8), 'Song/LeadVox.wav': wav(vocal, 8) }),
+  );
 }
 
 type Win = {
@@ -36,7 +42,7 @@ async function openWithSong(page: Page, size: { width: number; height: number })
   await page.goto('/');
   await page.locator('.welcome-close').click();
   await page.getByTestId('load-files').setInputFiles([{ name: 'Song.zip', mimeType: 'application/zip', buffer: song() }]);
-  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__foh.store.get().mix.channels.filter((c) => c.source === 'stem').length)).toBe(3);
+  await expect.poll(() => page.evaluate(() => (window as unknown as Win).__foh.store.get().mix.channels.filter((c) => c.source === 'stem').length)).toBe(4);
   await page.getByTestId('learn-open').click();
 }
 
@@ -89,16 +95,18 @@ test('Course and Practice are tabs in the panel header', async ({ page }) => {
 });
 
 const L3 = ['l3-boomy-room', 'l3-bright-vocal', 'l3-edgy-notes', 'l3-vocal-lost', 'l3-quiet-intro'];
+const L4 = ['l4-clear-vocal', 'l4-snare-gate', 'l4-ringing-room', 'l4-problem-song'];
 const SCENARIOS = ['hot-inputs', 'boomy-room', 'vocal-lost', 'thin-vocal', 'edgy-notes', 'quiet-intro', 'bright-vocal'];
+const SCENARIOS_L4 = ['muddy-vocal', 'snare-spill', 'ringing-room', 'problem-song'];
 
 for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
-  test(`${size.width}x${size.height}: Level 3 lessons with their hint fit with no scroll`, async ({ page }) => {
+  test(`${size.width}x${size.height}: Level 3 and 4 lessons with their hint fit with no scroll`, async ({ page }) => {
     await openWithSong(page, size);
     // Strips stay clear of the panel.
     const panel = (await page.getByTestId('course').boundingBox())!;
     const strips = (await page.getByTestId('strips').boundingBox())!;
     expect(strips.y).toBeGreaterThanOrEqual(panel.y + panel.height - 1);
-    for (const id of L3) {
+    for (const id of [...L3, ...L4]) {
       await page.evaluate((l) => (window as unknown as Win).__mixbenchCourse.selectLesson(l), id);
       await expect(page.getByTestId('course-task')).not.toContainText('{ch}');
       // Twice: the first jump can land while the hint still reads Preparing, which restarts its wait.
@@ -110,12 +118,19 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]
       await expect(page.getByTestId('course-hint'), id).toHaveText(hint);
       await bodyFits(page, id);
     }
+    // Quick fixes: the step line and its wait line show at once.
+    await page.evaluate(() => (window as unknown as Win).__mixbenchCourse.selectLesson('l4-quick-fixes'));
+    await expect(page.getByTestId('course-stepinfo')).toHaveText('Step 1 of 3: Channel over Pk');
+    await expect(page.getByTestId('course-hint')).not.toHaveText('');
+    await bodyFits(page, 'l4-quick-fixes');
   });
 
   test(`${size.width}x${size.height}: a running scenario with all three hints fits with no scroll`, async ({ page }) => {
     await openWithSong(page, size);
     await page.getByTestId('course-tab-practice').click();
-    for (const id of SCENARIOS) {
+    // Quick fixes runs as timed course steps only.
+    await expect(page.getByTestId('practice-item-quick-fixes')).toHaveCount(0);
+    for (const id of [...SCENARIOS, ...SCENARIOS_L4]) {
       await page.getByTestId(`practice-item-${id}`).click();
       await page.getByTestId('practice-start').click();
       await expect.poll(() => page.evaluate(() => (window as unknown as Win).__foh.store.get().scenario?.id)).toBe(id);
