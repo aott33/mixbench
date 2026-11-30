@@ -31,8 +31,8 @@
 @media (max-height: 820px) {
   .screenkeys { padding: 4px 6px; gap: 4px; }
 }
-/* Narrow windows: "Processing" must still fit its key. */
+/* Narrow windows: smaller print, and each key keeps at least its label's width. */
 @media (max-width: 1280px) {
-  .screenkeys { --ctl-font-size: 10px; --ctl-tracking: 0; }
-  .skey { padding: 0 3px; }
+  .screenkeys { --ctl-font-size: 10px; --ctl-tracking: 0; gap: 4px; }
+  .skey { flex-basis: auto; padding: 0 4px; }
 }
