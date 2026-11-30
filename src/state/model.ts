@@ -198,6 +198,19 @@ export interface UiState {
   rta: boolean;
 }
 
+/**
+ * Recall safes: blocks a scene recall leaves as they are on the desk. A desk setting stored with
+ * the mix (mix files, autosave), never recalled from a scene. Preamp = Gain, Trim, Pad and Pol.
+ */
+export interface RecallSafeState {
+  preamp: boolean;
+}
+
+/** On for new desks and for files saved before the safe existed. */
+export function defaultRecallSafe(): RecallSafeState {
+  return { preamp: true };
+}
+
 export interface MixState {
   channels: ChannelState[];
   main: MainState;
@@ -207,6 +220,8 @@ export interface MixState {
   muteGroups: MuteGroup[];
   /** The reverb and its return strip. */
   fx: FxState;
+  /** Scene recall safes (Scenes page). */
+  recallSafe: RecallSafeState;
 }
 
 export interface AppState {
@@ -290,6 +305,7 @@ export function defaultAppState(): AppState {
       layers: defaultLayers(NUM_CHANNELS),
       muteGroups: [],
       fx: defaultFx(),
+      recallSafe: defaultRecallSafe(),
     },
     transport: { playing: false, loop: true, duration: 0 },
     ui: {

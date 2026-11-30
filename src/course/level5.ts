@@ -1,5 +1,5 @@
 // Course Level 5 "Master": layers for the service, a vocal chain in the library, service scenes, the Sunday
-// run-through (six timed steps) and Hand it on (a blind fix, then the handover pack). Pure checks.
+// run-through (five timed steps) and Hand it on (a blind fix, then the handover pack). Pure checks.
 // Imported through levels.ts (which lists these lessons in LESSONS); import levels.ts first.
 import { FX_SEND_OFF_DB, type AppState, type MixState } from '../state/model';
 import type { MuteGroup } from '../state/mutegroups';
@@ -33,7 +33,6 @@ import {
 
 /** Run-through limits (wall seconds unless noted). Guesses from the review; tune after volunteers try them. */
 export const SOUNDCHECK_LIMIT_S = 180;
-export const STORE_FIX_LIMIT_S = 30;
 export const WALK_IN_LIMIT_S = 30;
 export const TALK_LIMIT_S = 20;
 export const TALK_HOLD_S = 3;
@@ -473,7 +472,7 @@ export const RUNTHROUGH_STEPS: readonly LessonStep[] = [
   {
     id: 'soundcheck',
     label: 'Soundcheck',
-    task: 'Recall Song, press Play and set every channel so peaks sit between -6 and +12 with no Pk.',
+    task: 'Recall Song, press Play and set every channel so peaks sit between -6 and +12 with no Pk. Recall safe keeps these gains through the next recalls.',
     clock: 'wall',
     limitS: SOUNDCHECK_LIMIT_S,
     onMiss: 'fail',
@@ -493,19 +492,6 @@ export const RUNTHROUGH_STEPS: readonly LessonStep[] = [
       const res = checkScenario('hot-inputs', state, meters, { target: null, phrases: null, startMute: [], startFaderDb: [] });
       if (res.done) return res;
       return { done: false, hint: (res.hint ?? '').replace('; you went too far, raise its Gain.', '; raise its Gain.') };
-    },
-  },
-  {
-    id: 'store',
-    label: 'Store the fix',
-    task: 'Store over Song so the new gains are in the scene (Ctrl+S or Overwrite).',
-    clock: 'wall',
-    limitS: STORE_FIX_LIMIT_S,
-    onMiss: 'fail',
-    check(_s, _m, h) {
-      const song = scenesOf(h).song;
-      const ok = !!song && sinceFired(h).some((e) => e.type === 'scene-store' && e.id === song.id);
-      return ok ? { done: true } : { done: false, hint: 'Press Ctrl+S, or select Song and press Overwrite.' };
     },
   },
   {
@@ -593,12 +579,17 @@ const runthroughBase = stepsLesson({
 
 /** The run-through needs the three scenes from lesson 3 before it starts. */
 export const PRECONDITION_CUE = 'Store Walk-in, Song and Talk first (lesson 3).';
+/** And the Preamp recall safe on, so the soundcheck gains survive the scene recalls. */
+export const SAFE_CUE = 'Turn on Recall safe Preamp on the Scenes screen.';
 
 const sundayRun: Lesson = {
   ...runthroughBase,
   check(state, meters, history) {
     const run = history.step;
-    if (run && run.index === 0 && run.phase === 'armed' && !haveScenes(history)) return { done: false, cue: PRECONDITION_CUE };
+    if (run && run.index === 0 && run.phase === 'armed') {
+      if (!haveScenes(history)) return { done: false, cue: PRECONDITION_CUE };
+      if (!state.mix.recallSafe.preamp) return { done: false, cue: SAFE_CUE };
+    }
     return runthroughBase.check(state, meters, history);
   },
 };
@@ -660,7 +651,7 @@ const serviceScenesLesson: Lesson = {
   level: 5,
   title: 'Scenes for the service',
   intro:
-    'A scene stores the whole desk: faders, mutes, mute groups, processing, FX and layers.\nStore one scene for each part of the service, then step through them with Recall or N.\nWalk-in: band only, no reverb. Song: everything up with reverb on the vocal. Talk: only the MC open.',
+    'A scene stores the whole desk: faders, mutes, mute groups, processing, FX and layers. Recall safe Preamp, on by default, keeps every Gain.\nStore one scene for each part of the service, then step through them with Recall or N.\nWalk-in: band only, no reverb. Song: everything up with reverb on the vocal. Talk: only the MC open.',
   task: 'Store scenes named Walk-in, Song and Talk in that order, then recall them one after another.',
   needsSong: true,
   learnCards: ['scenes', 'mute', 'fx'],

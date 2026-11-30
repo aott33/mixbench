@@ -174,7 +174,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     what: 'A scene stores the whole desk: faders, mutes, mute groups, processing, FX and layers. The list keeps up to 50.',
     why: 'One scene per part of the service (walk-in, songs, talk) sets the desk in one press, in order.',
     start: 'Set the desk for a part, press Store and Rename it. Use Up and Down to put the list in service order.',
-    mistake: 'Recalling a scene sets Gain too. After a soundcheck, store over the scene so the new gains are kept.',
+    mistake: 'Turning Recall safe Preamp off. With it on (the default) a recall keeps every Gain, so the soundcheck stays.',
     more: 'Export all saves the list as a file; Import adds a file to the list, so a team can share scenes.',
   },
   {

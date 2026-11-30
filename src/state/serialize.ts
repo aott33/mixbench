@@ -3,6 +3,7 @@ import {
   COMP_SC_HPF,
   defaultChannel,
   defaultFx,
+  defaultRecallSafe,
   FX_SEND_MAX_DB,
   FX_SEND_OFF_DB,
   GATE_SC_HPF,
@@ -22,6 +23,7 @@ import {
   type PeqBand,
   type PeqState,
   type PreampState,
+  type RecallSafeState,
   type ReverbState,
   type SourceKind,
 } from './model';
@@ -52,6 +54,8 @@ export interface MixFile {
     muteGroups?: MuteGroup[];
     /** Reverb and FX return (PAFL is not saved). Optional; older files have none (defaults). */
     fx?: SavedFx;
+    /** Scene recall safes. Optional; older files get the default (Preamp safe on). */
+    recallSafe?: RecallSafeState;
   };
   /** Channel index (as a string key) -> stem file name, for channels playing a stem. */
   stems: Record<string, string>;
@@ -95,6 +99,7 @@ export function exportMix(state: Readonly<AppState>, opts: ExportOptions = {}): 
     layers: structuredClone(state.mix.layers),
     muteGroups: structuredClone(state.mix.muteGroups),
     fx: structuredClone(fx),
+    recallSafe: { ...state.mix.recallSafe },
   };
   return {
     app: MIX_FILE_APP,
@@ -271,6 +276,13 @@ export function importFx(v: unknown): FxState {
   };
 }
 
+/** Recall safes; missing or broken fields take the default. */
+export function importRecallSafe(v: unknown): RecallSafeState {
+  const def = defaultRecallSafe();
+  const r = isRec(v) ? v : {};
+  return { preamp: bool(r['preamp'], def.preamp) };
+}
+
 function importChannel(v: unknown, id: number): ChannelState {
   const def = defaultChannel(id);
   const r = isRec(v) ? v : {};
@@ -382,7 +394,8 @@ export function importMix(json: unknown, current: Readonly<AppState>, loadedStem
   const muteGroups = readMuteGroups(mixIn['muteGroups'], n, warnings);
   if (mixIn['fx'] !== undefined && !isRec(mixIn['fx'])) warnings.push('FX settings in the file were not valid; the defaults were used.');
   const fx = importFx(mixIn['fx']);
-  const mix: MixState = { channels, main, layers, muteGroups, fx };
+  const recallSafe = importRecallSafe(mixIn['recallSafe']);
+  const mix: MixState = { channels, main, layers, muteGroups, fx, recallSafe };
   state.mix = mix;
   if (state.ui.selected >= n) state.ui.selected = 0;
   return { state, warnings, missingStems: missing };

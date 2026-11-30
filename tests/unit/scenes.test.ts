@@ -12,6 +12,7 @@ import {
   nextScene,
   overwriteScene,
   readScenesDoc,
+  recallMix,
   renameScene,
   sceneDiffers,
   SceneList,
@@ -20,6 +21,7 @@ import {
   type ScenesDoc,
 } from '../../src/state/scenes';
 import { sceneKeyAction, sceneTimeText } from '../../src/ui/scenes/scenes';
+import { Store } from '../../src/state/store';
 
 const NOW = () => new Date('2026-11-30T12:00:00Z');
 
@@ -85,6 +87,69 @@ describe('scene list operations', () => {
     expect(sceneDiffers(st, scene)).toBe(false);
     st.mix.channels[0]!.fader = 0.9;
     expect(sceneDiffers(st, scene)).toBe(true);
+  });
+});
+
+describe('Preamp recall safe', () => {
+  /** A scene with channel 0 at Gain 10 and fader 0.5, and a desk moved on from it. */
+  function setup(safe: boolean) {
+    const then = defaultAppState();
+    then.mix.channels[0]!.preamp = { gainDb: 10, trimDb: 2, pad: false, polarity: false };
+    then.mix.channels[0]!.fader = 0.5;
+    then.mix.recallSafe.preamp = !safe; // the scene's own safe never matters
+    const scene = addScene([], exportMix(then), 'S', NOW)!;
+    const desk = defaultAppState();
+    desk.mix.recallSafe.preamp = safe;
+    desk.mix.channels[0]!.preamp = { gainDb: 30, trimDb: -4, pad: true, polarity: true };
+    desk.mix.channels[0]!.fader = 0.9;
+    const recalled = importMix(scene.mix, desk).state.mix;
+    return { scene, desk, out: recallMix(desk.mix, recalled) };
+  }
+
+  it('on: a recall keeps every Preamp and sets everything else', () => {
+    const { out } = setup(true);
+    expect(out.channels[0]!.preamp).toEqual({ gainDb: 30, trimDb: -4, pad: true, polarity: true });
+    expect(out.channels[0]!.fader).toBe(0.5);
+    expect(out.recallSafe).toEqual({ preamp: true });
+  });
+
+  it('off: a recall sets the Preamp from the scene', () => {
+    const { out } = setup(false);
+    expect(out.channels[0]!.preamp).toEqual({ gainDb: 10, trimDb: 2, pad: false, polarity: false });
+    expect(out.channels[0]!.fader).toBe(0.5);
+    expect(out.recallSafe).toEqual({ preamp: false });
+  });
+
+  it('store still stores the Preamp', () => {
+    const { scene } = setup(true);
+    expect(scene.mix.mix.channels[0]!.preamp.gainDb).toBe(10);
+  });
+
+  it('the changed marker ignores Preamp only while the safe is on, and never looks at the safe itself', () => {
+    const st = defaultAppState();
+    const scene = addScene([], exportMix(st), 'S', NOW)!;
+    st.mix.channels[0]!.preamp.gainDb = 24;
+    st.mix.channels[2]!.preamp.polarity = true;
+    expect(sceneDiffers(st, scene)).toBe(false);
+    st.mix.recallSafe.preamp = false;
+    expect(sceneDiffers(st, scene)).toBe(true);
+    st.mix.channels[0]!.preamp.gainDb = 0;
+    st.mix.channels[2]!.preamp.polarity = false;
+    expect(sceneDiffers(st, scene)).toBe(false); // safe off vs the scene's on: not a change
+    st.mix.recallSafe.preamp = true;
+    st.mix.channels[0]!.fader = 0.3;
+    expect(sceneDiffers(st, scene)).toBe(true);
+  });
+
+  it('a recall with the safe on is one undo step and matches the scene afterwards', () => {
+    const { scene, desk, out } = setup(true);
+    const store = new Store(desk);
+    store.update((d) => (d.mix = out), { coalesce: false });
+    expect(store.historyLength).toBe(1);
+    expect(sceneDiffers(store.get(), scene)).toBe(false);
+    store.undo();
+    expect(store.get().mix.channels[0]!.fader).toBe(0.9);
+    expect(store.get().mix.channels[0]!.preamp.gainDb).toBe(30);
   });
 });
 

@@ -2,7 +2,7 @@
 import './scenes.css';
 import type { AppState } from '../../state/model';
 import type { ImportResult, MixFile } from '../../state/serialize';
-import { exportScenes, importScenes, MAX_SCENES, SCENE_NAME_MAX, sceneDiffers, SceneList, scenesFileName, type Scene } from '../../state/scenes';
+import { exportScenes, importScenes, MAX_SCENES, recallMix, SCENE_NAME_MAX, sceneDiffers, SceneList, scenesFileName, type Scene } from '../../state/scenes';
 import type { UiContext } from '../context';
 import { toast } from '../toast';
 import { downloadJson } from '../surface/topbar';
@@ -32,6 +32,8 @@ export interface ScenesController {
   importFile(file: File): Promise<void>;
   /** True when the desk no longer matches the current scene. */
   differs(state: Readonly<AppState>): boolean;
+  /** Recall safe for Preamp: on, a recall leaves every channel's Preamp alone. */
+  setPreampSafe(on: boolean): void;
 }
 
 export function createScenesController(ctx: UiContext, io: SceneIo, list = new SceneList()): ScenesController {
@@ -65,7 +67,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
     if (!scene || blocked()) return;
     try {
       const res = io.recall(scene.mix);
-      store.update((d) => (d.mix = res.state.mix), { coalesce: false });
+      store.update((d) => (d.mix = recallMix(d.mix, res.state.mix)), { coalesce: false });
       list.setCurrent(id);
       emitLessonEvent({ type: 'scene-recall', id, name: scene.name });
       toast(`Recalled ${scene.name}`, { variant: 'success', duration: 2500, id: 'scene' });
@@ -161,6 +163,11 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
       }
     },
     differs,
+    setPreampSafe(on) {
+      if (store.get().mix.recallSafe.preamp === on || blocked()) return;
+      store.update((d) => (d.mix.recallSafe.preamp = on), { coalesce: false });
+      toast(on ? 'Recall safe on: recalls keep the Preamp' : 'Recall safe off: recalls set the Preamp too', { duration: 2500, id: 'scene' });
+    },
   };
 }
 
@@ -259,6 +266,15 @@ export function createScenesPage(ctrl: ScenesController, getState: () => Readonl
   const empty = el('div', 'scenes-empty', main, 'No scenes yet. Store saves the whole desk.');
   const hint = el('div', 'scenes-hint', main, 'Up / Down select, Enter recalls, Ctrl+S stores over the current scene.');
 
+  // Recall safes: blocks a recall leaves alone. Only Preamp for now.
+  const safes = el('div', 'scenes-safes', main);
+  el('span', 'scenes-safes-label', safes, 'Recall safe');
+  const preampSafe = el('button', 'cbtn cbtn-plain scenes-safe', safes, 'Preamp');
+  preampSafe.type = 'button';
+  preampSafe.dataset['testid'] = 'scene-safe-preamp';
+  preampSafe.addEventListener('click', () => ctrl.setPreampSafe(!getState().mix.recallSafe.preamp));
+  const safeText = el('span', 'scenes-safes-text', safes);
+
   const keys = el('div', 'scenes-keys', root);
   const recallBtn = keyBtn('Recall', keys, 'scene-recall', () => selectedId && ctrl.recall(selectedId), 'cbtn-accent scenes-key-accent');
   keyBtn('Store', keys, 'scene-store', () => {
@@ -316,6 +332,10 @@ export function createScenesPage(ctrl: ScenesController, getState: () => Readonl
     if (selectedId && !scenes.some((s) => s.id === selectedId)) selectedId = null;
     if (!selectedId) selectedId = ctrl.list.currentId ?? scenes[0]?.id ?? null;
     const state = getState();
+    const safeOn = state.mix.recallSafe.preamp;
+    preampSafe.classList.toggle('is-active', safeOn);
+    preampSafe.setAttribute('aria-pressed', String(safeOn));
+    safeText.textContent = safeOn ? 'Recalls keep Gain, Trim, Pad and Pol.' : 'Recalls set the Preamp too.';
     const changed = ctrl.differs(state);
     const key = JSON.stringify([scenes.map((s) => [s.id, s.name, s.savedAt]), selectedId, ctrl.list.currentId, renaming, changed]);
     if (key === lastKey) return;

@@ -166,3 +166,14 @@ describe('newMix', () => {
     expect(st.mix.layers[2]![0]).toBeNull();
   });
 });
+
+describe('recall safe in the autosave', () => {
+  it('restores the saved safe, and the default for saves made before it existed', () => {
+    const st = defaultAppState();
+    st.mix.recallSafe.preamp = false;
+    const doc = JSON.parse(JSON.stringify(snapshot(st))) as SavedMix;
+    expect(restore(doc, defaultAppState()).state.mix.recallSafe.preamp).toBe(false);
+    delete (doc.mix.mix as { recallSafe?: unknown }).recallSafe;
+    expect(restore(doc, st).state.mix.recallSafe.preamp).toBe(true);
+  });
+});

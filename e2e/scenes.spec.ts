@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Foh = {
   store: {
-    get(): { ui: { screen: string; viewMode: string }; mix: { channels: { fader: number; preamp: { gainDb: number }; pafl: boolean }[] } };
-    update(fn: (d: { ui: { screen: string; viewMode: string }; mix: { channels: { fader: number; preamp: { gainDb: number }; pafl: boolean }[] } }) => void): void;
+    get(): { ui: { screen: string; viewMode: string }; mix: { recallSafe: { preamp: boolean }; channels: { fader: number; preamp: { gainDb: number }; pafl: boolean }[] } };
+    update(fn: (d: { ui: { screen: string; viewMode: string }; mix: { recallSafe: { preamp: boolean }; channels: { fader: number; preamp: { gainDb: number }; pafl: boolean }[] } }) => void): void;
   };
 };
 
@@ -12,6 +12,9 @@ const state = (page: Page) => page.evaluate(() => (window as unknown as { __foh:
 const gain = async (page: Page, i: number) => (await state(page)).mix.channels[i]!.preamp.gainDb;
 const setGain = (page: Page, i: number, db: number) =>
   page.evaluate(([i, db]) => (window as unknown as { __foh: Foh }).__foh.store.update((d) => (d.mix.channels[i!]!.preamp.gainDb = db!)), [i, db]);
+const fader = async (page: Page, i: number) => (await state(page)).mix.channels[i]!.fader;
+const setFader = (page: Page, i: number, pos: number) =>
+  page.evaluate(([i, pos]) => (window as unknown as { __foh: Foh }).__foh.store.update((d) => (d.mix.channels[i!]!.fader = pos!)), [i, pos]);
 const stored = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('mixbench.scenes.v1') ?? 'null') as { scenes: { name: string }[]; currentId: string | null } | null);
 
 async function open(page: Page): Promise<void> {
@@ -34,15 +37,15 @@ test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Cu
   await expect(page.locator('.scenes-empty')).toHaveText('No scenes yet. Store saves the whole desk.');
   await expect(page.getByTestId('scene-recall')).toBeDisabled();
 
-  // Store two scenes with different gains.
-  await setGain(page, 0, 10);
+  // Store two scenes with different faders.
+  await setFader(page, 0, 0.1);
   await page.getByTestId('scene-store').click();
   await expect(page.getByTestId('scene-row')).toHaveCount(1);
   await expect(page.getByTestId('scene-row').first()).toContainText('Scene 1');
   await expect(page.getByTestId('scene-row').first()).toContainText('Current');
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 1');
   await expect(page.getByTestId('scene-next')).toHaveText('-');
-  await setGain(page, 0, 20);
+  await setFader(page, 0, 0.2);
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 1 •');
   await page.getByTestId('scene-store').click();
   await expect(page.getByTestId('scene-row')).toHaveCount(2);
@@ -51,17 +54,17 @@ test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Cu
   expect((await stored(page))?.scenes.map((s) => s.name)).toEqual(['Scene 1', 'Scene 2']);
 
   // Change the desk, recall the first scene: one undo step brings the change back.
-  await setGain(page, 0, 33);
+  await setFader(page, 0, 0.33);
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 2 •');
   await page.getByTestId('scene-row').nth(0).click();
   await page.getByTestId('scene-recall').click();
-  await expect.poll(() => gain(page, 0)).toBe(10);
+  await expect.poll(() => fader(page, 0)).toBe(0.1);
   await expect(page.getByTestId('toast').filter({ hasText: 'Recalled Scene 1' })).toBeVisible();
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 1');
   await expect(page.getByTestId('scene-next')).toHaveText('Scene 2');
   await expect(page.getByTestId('scene-row').nth(1)).toContainText('Next');
   await page.keyboard.press('Control+z');
-  await expect.poll(() => gain(page, 0)).toBe(33);
+  await expect.poll(() => fader(page, 0)).toBe(0.33);
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 1 •');
 
   // Keyboard on the list: Down selects the second, Enter recalls it.
@@ -69,7 +72,7 @@ test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Cu
   await page.keyboard.press('ArrowDown');
   await expect(page.getByTestId('scene-row').nth(1)).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Enter');
-  await expect.poll(() => gain(page, 0)).toBe(20);
+  await expect.poll(() => fader(page, 0)).toBe(0.2);
   await expect(page.getByTestId('scene-current')).toHaveText('Scene 2');
 
   // Rename the selected scene.
@@ -89,16 +92,16 @@ test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Cu
   await expect(page.getByTestId('scene-row').nth(1)).toContainText('Chorus');
 
   // Overwrite the current scene via Ctrl+S, then N recalls the next one (none after the last).
-  await setGain(page, 0, 44);
+  await setFader(page, 0, 0.44);
   await expect(page.getByTestId('scene-current')).toHaveText('Chorus •');
   await page.keyboard.press('Control+s');
   await expect(page.getByTestId('toast').filter({ hasText: 'Stored over Chorus' })).toBeVisible();
   await expect(page.getByTestId('scene-current')).toHaveText('Chorus');
   await page.getByTestId('scene-row').nth(0).click();
   await page.getByTestId('scene-recall').click();
-  await expect.poll(() => gain(page, 0)).toBe(10);
+  await expect.poll(() => fader(page, 0)).toBe(0.1);
   await page.keyboard.press('n');
-  await expect.poll(() => gain(page, 0)).toBe(44);
+  await expect.poll(() => fader(page, 0)).toBe(0.44);
   await page.keyboard.press('n');
   await expect(page.getByTestId('toast').filter({ hasText: 'No next scene' })).toBeVisible();
 
@@ -119,7 +122,7 @@ test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Cu
 test('Export all downloads a scenes file and Import reads it back; a mix file is refused', async ({ page }) => {
   await open(page);
   await page.locator('.skey[data-key="scenes"]').click();
-  await setGain(page, 0, 7);
+  await setFader(page, 0, 0.07);
   await page.getByTestId('scene-store').click();
   await page.getByTestId('scene-rename').click();
   await page.getByTestId('scene-name-input').fill('Intro');
@@ -136,13 +139,63 @@ test('Export all downloads a scenes file and Import reads it back; a mix file is
   await page.getByTestId('scenes-import-file').setInputFiles({ name: 'scenes.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await expect(page.getByTestId('toast').filter({ hasText: 'Imported 1 scene from scenes.json' })).toBeVisible();
   await expect(page.getByTestId('scene-row')).toHaveCount(2);
-  await setGain(page, 0, 1);
+  await setFader(page, 0, 0.01);
   await page.getByTestId('scene-row').nth(1).dblclick();
-  await expect.poll(() => gain(page, 0)).toBe(7);
+  await expect.poll(() => fader(page, 0)).toBe(0.07);
 
   await page.getByTestId('scenes-import-file').setInputFiles({ name: 'mix.json', mimeType: 'application/json', buffer: Buffer.from('{"app":"mixbench","kind":"mix","version":1}') });
   await expect(page.getByTestId('toast').filter({ hasText: 'Import failed: This is a Mixbench mix file, not a scenes file.' })).toBeVisible();
   await expect(page.getByTestId('scene-row')).toHaveCount(2);
+});
+
+test('Recall safe Preamp: on by default, recalls keep Gain; off, recalls set it; survives a reload', async ({ page }) => {
+  await open(page);
+  await page.locator('.skey[data-key="scenes"]').click();
+  const key = page.getByTestId('scene-safe-preamp');
+  await expect(key).toHaveText('Preamp');
+  await expect(key).toHaveClass(/is-active/);
+  await expect(key).toHaveAttribute('aria-pressed', 'true');
+  expect((await state(page)).mix.recallSafe.preamp).toBe(true);
+
+  // Store at Gain 10, fader 0.5; a soundcheck moves Gain to 30 and the fader to 0.8.
+  await setGain(page, 0, 10);
+  await setFader(page, 0, 0.5);
+  await page.getByTestId('scene-store').click();
+  await setGain(page, 0, 30);
+  await expect(page.getByTestId('scene-current')).toHaveText('Scene 1'); // Gain alone is not a change while safe
+  await setFader(page, 0, 0.8);
+  await expect(page.getByTestId('scene-current')).toHaveText('Scene 1 •');
+
+  // Safe on: the recall sets the fader and keeps the new Gain.
+  await page.getByTestId('scene-recall').click();
+  await expect.poll(() => fader(page, 0)).toBe(0.5);
+  expect(await gain(page, 0)).toBe(30);
+  await expect(page.getByTestId('scene-current')).toHaveText('Scene 1');
+
+  // Safe off: the marker sees the Gain, and the recall puts the stored Gain back.
+  await key.click();
+  await expect(key).not.toHaveClass(/is-active/);
+  await expect(key).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('scene-current')).toHaveText('Scene 1 •');
+  await page.getByTestId('scene-recall').click();
+  await expect.poll(() => gain(page, 0)).toBe(10);
+  await expect(page.getByTestId('scene-current')).toHaveText('Scene 1');
+  // Undo takes the recall back in one step.
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => gain(page, 0)).toBe(30);
+
+  // The setting is saved with the mix and comes back after a reload.
+  await page.evaluate(() => (window as unknown as { __foh: { autosave: { flush(): boolean } } }).__foh.autosave.flush());
+  await page.reload();
+  await page.locator('.skey[data-key="scenes"]').click();
+  await expect(page.getByTestId('scene-safe-preamp')).not.toHaveClass(/is-active/);
+  expect((await state(page)).mix.recallSafe.preamp).toBe(false);
+  await page.getByTestId('scene-safe-preamp').click();
+  await expect(page.getByTestId('scene-safe-preamp')).toHaveClass(/is-active/);
+  await page.evaluate(() => (window as unknown as { __foh: { autosave: { flush(): boolean } } }).__foh.autosave.flush());
+  await page.reload();
+  await page.locator('.skey[data-key="scenes"]').click();
+  await expect(page.getByTestId('scene-safe-preamp')).toHaveClass(/is-active/);
 });
 
 test('the Scenes page fits the screen region at both sizes in every view mode', async ({ page }) => {
