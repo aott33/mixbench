@@ -1,5 +1,5 @@
-// Strip numbers sit on the strips (so they scroll and line up with them) and the
-// overview bar above only shows while the strips overflow sideways.
+// Strip numbers sit on the strips (so they scroll and line up with them); there is
+// no overview row above them.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -40,7 +40,7 @@ const setMode = (page: Page, mode: string): Promise<void> =>
   page.evaluate((m) => (window as unknown as { __foh: Foh }).__foh.store.update((d) => (d.ui.viewMode = m)), mode);
 
 /** Every strip in view: its number cell's text, and whether the cell sits inside the strip horizontally. */
-function visibleNumbers(): { fits: boolean; barShown: boolean; strips: { channel: number; text: string; inside: boolean; shown: boolean }[] } {
+function visibleNumbers(): { fits: boolean; strips: { channel: number; text: string; inside: boolean; shown: boolean }[] } {
   const s = document.querySelector<HTMLElement>('.strips')!;
   const sr = s.getBoundingClientRect();
   const strips: { channel: number; text: string; inside: boolean; shown: boolean }[] = [];
@@ -60,7 +60,6 @@ function visibleNumbers(): { fits: boolean; barShown: boolean; strips: { channel
   }
   return {
     fits: s.scrollWidth <= s.clientWidth + 1,
-    barShown: document.querySelector<HTMLElement>('.minimap')!.checkVisibility(),
     strips,
   };
 }
@@ -78,7 +77,6 @@ for (const size of [{ width: 1366, height: 768 }, { width: 2000, height: 1000 }]
         expect(s.inside, `${where}: number of strip ${s.channel + 1} inside its strip`).toBe(true);
         expect(s.text, `${where}: strip ${s.channel + 1}`).toBe(String(s.channel + 1));
       }
-      expect(r.barShown, `${where}: overview bar shown only when the strips overflow`).toBe(!r.fits);
     };
     await check('start');
     // Scrolled to the end, the numbers moved with the strips.
@@ -92,15 +90,19 @@ for (const size of [{ width: 1366, height: 768 }, { width: 2000, height: 1000 }]
   });
 }
 
-test('overview bar: hidden when all 24 strips fit (1920 balanced), shown when they overflow (1366), unassigned slots keep their number', async ({ page }) => {
+test('no overview bar: the strips start right under the key row (1920 fits, 1366 overflows); unassigned slots keep their number', async ({ page }) => {
   await openWith24(page, { width: 1920, height: 1080 });
   expect((await page.evaluate(visibleNumbers)).fits).toBe(true);
-  await expect(page.locator('.minimap')).toBeHidden();
+  await expect(page.locator('.minimap')).toHaveCount(0);
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect.poll(async () => (await page.evaluate(visibleNumbers)).fits).toBe(false);
-  await expect(page.locator('.minimap')).toBeVisible();
-  const bar = await page.locator('.minimap').evaluate((el) => el.getBoundingClientRect().height);
-  expect(bar).toBeLessThanOrEqual(8);
+  await expect(page.locator('.minimap')).toHaveCount(0);
+  const gap = await page.evaluate(() => {
+    const col = document.querySelector<HTMLElement>('.strip-col')!.getBoundingClientRect();
+    const strips = document.querySelector<HTMLElement>('.strips')!.getBoundingClientRect();
+    return strips.top - col.top;
+  });
+  expect(gap).toBe(0);
   // Layer F has no channels: the slot number stays, dimmed.
   await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.update((d) => (d.ui.layer = 5)));
   await expect(page.locator('.strip[data-strip="5"]')).toHaveClass(/is-unassigned/);

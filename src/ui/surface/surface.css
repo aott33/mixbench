@@ -80,64 +80,49 @@
 }
 .layer-key .cbtn-label { font-size: 13px; }
 .layer-key .cbtn-sub { font-size: 11px; font-weight: 500; letter-spacing: 0; }
-/* Overview bar over the strips, then the scrolling strip row. */
+/* The scrolling strip row; the edge tabs overlay its left / right edges. */
 .strip-col {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
 
-/* ---- overview bar: one segment per strip (red muted, yellow PAFL, teal ring
-   selected) under a draggable window for the visible range. Numbers live on the
-   strips themselves, so this stays a thin bar, and only while the strips overflow. ---- */
-.minimap {
-  position: relative;
-  flex: none;
-  height: 8px;
-  min-width: 0;
-  background: #0b0d10;
-  border-radius: 2px;
-  overflow: hidden;
-  user-select: none;
-  cursor: pointer;
-}
-.minimap.is-full { display: none; }
-.minimap-cells {
-  display: flex;
-  gap: 1px;
-  height: 100%;
-}
-.mm-cell {
-  flex: 1 1 0;
-  min-width: 0;
-  background: #333944;
-  border-radius: 1px;
-}
-/* Groups of four, as the strips. */
-.mm-cell:nth-child(4n+1):not(:first-child) { margin-left: 3px; }
-.mm-cell.is-empty { background: #1c2026; }
-.mm-cell.is-muted { background: var(--mute); }
-.mm-cell.is-pafl { background: var(--pafl); }
-.mm-cell.is-muted.is-pafl { background: linear-gradient(var(--mute) 50%, var(--pafl) 50%); }
-.mm-cell.is-selected { box-shadow: inset 0 0 0 1px var(--sel); }
-.mm-cell.is-selected:not(.is-muted):not(.is-pafl) { background: rgba(62, 199, 193, 0.5); }
-.minimap-window {
+/* ---- edge tabs: a muted (red) or PAFL (yellow) strip scrolled out of view gets
+   a chevron pill at that edge; click scrolls to the nearest one. ---- */
+.edge-alert {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  background: rgba(62, 199, 193, 0.14);
-  border-left: 1px solid rgba(62, 199, 193, 0.7);
-  border-right: 1px solid rgba(62, 199, 193, 0.7);
-  cursor: grab;
-  touch-action: none;
+  top: 22px;
+  z-index: 2;
+  width: 14px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  background: var(--mute);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
-.minimap-window:hover, .minimap-window.is-dragging { background: rgba(62, 199, 193, 0.22); }
-.minimap-window.is-dragging { cursor: grabbing; }
+.edge-alert-left { left: 0; border-radius: 0 7px 7px 0; }
+.edge-alert-right { right: 0; border-radius: 7px 0 0 7px; }
+.edge-alert.is-pafl { background: var(--pafl); color: #1a1606; }
+.edge-alert:hover { filter: brightness(1.12); }
+.edge-alert:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+/* Chevron, pointing off screen. */
+.edge-alert::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+.edge-alert-left::before { transform: translate(-30%, -50%) rotate(-135deg); }
+.edge-alert-right::before { transform: translate(-70%, -50%) rotate(45deg); }
 
 /* ---- strips: a flex row that scrolls sideways when 24 don't fit ---- */
 .strips {

@@ -166,7 +166,10 @@ test('VOX soft key mutes channels 16-21: post-fader meters drop to the floor, st
   await expect(mute16).toHaveAttribute('aria-label', /muted by mute group VOX/);
   await expect(page.locator('.strip.is-group-muted')).toHaveCount(6);
   await expect(page.locator('.strip[data-channel="0"] .strip-mute')).not.toHaveClass(/is-group-muted/);
-  await expect(page.locator('.mm-cell').nth(15)).toHaveClass(/is-muted/);
+  // Group-muted strips scrolled off to the right get the red edge tab.
+  await page.evaluate(() => (document.querySelector<HTMLElement>('.strips')!.scrollLeft = 0));
+  await expect(page.getByTestId('edge-alert-right')).toHaveClass(/is-mute/);
+  await expect(page.getByTestId('edge-alert-right')).toHaveAttribute('aria-label', /^\d muted channels to the right$/);
   // Group-muted style has a red border, distinct from a pressed Mute key.
   const border = await mute16.evaluate((el) => getComputedStyle(el).borderTopColor);
   expect(border).toBe('rgb(229, 72, 77)');

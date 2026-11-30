@@ -1,4 +1,5 @@
-// Fader surface: layer keys, 24 strips of the current layer (scroll sideways, overview bar above) and Main LR.
+// Fader surface: layer keys, 24 strips of the current layer (scroll sideways; edge tabs point to muted /
+// PAFL strips scrolled out of view) and Main LR.
 // Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
 import { createLearnKey } from '../learn/learn';
 import './surface.css';
@@ -69,7 +70,12 @@ const SCROLL_PAD = 6;
 interface StripHost {
   /** Sel pressed on channel `id`: select it, or act on it when Copy / Paste / Reset is armed. */
   onSel(id: number): void;
+  /** A strip's mute / PAFL alert state changed: the edge tabs may need redrawing. */
+  onAlertChange(): void;
 }
+
+/** Why a strip should be pointed at when scrolled out of view (PAFL outranks mute). */
+type StripAlert = 'pafl' | 'mute' | null;
 
 const SIG_ZONES: readonly SigZone[] = ['green', 'yellow', 'red'];
 
@@ -81,6 +87,8 @@ class Strip {
   chId = -1;
   /** Set by the surface's scroll culling; meters are only drawn when true. */
   visible = true;
+  /** Muted (own or group) or PAFL on: worth an edge tab when scrolled out of view. */
+  alert: StripAlert = null;
 
   private readonly head: HTMLDivElement;
   private readonly numEl: HTMLDivElement;
@@ -273,6 +281,7 @@ class Strip {
       this.pafl.setActive(false);
       this.mute.setActive(false);
       this.setGroupMuted('');
+      this.setAlert(null);
       return;
     }
     if (this.chId !== ch.id) {
@@ -305,7 +314,14 @@ class Strip {
     this.pafl.setActive(ch.pafl);
     this.mute.setActive(ch.mute);
     this.setGroupMuted(groupMuted.join(', '));
+    this.setAlert(ch.pafl ? 'pafl' : ch.mute || groupMuted.length > 0 ? 'mute' : null);
     this.fader.set(ch.fader);
+  }
+
+  private setAlert(a: StripAlert): void {
+    if (a === this.alert) return;
+    this.alert = a;
+    this.host.onAlertChange();
   }
 
   private setGroupMuted(names: string): void {
@@ -323,47 +339,11 @@ class Strip {
 const one = new Float64Array(1);
 const oneHold = new Float64Array(1);
 
-/** One overview segment: coloured for mute / PAFL, outlined when selected. */
-class MinimapCell {
-  readonly el: HTMLDivElement;
-  private lastMute: boolean | null = null;
-  private lastPafl: boolean | null = null;
-  private lastSel: boolean | null = null;
-  private lastEmpty: boolean | null = null;
-
-  constructor(slot: number) {
-    this.el = div('mm-cell');
-    this.el.dataset['slot'] = String(slot);
-  }
-
-  render(ch: ChannelState | null, selected: boolean, groupMuted = false): void {
-    const empty = ch === null;
-    if (empty !== this.lastEmpty) {
-      this.lastEmpty = empty;
-      this.el.classList.toggle('is-empty', empty);
-    }
-    const mute = !!ch?.mute || (ch !== null && groupMuted);
-    if (mute !== this.lastMute) {
-      this.lastMute = mute;
-      this.el.classList.toggle('is-muted', mute);
-    }
-    const pafl = !!ch?.pafl;
-    if (pafl !== this.lastPafl) {
-      this.lastPafl = pafl;
-      this.el.classList.toggle('is-pafl', pafl);
-    }
-    if (selected !== this.lastSel) {
-      this.lastSel = selected;
-      this.el.classList.toggle('is-selected', selected);
-    }
-  }
-}
-
 export function mountSurface(regions: { surface: HTMLElement; master: HTMLElement }, ctx: UiContext): void {
   const { store } = ctx;
 
   // ---- surface: a key row on top (Copy / Paste / Reset, soft keys, meter style),
-  //      then layer keys (left) + overview bar over strips ----
+  //      then layer keys (left) + strips ----
   regions.surface.innerHTML = '';
   const root = div('surface', regions.surface);
   const topRow = div('surface-row', root);
@@ -502,23 +482,11 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     layerKeys.appendChild(b.el);
   }
   const stripCol = div('strip-col', main);
-  const minimap = div('minimap', stripCol);
-  minimap.setAttribute('role', 'group');
-  minimap.setAttribute('aria-label', 'Strip overview: click or drag to scroll');
-  const mmCells = div('minimap-cells', minimap);
-  const cells: MinimapCell[] = [];
-  for (let i = 0; i < STRIPS_PER_LAYER; i++) {
-    const c = new MinimapCell(i);
-    cells.push(c);
-    mmCells.appendChild(c.el);
-  }
-  const mmWindow = div('minimap-window', minimap);
-  mmWindow.setAttribute('aria-label', 'Visible strips');
-
   const stripsEl = div('strips', stripCol);
   stripsEl.dataset['testid'] = 'strips';
   const strips: Strip[] = [];
-  const stripHost: StripHost = { onSel };
+  let alertsDirty = false;
+  const stripHost: StripHost = { onSel, onAlertChange: () => (alertsDirty = true) };
   for (let i = 0; i < STRIPS_PER_LAYER; i++) {
     const s = new Strip(ctx, i, stripHost);
     strips.push(s);
@@ -571,24 +539,72 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   });
   masterBody.appendChild(masterFader.el);
 
-  // ---- horizontal scrolling: culling, overview window, scroll-into-view ----
+  // ---- edge tabs: a muted / PAFL strip scrolled out of view gets a tab at that edge ----
+  const edgeTab = (side: 'left' | 'right'): HTMLButtonElement => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `edge-alert edge-alert-${side}`;
+    b.dataset['testid'] = `edge-alert-${side}`;
+    b.hidden = true;
+    stripCol.appendChild(b);
+    return b;
+  };
+  const tabs = { left: edgeTab('left'), right: edgeTab('right') };
+  // Nearest qualifying slot on each side; -1 when none. Set by updateViewport.
+  const nearest = { left: -1, right: -1 };
+
+  const describe = (pafl: number, mute: number, side: string): string => {
+    const part = (n: number, what: string): string => `${n} ${what} channel${n === 1 ? '' : 's'}`;
+    const what = pafl && mute ? `${part(pafl, 'PAFL')} and ${part(mute, 'muted')}` : pafl ? part(pafl, 'PAFL') : part(mute, 'muted');
+    return `${what} to the ${side}`;
+  };
+
+  const setTab = (side: 'left' | 'right', pafl: number, mute: number, slot: number): void => {
+    const b = tabs[side];
+    nearest[side] = slot;
+    const show = slot >= 0;
+    if (b.hidden === show) b.hidden = !show;
+    if (!show) return;
+    b.classList.toggle('is-pafl', pafl > 0);
+    b.classList.toggle('is-mute', pafl === 0);
+    const label = describe(pafl, mute, side);
+    if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
+  };
+
+  // ---- horizontal scrolling: culling, edge tabs, scroll-into-view ----
   const canScroll = (): boolean => stripsEl.scrollWidth > stripsEl.clientWidth + 1;
 
-  /** Recompute which strips are in view and move the overview window (bar hidden when all fit). */
+  /** Recompute which strips are in view (meter culling) and the edge tabs for alerts out of view. */
   const updateViewport = (): void => {
+    alertsDirty = false;
     const viewL = stripsEl.scrollLeft;
-    const viewW = stripsEl.clientWidth;
-    const viewR = viewL + viewW;
+    const viewR = viewL + stripsEl.clientWidth;
+    const scrollable = canScroll();
+    let lPafl = 0;
+    let lMute = 0;
+    let lSlot = -1;
+    let rPafl = 0;
+    let rMute = 0;
+    let rSlot = -1;
     for (const s of strips) {
       const left = s.el.offsetLeft;
-      s.visible = left < viewR && left + s.el.offsetWidth > viewL;
+      const w = s.el.offsetWidth;
+      s.visible = left < viewR && left + w > viewL;
+      if (!scrollable || s.alert === null) continue;
+      // A strip counts as off screen once its centre has left the view.
+      const mid = left + w / 2;
+      if (mid < viewL) {
+        if (s.alert === 'pafl') lPafl++;
+        else lMute++;
+        lSlot = s.slot; // strips run left to right: the last one found is nearest
+      } else if (mid > viewR) {
+        if (s.alert === 'pafl') rPafl++;
+        else rMute++;
+        if (rSlot < 0) rSlot = s.slot;
+      }
     }
-    const sw = Math.max(1, stripsEl.scrollWidth);
-    const W = minimap.clientWidth;
-    const scrollable = canScroll();
-    minimap.classList.toggle('is-full', !scrollable);
-    mmWindow.style.left = `${(viewL / sw) * W}px`;
-    mmWindow.style.width = `${Math.min(W, (viewW / sw) * W)}px`;
+    setTab('left', lPafl, lMute, lSlot);
+    setTab('right', rPafl, rMute, rSlot);
   };
 
   const scrollSlotIntoView = (slot: number, smooth: boolean): void => {
@@ -609,9 +625,13 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   if (typeof ResizeObserver !== 'undefined') {
     const ro = new ResizeObserver(() => updateViewport());
     ro.observe(stripsEl);
-    ro.observe(minimap);
   } else {
     window.addEventListener('resize', updateViewport);
+  }
+  for (const side of ['left', 'right'] as const) {
+    tabs[side].addEventListener('click', () => {
+      if (nearest[side] >= 0) scrollSlotIntoView(nearest[side], true);
+    });
   }
 
   // Wheel over the strips (not over a fader) scrolls sideways; trackpad swipes are left to the browser.
@@ -628,47 +648,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     },
     { passive: false },
   );
-
-  // Overview bar: click to bring that strip into view; drag the window to scroll.
-  // The click after a window drag is swallowed so the drop does not also jump.
-  let dragStartX = 0;
-  let dragStartScroll = 0;
-  let dragMoved = false;
-  let skipBarClick = false;
-  minimap.addEventListener('click', (ev: MouseEvent) => {
-    if (skipBarClick) {
-      skipBarClick = false;
-      return;
-    }
-    const r = minimap.getBoundingClientRect();
-    const slot = Math.floor(((ev.clientX - r.left) / Math.max(1, r.width)) * STRIPS_PER_LAYER);
-    scrollSlotIntoView(Math.min(STRIPS_PER_LAYER - 1, Math.max(0, slot)), true);
-  });
-  mmWindow.addEventListener('pointerdown', (ev: PointerEvent) => {
-    if (ev.button !== 0) return;
-    ev.preventDefault();
-    dragStartX = ev.clientX;
-    dragStartScroll = stripsEl.scrollLeft;
-    dragMoved = false;
-    mmWindow.setPointerCapture(ev.pointerId);
-    mmWindow.classList.add('is-dragging');
-  });
-  mmWindow.addEventListener('pointermove', (ev: PointerEvent) => {
-    if (!mmWindow.hasPointerCapture(ev.pointerId)) return;
-    const dx = ev.clientX - dragStartX;
-    if (Math.abs(dx) > 2) dragMoved = true;
-    if (!dragMoved) return;
-    const W = Math.max(1, minimap.clientWidth);
-    stripsEl.scrollLeft = dragStartScroll + dx * (stripsEl.scrollWidth / W);
-  });
-  const endWindowDrag = (ev: PointerEvent): void => {
-    if (!mmWindow.classList.contains('is-dragging')) return;
-    mmWindow.classList.remove('is-dragging');
-    if (mmWindow.hasPointerCapture(ev.pointerId)) mmWindow.releasePointerCapture(ev.pointerId);
-    skipBarClick = dragMoved;
-  };
-  mmWindow.addEventListener('pointerup', endWindowDrag);
-  mmWindow.addEventListener('pointercancel', endWindowDrag);
 
   // ---- state -> DOM ----
   let lastSelected = -1;
@@ -694,7 +673,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       const selected = ch !== null && st.ui.selected === ch.id;
       const groups = ch && anyGroupOn ? groupsMuting(st.mix, ch.id) : NO_GROUPS;
       strips[i]!.render(ch, selected, groups);
-      cells[i]!.render(ch, selected, groups.length > 0);
     }
     // Armed key: lit and blinking; the strips show which key the next Sel serves.
     if (st.ui.armed !== lastArmed) {
@@ -718,6 +696,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       const slot = slotOf(layers, layer, st.ui.selected);
       if (slot >= 0) scrollSlotIntoView(slot, !layerChanged);
     }
+    if (alertsDirty) updateViewport();
   };
   render(store.get());
   store.subscribe(render);
