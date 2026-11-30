@@ -81,8 +81,8 @@ test('no native tooltips on any page, dialog, pop-up or panel', async ({ page })
   await page.getByTestId('learn-open').click();
   await expect(page.getByTestId('course-close')).toBeVisible();
   expect(await tooltipCount(page), 'Learn panel').toBe(0);
-  // The Gain row's ? key: the floating panel covers the PEQ page's own.
-  await page.getByTestId('learn-preamp').first().click();
+  // The knob panel's ? key: the floating panel covers the PEQ page's own.
+  await page.getByTestId('chan-panel').locator('.learn-key').click();
   await expect(page.getByTestId('learn-card')).toBeVisible();
   expect(await tooltipCount(page), 'Learn card').toBe(0);
   await page.keyboard.press('Escape');
@@ -172,7 +172,7 @@ test('every dialog, pop-up and panel header shares one pattern', async ({ page }
 
   await page.getByTestId('learn-open').click();
   await checkHeader(page, '[data-testid="course"]');
-  await page.getByTestId('learn-preamp').first().click();
+  await page.getByTestId('chan-panel').locator('.learn-key').click();
   await checkHeader(page, '[data-testid="learn-card"]');
   await page.keyboard.press('Escape');
   // The panel stays open: the EQ panel and Main LR column underneath keep their layout.
@@ -186,15 +186,13 @@ test('PEQ knob panel: equal left and right insets, band keys one width at the ri
   await page.keyboard.press('r');
   const panel = page.locator('.eqpanel');
   const p = await box(panel);
-  const inset = (await box(panel.locator('.ep-head'))).x - p.x;
+  const body = await box(panel.locator('.kr-body'));
+  const inset = body.x - p.x;
   expect(inset, 'left inset').toBeGreaterThanOrEqual(10);
-  for (const sel of ['.ep-head', '.ep-body']) {
-    const b = await box(panel.locator(sel));
-    expect(Math.abs(b.x - p.x - inset), `${sel} left inset`).toBeLessThanOrEqual(1);
-    expect(Math.abs(p.right - b.right - inset), `${sel} right inset`).toBeLessThanOrEqual(1);
-  }
+  expect(Math.abs(p.right - body.right - inset), 'right inset').toBeLessThanOrEqual(1);
   const keys = panel.locator('.ep-band');
   await expect(keys).toHaveCount(4);
+  await expect(keys.first()).toHaveText('HF');
   const widths: number[] = [];
   for (let i = 0; i < 4; i++) {
     const b = await box(keys.nth(i));
@@ -202,15 +200,17 @@ test('PEQ knob panel: equal left and right insets, band keys one width at the ri
     expect(Math.abs(p.right - b.right - inset), `band key ${i} right inset`).toBeLessThanOrEqual(1);
   }
   expect(Math.max(...widths) - Math.min(...widths), 'band key widths').toBeLessThanOrEqual(1);
-  // Knobs are centred in what is left, with a clear gap to the keys.
-  const knobs = await box(panel.locator('.ep-knobs'));
-  const firstKey = await box(keys.first());
-  expect(firstKey.x - knobs.right).toBeGreaterThanOrEqual(6);
+  // The keys span the knob rows: HF level with the Width row, LF with the Gain row.
+  const rows = panel.locator('.kr-row');
+  expect(Math.abs((await box(keys.first())).y - (await box(rows.first())).y)).toBeLessThanOrEqual(1);
+  expect(Math.abs((await box(keys.last())).bottom - (await box(rows.last())).bottom)).toBeLessThanOrEqual(1);
+  // Knobs have a clear gap to the keys.
+  const knob = await box(panel.locator('.knob canvas').first());
+  expect((await box(keys.first())).x - knob.right).toBeGreaterThanOrEqual(6);
   // The ? key sits inside the same inset and clear of the border.
-  const learn = await box(panel.locator('.ep-learn'));
+  const learn = await box(panel.locator('.kr-learn'));
   expect(Math.abs(p.right - learn.right - inset), 'learn key right inset').toBeLessThanOrEqual(1);
   expect(p.bottom - learn.bottom, 'learn key above the bottom border').toBeGreaterThanOrEqual(4);
-  const body = await box(panel.locator('.ep-body'));
   expect(learn.y, 'learn key below the keys').toBeGreaterThanOrEqual(body.bottom);
 });
 
