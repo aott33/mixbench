@@ -7,7 +7,7 @@ Read alongside PRD.md.
 - Vite + TypeScript (strict), plain DOM and CSS.
 - Web Audio API. AudioWorklet for gate and compressor DSP.
 - Canvas 2D for meters, EQ curve and compressor transfer curve.
-- IndexedDB (via `idb-keyval`) for libraries, scenes and practice progress. Audio files are never stored; the user reloads them.
+- localStorage (guarded, `src/state/storage.ts`) for the autosaved mix, scenes, libraries and practice progress. The last song's source files are kept in Cache Storage so a reload can play again; nothing else is stored.
 - Vitest for unit tests (DSP maths, state, serialization). Playwright for a smoke test.
 - Deploys as a static site to GitHub Pages.
 
@@ -139,10 +139,11 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 
 ## Libraries and scenes
 
-- Channel library entry: name, HPF, gate, PEQ, compressor, (optionally) fader. Excludes preamp gain and source assignment, matching the console.
-- Recall onto the selected channel from the Library tab.
-- Scene: full snapshot of all channels and Main. Store, recall, rename, delete.
-- Export/import libraries and scenes as JSON so team members can share presets.
+- Four libraries, as on the console: whole channel (HPF, gate, PEQ, comp, pan, plus Preamp, Name and Colour as optional recall items, off by default), Gate, PEQ (carries the HPF with it) and Comp. Source assignment, fader, mute and PAFL are never part of an entry.
+- The Library key at the top of the knob panel opens the whole-channel library on the Preamp / HPF pages and the block library on the Gate, PEQ and Comp pages; each of those block heads also has a Lib key. The pop-up lists Factory and User entries with Recall, Store new, Overwrite, Rename, Delete (user entries only) and Export / Import. Recall is one undo step.
+- Code: `src/library/` (entry types, pure store / overwrite / rename / delete / recall / validate / file functions, factory presets, user list in localStorage `mixbench.libraries.v1`), `src/ui/library/` (pop-up, Lib keys).
+- Scene: a full mix file (`exportMix`) plus name, id and saved time, in an ordered list of up to 50 (`src/state/scenes.ts`). Store new ("Scene N"), Overwrite, Recall (one undo step; recalls everything, PAFL excluded as it is not saved), Rename, Delete (asks first), Move up/down. The current scene is the last stored or recalled; the title bar shows "Current" (with a dot once the desk differs) and "Next" (the following scene) instead of the file name while scenes exist. The Scenes screen key opens the list (`src/ui/scenes/`); Up/Down select, Enter recalls, Ctrl/Cmd+S stores over the current scene, N recalls the next.
+- Export/import libraries and scenes as JSON so team members can share presets. A scenes file is `app: mixbench, kind: scenes`; each scene's mix is validated like a mix import and appended to the list. Library file: `{ app: 'mixbench', kind: 'library', version: 1, savedAt, entries }`; import validates and clamps every entry like a mix import and merges by entry id.
 
 ## Practice scenarios
 
@@ -171,8 +172,9 @@ Room simulation: a chain of peaking biquads (and optional short ConvolverNode wi
 
 ## Persistence
 
-- IndexedDB keys: `libraries`, `scenes`, `settings`, `practiceProgress`.
-- Autosave current mix state (minus audio) every 5 s and on unload.
+- localStorage keys (prefix `mixbench.`): `mix.v1` (autosaved mix), `scenes.v1`, `libraries.v1`, `course.v1`, plus per-viewer view mode and strip meters.
+- Autosave (`src/state/persist.ts`): the mix as a mix file plus selected channel, layer, tab and view mode, written every 5 s while something changed and on pagehide / page hidden. On startup the saved mix is restored (no undo step) instead of the worship preset; a save that cannot be read is ignored with a toast. More > New mix resets every channel to the desk defaults, keeping stems on their channels (one undo step).
+- Last song (`src/songs/lastsong.ts`): the files of each load (local, zip or link) replace the previous song in Cache Storage `mixbench-last-song-v1` when they total 1.5 GB or less (`navigator.storage.persist()` is requested once). On startup a restored mix that references stems reloads them from there and reattaches by file name; otherwise the "Load these stems to hear them" message appears. More > Forget last song clears the cache. Everything degrades silently where Cache Storage is unavailable.
 
 ## Performance
 

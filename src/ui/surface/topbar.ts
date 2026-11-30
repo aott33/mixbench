@@ -2,6 +2,7 @@
 // Every gesture here makes sure the AudioContext is started.
 import './surface.css';
 import './topbar.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
@@ -26,6 +27,10 @@ export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, F
 export interface MixIo {
   exportFile(): MixFile;
   importText(text: string): ImportResult;
+  /** Every channel back to the desk defaults, stems kept. One undo step. */
+  newMix?(): void;
+  /** Drop the kept copy of the last song's files. */
+  forgetLastSong?(): Promise<void>;
 }
 
 /** "PAFL: Lead Vox" / "PAFL: 3" / '' when none. Pure for unit tests. */
@@ -162,7 +167,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const play = createButton('▶︎', {
     className: 'tb-btn tb-btn-icon tb-btn-play',
     toggle: true,
-    title: 'Play / Pause (Space)',
+    ariaLabel: 'Play / Pause',
     onClick: () => {
       void (async () => {
         if (!(await ensureStarted())) return;
@@ -172,7 +177,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   const stop = createButton('■', {
     className: 'tb-btn tb-btn-icon',
-    title: 'Stop and return to start',
+    ariaLabel: 'Stop',
     onClick: () => {
       void ensureStarted();
       store.update((d) => (d.transport.playing = false));
@@ -183,7 +188,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     className: 'tb-btn',
     variant: 'accent',
     toggle: true,
-    title: 'Loop playback',
     onClick: () => store.update((d) => (d.transport.loop = !d.transport.loop)),
   });
   transport.append(play.el, stop.el, loop.el);
@@ -263,7 +267,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   paflChip.hidden = true;
   const paflText = document.createElement('span');
   paflText.className = 'tb-pafl-text';
-  paflChip.title = 'PAFL active';
   paflChip.append(paflText);
   bar.appendChild(paflChip);
 
@@ -303,7 +306,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const learnBtn = createButton('Learn', {
     className: 'tb-btn tb-learn',
     toggle: true,
-    title: 'Short lessons checked by the app (L)',
     onClick: () => toggleCoursePanel(),
   });
   learnBtn.el.dataset['testid'] = 'learn-open';
@@ -318,16 +320,10 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   viewSeg.setAttribute('aria-label', 'View mode');
   viewSeg.dataset['testid'] = 'view-mode';
   const viewButtons = new Map<ViewMode, HTMLButtonElement>();
-  const VIEW_TITLE: Record<ViewMode, string> = {
-    balanced: 'Screen and faders share the window',
-    mix: 'Tall faders, one-line screen',
-    process: 'Tall screen, short faders',
-  };
   for (const m of VIEW_MODES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = VIEW_MODE_LABEL[m];
-    b.title = `${VIEW_TITLE[m]} (V cycles)`;
     b.dataset['mode'] = m;
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => store.update((d) => (d.ui.viewMode = m)));
@@ -342,7 +338,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   const bell = document.createElement('button');
   bell.type = 'button';
   bell.className = 'cbtn cbtn-plain tb-btn tb-btn-icon tb-bell';
-  bell.title = 'Messages';
   bell.setAttribute('aria-label', 'Messages');
   bell.setAttribute('aria-haspopup', 'dialog');
   bell.setAttribute('aria-expanded', 'false');
@@ -358,12 +353,15 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   pop.dataset['testid'] = 'history';
   pop.hidden = true;
   const popHead = document.createElement('div');
-  popHead.className = 'tb-history-head';
+  popHead.className = 'tb-history-head phead';
   const popTitle = document.createElement('span');
+  popTitle.className = 'phead-title';
   popTitle.textContent = 'Messages';
   const clearBtn = createButton('Clear', { className: 'tb-history-clear', onClick: () => clearToastHistory() });
   clearBtn.el.dataset['testid'] = 'history-clear';
-  popHead.append(popTitle, clearBtn.el);
+  const popClose = createButton('×', { className: 'phead-key', ariaLabel: 'Close', onClick: () => toggleHistory(false) });
+  popClose.el.dataset['testid'] = 'history-close';
+  popHead.append(popTitle, clearBtn.el, popClose.el);
   const popList = document.createElement('ul');
   popList.className = 'tb-history-list';
   pop.append(popHead, popList);
@@ -419,7 +417,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   moreWrap.className = 'tb-more';
   const moreBtn = createButton('More', {
     className: 'tb-btn tb-more-btn has-chevron',
-    title: 'More',
     onClick: () => toggleMenu(),
   });
   moreBtn.el.setAttribute('aria-haspopup', 'menu');
@@ -467,6 +464,23 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   if (io) {
     heading('Mix');
+    const { newMix, forgetLastSong } = io;
+    if (newMix) {
+      const newItem = menuItem('New mix', '', () => {
+        toast('Reset every channel to the desk defaults? Stems stay.', {
+          duration: null,
+          id: 'new-mix',
+          action: {
+            label: 'Apply',
+            onClick: () => {
+              newMix();
+              toast('New mix', { variant: 'success', duration: 2500, id: 'new-mix' });
+            },
+          },
+        });
+      });
+      newItem.dataset['testid'] = 'new-mix';
+    }
     const exportItem = menuItem('Export mix…', '', () => {
       try {
         const name = mixFileName();
@@ -508,6 +522,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
         }
       })();
     });
+    if (forgetLastSong) {
+      const forgetItem = menuItem('Forget last song', '', () => {
+        void forgetLastSong().then(() => toast('Last song forgotten. Stems stay loaded until you reload.', { duration: 4000, id: 'last-song' }));
+      });
+      forgetItem.dataset['testid'] = 'forget-last-song';
+    }
   }
 
   // Desk preset: channel names, colours and mute groups. Over loaded stems it asks first.
@@ -660,7 +680,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   render(store.get());
   store.subscribe(render);
 
-  // ---- position in rAF ----
+  // ---- position, on the shared frame loop ----
   let shownTenths = -1;
   let shownFrac = -1;
   const tick = (): void => {
@@ -679,9 +699,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       scrubFill.style.transform = `scaleX(${q})`;
       scrubHead.style.left = `${q * 100}%`;
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 
   function group(): HTMLDivElement {
     const g = document.createElement('div');

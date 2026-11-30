@@ -111,27 +111,16 @@
   right: 0;
   z-index: 150;
   width: 340px;
-  padding: 4px;
+  padding: 0;
   background: var(--panel-2);
   border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }
 .tb-history[hidden] { display: none; }
-.tb-history-head {
-  --ctl-h: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 6px 6px 10px;
-  border-bottom: 1px solid var(--line);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-.tb-history-list { list-style: none; margin: 0; padding: 4px 0 0; max-height: 320px; overflow-y: auto; }
+/* Header: the shared .phead pattern (ui/styles.css). */
+.tb-history-clear.cbtn { padding: 0 8px; }
+.tb-history-list { list-style: none; margin: 0; padding: 4px; max-height: 320px; overflow-y: auto; }
 .tb-history-item {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

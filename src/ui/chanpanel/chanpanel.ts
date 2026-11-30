@@ -3,12 +3,14 @@
 import { createLearnKey } from '../learn/learn';
 import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
 import type { ParamDesc, ToggleDesc } from '../widgets/valuebox';
 import { createKnob, formatPan, type Knob } from '../widgets/knob';
 import { createButton, type Button } from '../widgets/button';
 import * as P from '../screen/params';
+import { libraryKindFor, openLibrary } from '../library/library';
 
 type Band = 0 | 1 | 2 | 3;
 const BANDS: readonly Band[] = [0, 1, 2, 3];
@@ -134,7 +136,6 @@ function paramKey(ctx: UiContext, initial: ToggleDesc, label: string, onTouch?: 
     variant: 'accent',
     toggle: true,
     className: 'cp-key',
-    title: initial.title ?? label,
     onClick: () => {
       onTouch?.();
       const on = desc.get(ctx.store.get());
@@ -162,12 +163,11 @@ function div(cls: string, parent?: HTMLElement): HTMLDivElement {
   return d;
 }
 
-function led(parent: HTMLElement, label: string, title: string): HTMLDivElement {
+function led(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElement {
   const wrap = div('cp-led-wrap', parent);
-  wrap.title = title;
   const dot = div('cp-led', wrap);
   dot.setAttribute('role', 'img');
-  dot.setAttribute('aria-label', title);
+  dot.setAttribute('aria-label', ariaLabel);
   const l = div('cp-led-label', wrap);
   l.textContent = label;
   return dot;
@@ -186,6 +186,18 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     if (learn) r.appendChild(createLearnKey(learn, { className: 'is-corner cp-learn' }));
     return r;
   };
+
+  // Library key, at the top of the knobs as on the desk. Opens the library for the page shown.
+  const rLib = row('cp-lib');
+  const libKey = createButton('Library', {
+    variant: 'plain',
+    onClick: () => {
+      const st = store.get();
+      openLibrary(ctx, libraryKindFor(st.ui.tab, st.ui.screen));
+    },
+  });
+  libKey.el.dataset['testid'] = 'lib-key';
+  rLib.appendChild(libKey.el);
 
   // Gain.
   let sel = store.get().ui.selected;
@@ -254,6 +266,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   let compShown = -1;
   const tick = (): void => {
     const st = store.get();
+    if (st.ui.viewMode === 'mix') return; // the panel is hidden
     const ch = st.mix.channels[st.ui.selected];
     const m = ctx.engine.meters.channels[st.ui.selected];
     const gateState = !ch || !m || !ch.gate.on ? 'off' : m.gateOpen ? 'open' : 'closed';
@@ -269,9 +282,8 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
       compLed.className = `cp-led cp-led-gr lvl-${lvl}`;
       compLed.style.setProperty('--lvl', String(lvl / 8));
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }
 
 // ---- Right panel: PEQ In, Width / Freq / Gain stacked, band keys beside them -----------
@@ -306,7 +318,7 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
       variant: 'plain',
       toggle: true,
       className: 'ep-band',
-      title: `Edit the ${P.BAND_NAMES[b]} band with the knobs`,
+      ariaLabel: `${P.BAND_NAMES[b]} band`,
       onClick: () => {
         band = b;
         rebind();

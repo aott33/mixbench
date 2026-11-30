@@ -1,4 +1,4 @@
-// Screen keys under the touchscreen. Processing and Meters work; the rest are disabled with a tooltip.
+// Screen keys under the touchscreen. Processing, Meters and Scenes work; the rest are disabled.
 import './screenkeys.css';
 import type { UiContext } from '../context';
 import type { ScreenPage } from '../../state/model';
@@ -17,7 +17,7 @@ export const SCREEN_KEYS: readonly ScreenKeyDef[] = [
   { id: 'routing', label: 'Routing', page: null, teal: true },
   { id: 'meters', label: 'Meters', page: 'meters' },
   { id: 'fx', label: 'FX', page: null },
-  { id: 'scenes', label: 'Scenes', page: null },
+  { id: 'scenes', label: 'Scenes', page: 'scenes' },
   { id: 'setup', label: 'Setup', page: null },
   { id: 'utility', label: 'Utility', page: null },
   { id: 'io', label: 'I/O', page: null },
@@ -44,18 +44,17 @@ export function mountScreenKeys(host: HTMLElement, ctx: UiContext): void {
     if (k.page) {
       const page = k.page;
       b.setAttribute('aria-pressed', 'false');
-      b.title = `${k.label} screen`;
       b.addEventListener('click', () => {
         ctx.store.update((d) => {
           d.ui.screen = page;
           // The screens live in the processing view; the mix strip has no room for them.
-          if (page === 'meters' && d.ui.viewMode === 'mix') d.ui.viewMode = 'process';
+          if (page !== 'processing' && d.ui.viewMode === 'mix') d.ui.viewMode = 'process';
         });
       });
     } else {
       b.classList.add('is-disabled');
       b.setAttribute('aria-disabled', 'true');
-      b.title = NOT_YET;
+      b.setAttribute('aria-label', `${k.label}: ${NOT_YET}`);
     }
     buttons.set(k.id, b);
     row.appendChild(b);

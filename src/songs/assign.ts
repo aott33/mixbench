@@ -25,6 +25,8 @@ export interface LoadFilesOptions {
   replace?: boolean;
   /** Skip the "Loading…" / "Loaded" toasts (the caller reports progress itself). */
   quiet?: boolean;
+  /** false: do not keep these files as the last song (they came out of that cache). Default true. */
+  remember?: boolean;
 }
 
 export interface SongPlacement {

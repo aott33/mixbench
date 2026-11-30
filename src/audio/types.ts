@@ -115,4 +115,6 @@ export interface EngineApi {
   getSpectrum(channel: number, outDb: Float32Array): boolean;
   /** Width of one spectrum bin in Hz: sampleRate / SPECTRUM_FFT_SIZE. */
   spectrumBinHz(): number;
+  /** Drop the analyser tap now (RTA switched off, PEQ page closed) instead of after the idle timeout. */
+  releaseSpectrum(): void;
 }

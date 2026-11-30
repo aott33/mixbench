@@ -89,7 +89,7 @@ describe('progress', () => {
     expect(doc.exportedAt).toBe(now.toISOString());
     expect(doc.levels).toHaveLength(5);
     expect(doc.levels[0]).toMatchObject({ level: 1, title: 'Newcomer', complete: true, completedAt: '2026-11-29T10:00:00.000Z', done: 4, total: 4 });
-    expect(doc.levels[1]).toMatchObject({ level: 2, complete: false, completedAt: null, done: 0, total: 4 });
+    expect(doc.levels[1]).toMatchObject({ level: 2, complete: false, completedAt: null, done: 0, total: 5 });
     expect(doc.lessons).toHaveLength(LESSONS.length);
     expect(doc.lessons[0]).toEqual({ id: 'l1-find-your-way', level: 1, title: 'Find your way around', done: true, doneAt: '2026-11-29T10:00:00.000Z' });
     expect(JSON.stringify(doc)).not.toMatch(/name|email|user/i);

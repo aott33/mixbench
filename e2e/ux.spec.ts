@@ -190,11 +190,11 @@ test('undo and redo a fader move and a block reset', async ({ page }) => {
   expect((await ch(page, 0)).hpf.freq).toBe(200);
 });
 
-test('out-block notice appears when a bypassed block is edited, In key has a tooltip', async ({ page }) => {
+test('out-block notice appears when a bypassed block is edited, In key has no tooltip', async ({ page }) => {
   await openEmpty(page);
   await addSignal(page, 'pink');
   await page.keyboard.press('w');
-  await expect(page.locator('.region-screen .tg[data-param="hpf.on"]')).toHaveAttribute('title', 'Switch this block in (on) or out (bypassed)');
+  await expect(page.locator('.region-screen .tg[data-param="hpf.on"]')).not.toHaveAttribute('title');
   const notice = page.getByTestId('out-notice');
   await expect(notice).toBeHidden();
   const freqBox = page.locator('.region-screen .vb[data-param="hpf.freq"]');
@@ -211,7 +211,7 @@ test('HPF cutoff is draggable on the graph', async ({ page }) => {
   await addSignal(page, 'pink');
   await page.keyboard.press('w');
   const graph = page.locator('.hpf-graph canvas.graph');
-  await expect(page.locator('.hpf-graph')).toHaveAttribute('title', /Drag left or right/);
+  await expect(page.locator('.hpf-graph')).not.toHaveAttribute('title');
   const b = (await graph.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
   await page.mouse.down();
@@ -280,6 +280,12 @@ test('export then import round trip, with missing-stem notice and a single undo 
   await expect.poll(async () => (await ch(page, 3)).name).toBe('Keys');
 
   // Import in a fresh page: the stem is not loaded, so the user is told which file to load.
+  // Fresh page: the autosaved mix and the kept song would otherwise come back.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+    return caches.delete('mixbench-last-song-v1');
+  });
   await page.reload();
   await page.locator('.welcome-close').click();
   await page.getByTestId('import-file').setInputFiles({ name: 'mix.json', mimeType: 'application/json', buffer: Buffer.from(text) });

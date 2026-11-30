@@ -2,6 +2,7 @@
 // Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
 import { createLearnKey } from '../learn/learn';
 import './surface.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState, ArmedKey, ChannelState, SourceKind, StripMeters } from '../../state/model';
 import { togglePafl } from '../../state/pafl';
@@ -38,14 +39,13 @@ function div(cls: string, parent?: HTMLElement): HTMLDivElement {
 }
 
 /** Small labelled LED: returns the lamp element (toggle .is-on). */
-function led(parent: HTMLElement, label: string, title: string): HTMLSpanElement {
+function led(parent: HTMLElement, label: string, ariaLabel: string): HTMLSpanElement {
   const wrap = document.createElement('span');
   wrap.className = `strip-led strip-led-${label.toLowerCase()}`;
-  wrap.title = title;
   const lamp = document.createElement('span');
   lamp.className = 'strip-led-lamp';
   lamp.setAttribute('role', 'img');
-  lamp.setAttribute('aria-label', title);
+  lamp.setAttribute('aria-label', ariaLabel);
   const text = document.createElement('span');
   text.className = 'strip-led-label';
   text.textContent = label;
@@ -118,7 +118,6 @@ class Strip {
     this.head = div('strip-head', this.el);
     this.numEl = div('strip-num', this.head);
     this.nameEl = div('strip-name', this.head);
-    this.nameEl.title = 'Double-click to rename';
     this.nameEl.addEventListener('dblclick', () => this.beginRename());
     this.srcEl = document.createElement('span');
     this.srcEl.className = 'strip-src';
@@ -130,14 +129,12 @@ class Strip {
       variant: 'mute',
       toggle: true,
       className: 'strip-mute',
-      title: 'Mute (M for the selected channel)',
       onClick: () => this.update((ch) => (ch.mute = !ch.mute)),
     });
     this.sel = createButton('Sel', {
       variant: 'sel',
       toggle: true,
       className: 'strip-sel',
-      title: 'Select channel for the screen and the knob panels (1-8, then , and . to step)',
       onClick: () => {
         const id = this.chId;
         if (id < 0) return;
@@ -148,7 +145,6 @@ class Strip {
       variant: 'pafl',
       toggle: true,
       className: 'strip-pafl',
-      title: 'Listen to this channel in the headphones (S for the selected channel)',
       onClick: () => {
         const id = this.chId;
         if (id < 0) return;
@@ -287,7 +283,6 @@ class Strip {
       this.lastName = ch.name;
       this.lastStem = ch.stemId;
       this.nameEl.textContent = ch.name;
-      this.nameEl.title = `${ch.stemId ? `File: ${ch.stemId}. ` : ''}Double-click to rename`;
     }
     if (ch.color !== this.lastColor) {
       this.lastColor = ch.color;
@@ -317,9 +312,9 @@ class Strip {
     this.lastGroupMuted = names;
     this.mute.el.classList.toggle('is-group-muted', names !== '');
     this.el.classList.toggle('is-group-muted', names !== '');
-    this.mute.el.title = names
-      ? `Muted by mute group ${names} (soft key). This key mutes the channel on its own.`
-      : 'Mute (M for the selected channel)';
+    // The key still reads Mute; the group state goes to assistive tech only.
+    if (names) this.mute.el.setAttribute('aria-label', `Mute (muted by mute group ${names})`);
+    else this.mute.el.removeAttribute('aria-label');
   }
 }
 
@@ -342,7 +337,7 @@ class MinimapCell {
     this.el.type = 'button';
     this.el.className = 'mm-cell';
     this.el.dataset['slot'] = String(slot);
-    this.el.title = `Strip ${slot + 1}: click to scroll it into view`;
+    this.el.setAttribute('aria-label', `Strip ${slot + 1}`);
     const mute = document.createElement('i');
     mute.className = 'mm-dot mm-mute';
     const pafl = document.createElement('i');
@@ -397,11 +392,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const armKeys = div('arm-keys', topRow);
   armKeys.setAttribute('role', 'group');
   armKeys.setAttribute('aria-label', 'Copy, Paste and Reset channel processing');
-  const ARM_TITLE: Record<Exclude<ArmedKey, null>, string> = {
-    copy: 'Copy: arm, then press Sel on a channel to copy its processing (preamp, HPF, gate, PEQ, comp, pan)',
-    paste: 'Paste: arm, then press Sel on a channel to paste the copied processing onto it (undoable)',
-    reset: 'Reset: arm, then press Sel on a channel to reset its processing to defaults (undoable)',
-  };
   const armButtons = new Map<Exclude<ArmedKey, null>, Button>();
   const setArmed = (v: ArmedKey): void => store.update((d) => (d.ui.armed = v), { history: false });
   let holding: ArmedKey = null; // key currently held down with the pointer
@@ -413,7 +403,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       variant: key === 'reset' ? 'mute' : 'accent',
       toggle: true,
       className: `arm-key arm-key-${key}`,
-      title: ARM_TITLE[key],
     });
     b.el.dataset['testid'] = `key-${key}`;
     // Pointer down arms at once. On release a used hold disarms; a plain press stays armed
@@ -509,7 +498,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   mountSoftkeys(softHost, ctx);
   // One key for the strip controls (fader, Mute, PAFL), beside the Copy row.
   const stripLearn = createLearnKey('fader', { className: 'strip-learn' });
-  stripLearn.title = 'Learn: fader, Mute and PAFL';
   topRow.insertBefore(stripLearn, softHost);
 
   const layerCol = div('layer-col', main);
@@ -542,7 +530,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     mmCells.appendChild(c.el);
   }
   const mmWindow = div('minimap-window', minimap);
-  mmWindow.title = 'Visible strips: drag to scroll';
+  mmWindow.setAttribute('aria-label', 'Visible strips');
 
   const stripsEl = div('strips', stripCol);
   stripsEl.dataset['testid'] = 'strips';
@@ -564,13 +552,14 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const paflInd = document.createElement('div');
   paflInd.className = 'master-pafl';
   paflInd.textContent = 'PAFL';
-  paflInd.title = 'PAFL active';
+  paflInd.setAttribute('role', 'status');
+  paflInd.setAttribute('aria-label', 'PAFL off');
   paflRow.appendChild(paflInd);
   const additive = createButton('Add', {
     variant: 'plain',
     toggle: true,
     className: 'master-additive',
-    title: 'PAFL additive: keys toggle independently. Off (console default): one channel at a time.',
+    ariaLabel: 'PAFL additive',
     onClick: () => store.update((d) => (d.ui.paflAdditive = !d.ui.paflAdditive)),
   });
   additive.el.dataset['testid'] = 'pafl-additive';
@@ -713,8 +702,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       const range = slots ? layerRangeLabel(slots) : '—';
       const sub = b.el.querySelector('.cbtn-sub');
       if (sub && sub.textContent !== range) sub.textContent = range;
-      const titleText = `Layer ${layerName(l)}: channels ${range} ([ and ] step layers)`;
-      if (b.el.title !== titleText) b.el.title = titleText;
     }
     const anyGroupOn = st.mix.muteGroups.some((g) => g.on);
     for (let i = 0; i < STRIPS_PER_LAYER; i++) {
@@ -754,9 +741,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
 
   // ---- meters: one rAF loop, visible strips only. Hidden bar meters still feed the Pk latch. ----
   let paflShown = false;
-  const tick = (): void => {
+  const tick = (now: number): void => {
     const m = ctx.engine.meters;
-    const now = performance.now();
     const desk = lastMeters === 'desk';
     for (const s of strips) {
       if (!s.visible || s.chId < 0) continue;
@@ -773,8 +759,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     if (m.paflActive !== paflShown) {
       paflShown = m.paflActive;
       paflInd.classList.toggle('is-on', paflShown);
+      paflInd.setAttribute('aria-label', paflShown ? 'PAFL active' : 'PAFL off');
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }

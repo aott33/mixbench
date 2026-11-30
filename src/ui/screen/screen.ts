@@ -1,5 +1,6 @@
 // Selected-channel touchscreen: title bar, chain column and the active page.
 // The page DOM is rebuilt only when ui.tab or ui.selected changes; meters are read in rAF.
+import { onFrame } from '../frames';
 import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
@@ -11,6 +12,7 @@ import { createGateTab } from './tab-gate';
 import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
 import { createMetersPage } from '../meters/meters';
+import { createScenesPage, sceneTitle, type ScenesController } from '../scenes/scenes';
 import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
@@ -56,7 +58,12 @@ function isTextInput(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-export function mountScreen(host: HTMLElement, ctx: UiContext): void {
+export interface ScreenOptions {
+  /** Scenes: title bar Current / Next and the Scenes page. Without it the title bar shows the file. */
+  scenes?: ScenesController;
+}
+
+export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptions = {}): void {
   host.innerHTML = '';
   const root = el('div', 'screen', host);
 
@@ -70,11 +77,40 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   const chNum = el('span', 'scr-ch-num', chTab);
   const pageName = el('div', 'scr-page', title);
   pageName.dataset['testid'] = 'screen-page';
-  // Shows the loaded file for now; "Current" and "Next" scene go here later.
-  const fileName = el('div', 'scr-scenes', title);
+  // Current / Next scene once scenes exist; until then the loaded file name.
+  // Children are swapped, not hidden, so the bar's text is exactly what shows.
+  const scenesBar = el('div', 'scr-scenes', title);
+  scenesBar.dataset['testid'] = 'screen-scenes';
+  const sceneSpan = (label: string): HTMLElement => {
+    const wrap = el('span', 'scr-scene');
+    el('span', 'scr-scene-k', wrap).textContent = label;
+    return el('span', 'scr-scene-v', wrap);
+  };
+  const curScene = sceneSpan('Current');
+  curScene.dataset['testid'] = 'scene-current';
+  const nextScene = sceneSpan('Next');
+  nextScene.dataset['testid'] = 'scene-next';
+  const fileName = el('span', 'scr-file');
   fileName.dataset['testid'] = 'screen-file';
+  let scenesKey = '';
+  function updateScenes(state: Readonly<AppState>): void {
+    const t = opts.scenes ? sceneTitle(opts.scenes, state) : null;
+    const c = state.mix.channels[state.ui.selected];
+    const file = t || !c?.stemId ? '' : `File: ${c.stemId}`;
+    const key = t ? `${t.current}|${t.next}|${t.changed}` : `f|${file}`;
+    if (key === scenesKey) return;
+    scenesKey = key;
+    if (t) {
+      curScene.textContent = t.changed ? `${t.current} •` : t.current;
+      curScene.classList.toggle('is-changed', t.changed);
+      nextScene.textContent = t.next;
+      scenesBar.replaceChildren(curScene.parentElement!, nextScene.parentElement!);
+    } else {
+      fileName.textContent = file;
+      scenesBar.replaceChildren(fileName);
+    }
+  }
   const mixTab = el('div', 'scr-mix', title);
-  mixTab.title = 'Mix: Main LR';
   const mixKind = el('span', 'scr-mix-kind', mixTab);
   mixKind.textContent = 'Main';
   const mixName = el('span', 'scr-mix-name', mixTab);
@@ -84,17 +120,15 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   function updateHeader(state: Readonly<AppState>): void {
     const c = state.mix.channels[state.ui.selected];
     if (!c) return;
-    const page = state.ui.screen === 'meters' ? 'Meters' : pageLabel(state.ui.tab);
+    const page = state.ui.screen === 'meters' ? 'Meters' : state.ui.screen === 'scenes' ? 'Scenes' : pageLabel(state.ui.tab);
     const key = `${c.id}|${c.name}|${c.color}|${c.source}|${c.stemId ?? ''}|${c.stereo}|${page}`;
     if (key === headerKey) return;
     headerKey = key;
     chTab.style.setProperty('--ch', c.color);
     chName.textContent = c.name;
     chNum.textContent = `${c.id + 1}${c.stereo ? ' ST' : ''}`;
-    chTab.title = `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`;
+    chTab.setAttribute('aria-label', `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`);
     pageName.textContent = page;
-    fileName.textContent = c.stemId ? `File: ${c.stemId}` : '';
-    fileName.title = c.stemId ?? '';
   }
 
   // ---- Compact readouts (mix view: the screen is a one-line strip) ----------
@@ -152,6 +186,13 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   metersPage.el.hidden = true;
   root.appendChild(metersPage.el);
 
+  // ---- Scenes screen (screen key) ----------------------------------------------
+  const scenesPage = opts.scenes ? createScenesPage(opts.scenes, () => ctx.store.get()) : null;
+  if (scenesPage) {
+    scenesPage.el.hidden = true;
+    root.appendChild(scenesPage.el);
+  }
+
   let view: TabView | null = null;
   let curTab: ScreenTab | null = null;
   let curSel = -1;
@@ -197,6 +238,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
   let shownScreen = '';
   function onState(state: Readonly<AppState>): void {
     updateHeader(state);
+    updateScenes(state);
     updateCompact(state);
     chain.update(state);
     const expanded = state.ui.graphExpanded && canExpandGraph(state.ui.tab);
@@ -207,17 +249,28 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     if (state.ui.screen !== shownScreen) {
       shownScreen = state.ui.screen;
       const meters = state.ui.screen === 'meters';
-      body.hidden = meters;
+      const scenes = state.ui.screen === 'scenes' && scenesPage !== null;
+      body.hidden = meters || scenes;
       metersPage.el.hidden = !meters;
+      if (scenesPage) {
+        scenesPage.el.hidden = !scenes;
+        if (scenes) scenesPage.focus();
+      }
       root.classList.toggle('is-meters', meters);
+      root.classList.toggle('is-scenes', scenes);
     }
     if (state.ui.screen === 'meters') metersPage.update(state);
+    if (state.ui.screen === 'scenes') scenesPage?.update(state);
     if (state.ui.tab !== curTab || state.ui.selected !== curSel) build(state);
     else view?.update(state);
   }
 
   ctx.store.subscribe((state) => onState(state));
   onState(ctx.store.get());
+  opts.scenes?.list.subscribe(() => {
+    scenesKey = '';
+    updateScenes(ctx.store.get());
+  });
 
   // Q/W/E/R/T switch pages (SPEC keyboard map) and bring the processing screen back.
   document.addEventListener('keydown', (e) => {
@@ -234,18 +287,16 @@ export function mountScreen(host: HTMLElement, ctx: UiContext): void {
     }
   });
 
-  // Live meters.
-  const tick = (): void => {
+  // Live meters: only what is on screen is drawn.
+  onFrame(() => {
     const state = ctx.store.get();
     if (state.ui.viewMode === 'mix') {
       updateCompactGr(state);
     } else if (state.ui.screen === 'meters') {
       metersPage.frame(ctx.engine.meters, state);
-    } else {
+    } else if (state.ui.screen === 'processing') {
       view?.frame(ctx.engine.meters, state);
       chain.frame(ctx.engine.meters, state);
     }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  });
 }

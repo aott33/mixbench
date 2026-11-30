@@ -9,7 +9,8 @@ export interface ButtonOptions {
   toggle?: boolean;
   /** Small second line under the label (layer keys: "1-8"). */
   sub?: string;
-  title?: string;
+  /** Accessible name for keys whose label is a glyph, or extra state the label does not carry. */
+  ariaLabel?: string;
   className?: string;
   onClick?: (ev: MouseEvent) => void;
 }
@@ -41,7 +42,7 @@ export function createButton(label: string, opts: ButtonOptions = {}): Button {
     labelNode = document.createTextNode(label);
     el.appendChild(labelNode);
   }
-  if (opts.title) el.title = opts.title;
+  if (opts.ariaLabel) el.setAttribute('aria-label', opts.ariaLabel);
   if (opts.toggle) el.setAttribute('aria-pressed', 'false');
   if (opts.onClick) el.addEventListener('click', opts.onClick);
 

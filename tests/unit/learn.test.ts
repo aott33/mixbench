@@ -16,12 +16,13 @@ describe('learn cards', () => {
       expect(v.trim().length, `${id}.${f} is empty`).toBeGreaterThan(0);
       if (f !== 'title') expect(v.length, `${id}.${f} is ${v.length} chars`).toBeLessThanOrEqual(LEARN_LINE_MAX);
     }
+    if (card.how !== undefined) expect(card.how.length, `${id}.how is ${card.how.length} chars`).toBeLessThanOrEqual(LEARN_LINE_MAX);
   });
 
   it('follows the style rules: no emoji, no exclamation marks, no em dashes', () => {
     for (const c of LEARN_CARDS) {
-      for (const f of FIELDS) {
-        expect(c[f], `${c.id}.${f}`).not.toMatch(/[!—–]|\p{Extended_Pictographic}/u);
+      for (const f of [...FIELDS, 'how'] as const) {
+        expect(c[f] ?? '', `${c.id}.${f}`).not.toMatch(/[!—–]|\p{Extended_Pictographic}/u);
       }
     }
   });

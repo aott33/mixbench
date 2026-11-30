@@ -194,7 +194,7 @@ export function openSongsDialog(ctx: UiContext): void {
     void ctx.loadFiles(files);
   });
   localRow.append(
-    key('Load song…', { accent: true, testid: 'songs-load-files', title: 'A zip or audio files', onClick: () => filesInput.click() }),
+    key('Load song…', { accent: true, testid: 'songs-load-files', onClick: () => filesInput.click() }),
     filesInput,
   );
   local.append(localRow, el('p', 'songs-note', 'Pick a zip or the audio files. To load a folder, drag it onto the page. Audio stays on your computer.'));
@@ -269,7 +269,6 @@ export function openSongsDialog(ctx: UiContext): void {
     sigRow.appendChild(
       key(TEST_SIGNAL_LABEL[k], {
         testid: `test-signal-${k}`,
-        title: 'On the first empty channel',
         onClick: () => {
           modal.close();
           addTestSignal(ctx, k);
@@ -287,7 +286,6 @@ export function openSongsDialog(ctx: UiContext): void {
   const clearBtn = key('Clear copies', {
     danger: true,
     testid: 'songs-cache-clear',
-    title: 'Delete every downloaded song from this browser',
     onClick: () => {
       void clearSongCache().then(() => {
         cachedState.clear();
@@ -339,16 +337,15 @@ export function openSongsDialog(ctx: UiContext): void {
     if (job) {
       keys.appendChild(key('Cancel', { testid: 'song-cancel', onClick: () => job.controller.abort() }));
     } else {
-      keys.appendChild(key('Load', { accent: true, testid: 'song-load', title: 'Download (or read the offline copy), then put the stems on the desk', onClick: () => startJob(ctx, song, 'load') }));
+      keys.appendChild(key('Load', { accent: true, testid: 'song-load', onClick: () => startJob(ctx, song, 'load') }));
       if (cacheAvailable() && !cached) {
-        keys.appendChild(key('Download', { testid: 'song-download', title: 'Keep a copy in this browser for offline use', onClick: () => startJob(ctx, song, 'download') }));
+        keys.appendChild(key('Download', { testid: 'song-download', onClick: () => startJob(ctx, song, 'download') }));
       }
       if (cached) {
         keys.appendChild(
           key('Remove', {
             danger: true,
             testid: 'song-remove',
-            title: 'Delete the offline copy of this song',
             onClick: () => {
               void deleteSong(song).then(() => {
                 cachedState.set(k, false);
@@ -391,7 +388,6 @@ export function openSongsDialog(ctx: UiContext): void {
     const head = el('div', 'songs-pack-head');
     const title = el('span', 'songs-pack-title', st.pack?.title ?? '');
     const urlEl = el('span', 'songs-pack-url', st.url);
-    urlEl.title = st.url;
     const status = el('span', 'songs-pack-status');
     if (st.status === 'loading') status.textContent = 'Loading…';
     else if (st.status === 'ok' && st.pack) status.textContent = `${st.pack.songs.length} song${st.pack.songs.length === 1 ? '' : 's'}`;
@@ -403,7 +399,6 @@ export function openSongsDialog(ctx: UiContext): void {
         key('Remove', {
           danger: true,
           testid: 'pack-remove',
-          title: 'Forget this link (offline copies stay until cleared)',
           onClick: () => {
             removePackUrl(st.url);
             packs.delete(st.url);

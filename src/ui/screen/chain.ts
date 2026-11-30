@@ -15,7 +15,7 @@ export interface ChainBlockDef {
   label: string;
   /** Page opened by touching the block; null for display-only blocks. */
   tab: ScreenTab | null;
-  /** Keyboard key shown in the tooltip. */
+  /** Keyboard key, named in the block's accessible name. */
   key?: string;
 }
 
@@ -115,7 +115,7 @@ export function createChain(ctx: UiContext): Chain {
     if (def.tab) btn.dataset['tab'] = def.tab;
     btn.setAttribute('role', 'tab');
     if (def.tab) {
-      btn.title = `${def.label === 'Local' ? 'Preamp' : def.label} page${def.key ? ` (${def.key})` : ''}`;
+      btn.setAttribute('aria-label', `${def.label === 'Local' ? 'Preamp' : def.label} page${def.key ? ` (${def.key})` : ''}`);
       btn.addEventListener('click', () => {
         ctx.store.update((d) => {
           d.ui.tab = def.tab!;
@@ -128,7 +128,7 @@ export function createChain(ctx: UiContext): Chain {
       btn.classList.add('is-static');
       btn.tabIndex = -1;
       btn.setAttribute('aria-disabled', 'true');
-      btn.title = def.id === 'insert' ? 'Insert: not in Mixbench yet' : 'Pan: turn the Pan knob on the channel panel';
+      btn.setAttribute('aria-label', def.id === 'insert' ? 'Insert (not in Mixbench yet)' : 'Pan');
     }
     let val: HTMLElement | null = null;
     let thumb: Canvas2D | null = null;
@@ -402,13 +402,13 @@ export function createChain(ctx: UiContext): Chain {
       const name = b('name');
       name.val!.textContent = c.name;
       name.btn.style.setProperty('--ch', c.color);
-      name.btn.title = `${c.name}: channel ${c.id + 1}`;
+      name.btn.setAttribute('aria-label', `${c.name}: channel ${c.id + 1}`);
       const src = b('source');
       src.btn.querySelector('.chain-lbl')!.textContent = c.source === 'none' ? 'No source' : `Local ${c.id + 1}`;
       src.val!.textContent = `${fmtDbSigned(c.preamp.gainDb, 1)} dB`;
       src.btn.querySelector('[data-flag="pad"]')!.classList.toggle('is-on', c.preamp.pad);
       src.btn.querySelector('[data-flag="pol"]')!.classList.toggle('is-on', c.preamp.polarity);
-      src.btn.title = `Preamp page (Q): ${sourceWord(c.source)}${c.stemId ? ` ${c.stemId}` : ''}`;
+      src.btn.setAttribute('aria-label', `Preamp page (Q): ${sourceWord(c.source)}${c.stemId ? ` ${c.stemId}` : ''}`);
       b('hpf').val!.textContent = `${fmtFreq(c.hpf.freq)}${freqUnit(c.hpf.freq)}`;
       b('comp').val!.textContent = c.comp.detector === 'rms' ? 'RMS' : 'Peak';
       b('gate').val!.textContent = c.gate.on ? 'In' : 'Out';
@@ -455,14 +455,9 @@ export function createChain(ctx: UiContext): Chain {
     b('comp').thumb?.invalidate();
   }
 
-  let lastFrame = 0;
   function frame(meters: MeterSnapshot, state: Readonly<AppState>): void {
     const m = meters.channels[state.ui.selected];
     if (!m || !ch) return;
-    // The thumbnails are tiny; 30 fps is plenty.
-    const now = performance.now();
-    if (now - lastFrame < 33) return;
-    lastFrame = now;
     inPeak = m.inPeakDb;
     inHold = m.inHoldDb;
     gateIn = m.inPeakDb;

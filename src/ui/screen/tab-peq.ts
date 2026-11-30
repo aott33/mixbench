@@ -9,6 +9,7 @@ import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, meterColours, plo
 import { createLearnKey } from '../learn/learn';
 import { addExpandButton, addResetButton, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
+import { addLibraryKey } from '../library/library';
 import type { ParamDesc, ValueBox } from '../widgets/valuebox';
 import { RTA_BAND_COUNT, RTA_BANDS_HZ, rtaAggregate, rtaBandEdges, rtaBinRanges, rtaLoudest, RtaPeakHold } from './rta';
 
@@ -22,8 +23,6 @@ export const PEQ_PAD = { l: 30, r: 46, t: 8, b: 16 };
 const METER_TICKS: readonly number[] = [10, 0, -10, -20, -30, -40];
 /** Added to AnalyserNode levels so a full-scale sine reads about 0 dBFS (Blackman window, 1/N scaling). */
 export const RTA_CAL_DB = 11;
-/** RTA redraw interval (~30 fps). */
-const RTA_FRAME_MS = 33;
 
 type BandIndex = 0 | 1 | 2 | 3;
 
@@ -42,7 +41,7 @@ const TYPE_ICON: Record<BandType, string> = {
   hpf: 'M2 12 C 8 12, 9 3, 14 3 L22 3',
   lpf: 'M2 3 L10 3 C 15 3, 16 12, 22 12',
 };
-const TYPE_TITLE: Record<BandType, string> = { shelf: 'Shelf', bell: 'Bell', hpf: 'High-pass (12 dB/oct)', lpf: 'Low-pass (12 dB/oct)' };
+const TYPE_NAME: Record<BandType, string> = { shelf: 'Shelf', bell: 'Bell', hpf: 'High-pass (12 dB/oct)', lpf: 'Low-pass (12 dB/oct)' };
 
 /** Position of a value within its range (0..1), on the descriptor's scale. */
 export function paramFraction(d: Pick<ParamDesc, 'min' | 'max' | 'scale'>, v: number): number {
@@ -86,7 +85,6 @@ export function createPeqTab(tc: TabContext): TabView {
   let rtaOn = false;
   let rtaHasData = false;
   let rtaLoud = -1;
-  let lastRtaFrame = 0;
   // Level meter on the graph's right edge (channel input, console units).
   let meterPeak = -120;
   let meterHold = -120;
@@ -128,7 +126,6 @@ export function createPeqTab(tc: TabContext): TabView {
   // ---- Graph ----------------------------------------------------------------
   const top = el('div', 'peq-top', root);
   const gw = el('div', 'graph-wrap peq-graph', top);
-  gw.title = 'Drag a marker: freq and gain. Wheel over it: width. Double-click it: reset gain. Double-click empty space or F: expand.';
   const graph = new Canvas2D(gw, 'graph');
   const expandBtn = addExpandButton(gw, ctx);
   const notice = outNotice(gw, 'PEQ');
@@ -476,9 +473,8 @@ export function createPeqTab(tc: TabContext): TabView {
         const btn = el('button', 'peq-type', types);
         btn.type = 'button';
         btn.dataset['type'] = type;
-        btn.title = TYPE_TITLE[type];
         btn.setAttribute('role', 'radio');
-        btn.setAttribute('aria-label', TYPE_TITLE[type]);
+        btn.setAttribute('aria-label', TYPE_NAME[type]);
         const path = TYPE_ICON[type];
         // HF shelf is the mirror image of the LF shelf.
         const transform = type === 'shelf' && b === 3 ? ' transform="translate(24 0) scale(-1 1)"' : '';
@@ -504,7 +500,6 @@ export function createPeqTab(tc: TabContext): TabView {
   rtaBtn.type = 'button';
   rtaBtn.textContent = 'RTA';
   rtaBtn.dataset['testid'] = 'rta-toggle';
-  rtaBtn.title = 'Real-time analyser: the channel’s spectrum (after the PEQ) behind the curve';
   rtaBtn.setAttribute('aria-pressed', 'false');
   rtaBtn.addEventListener('click', () => {
     ctx.store.update((d) => {
@@ -514,6 +509,7 @@ export function createPeqTab(tc: TabContext): TabView {
   const inBtn = w.toggle(P.peqOn(channel), side, 'tg-round');
   inBtn.el.dataset['testid'] = 'peq-in';
   const resetHost = el('div', 'peq-reset', side);
+  addLibraryKey(resetHost, ctx, 'peq');
   addResetButton({ el: resetHost, head: resetHost, title: resetHost }, ctx, channel, 'peq');
 
   function updateBars(state: Readonly<AppState>): void {
@@ -547,6 +543,7 @@ export function createPeqTab(tc: TabContext): TabView {
         if (!rtaOn) {
           rtaHasData = false;
           rtaHoldState.reset();
+          ctx.engine.releaseSpectrum();
         }
         debug.active = rtaOn;
         graph.invalidate();
@@ -558,8 +555,6 @@ export function createPeqTab(tc: TabContext): TabView {
     },
     frame(meters: MeterSnapshot) {
       const now = performance.now();
-      if (now - lastRtaFrame < RTA_FRAME_MS) return;
-      lastRtaFrame = now;
       const m = metersOf(meters, channel);
       if (m) {
         meterPeak = m.inPeakDb;
@@ -592,6 +587,7 @@ export function createPeqTab(tc: TabContext): TabView {
       expandBtn.destroy();
       graph.destroy();
       debug.active = false;
+      if (rtaOn) ctx.engine.releaseSpectrum();
       root.remove();
     },
   };

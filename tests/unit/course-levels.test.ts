@@ -44,10 +44,10 @@ const hist = (events: LessonEvent[] = [], target: number | null = null): LessonH
 const L = (id: string) => lessonById(id)!;
 
 describe('course data', () => {
-  it('has 5 levels, 4 lessons in each of levels 1 and 2, unique ids', () => {
+  it('has 5 levels, 4 lessons in level 1, 5 in level 2, unique ids', () => {
     expect(LEVELS.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
     expect(lessonsOf(1)).toHaveLength(4);
-    expect(lessonsOf(2)).toHaveLength(4);
+    expect(lessonsOf(2)).toHaveLength(5);
     expect(lessonsOf(3)).toHaveLength(0);
     expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
     for (const l of LESSONS) {
@@ -228,5 +228,21 @@ describe('level 2 checks', () => {
     expect(l.check(st, ok, hist())).toEqual({ done: true });
     st.transport.playing = false;
     expect(l.check(st, ok, hist()).hint).toBe('Press Play.');
+  });
+});
+
+describe('practice song lesson', () => {
+  it('links the Cambridge MT zip and is done once stems are loaded and playing', async () => {
+    const { LESSONS, PRACTICE_SONG_URL } = await import('../../src/course/levels');
+    const { defaultAppState } = await import('../../src/state/model');
+    const l = LESSONS.find((x) => x.id === 'l2-get-song')!;
+    expect(l.intro).toContain(`](${PRACTICE_SONG_URL})`);
+    const st = defaultAppState();
+    const noHistory = { events: [], target: null };
+    expect(l.check(st, {} as never, noHistory).done).toBe(false);
+    for (const c of st.mix.channels.slice(0, 6)) c.source = 'stem';
+    expect(l.check(st, {} as never, noHistory).hint).toBe('Press Play.');
+    st.transport.playing = true;
+    expect(l.check(st, {} as never, noHistory).done).toBe(true);
   });
 });

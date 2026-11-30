@@ -35,34 +35,29 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
   const label = div('softkeys-label', host);
   label.textContent = 'Soft keys';
   const muteLearn = createLearnKey('mute');
-  muteLearn.title = 'Learn: Mute and mute groups';
   host.appendChild(muteLearn);
 
   const pflClear = createButton('PFL Clear', {
     variant: 'pafl',
     className: 'softkey softkey-pfl',
-    title: 'Clear every PAFL key',
     onClick: () => store.update((d) => clearAllPafl(d), { coalesce: false }),
   });
   pflClear.el.dataset['testid'] = 'softkey-pfl-clear';
   host.appendChild(pflClear.el);
   const paflLearn = createLearnKey('pafl');
-  paflLearn.title = 'Learn: PAFL';
   host.appendChild(paflLearn);
 
   const groupHost = div('softkeys-groups', host);
   const groupKeys: Button[] = [];
 
-  for (const [name, what] of [
-    ['TAP', 'Tap tempo for the FX delay'],
-    ['REC', 'Record to USB'],
-  ] as const) {
+  for (const name of ['TAP', 'REC'] as const) {
     const b = createButton(name, {
       variant: 'plain',
       className: 'softkey softkey-na',
-      title: `${what}: not in Mixbench yet`,
+      ariaLabel: `${name} (not in Mixbench yet)`,
     });
     b.setDisabled(true);
+    b.el.setAttribute('aria-disabled', 'true');
     b.el.dataset['testid'] = `softkey-${name.toLowerCase()}`;
     host.appendChild(b.el);
   }
@@ -93,8 +88,9 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
       const b = groupKeys[i]!;
       b.setLabel(g.name);
       b.setActive(g.on);
+      // The key reads the group name; the channel list goes to assistive tech.
       const t = muteGroupTitle(g);
-      if (b.el.title !== t) b.el.title = t;
+      if (b.el.getAttribute('aria-label') !== t) b.el.setAttribute('aria-label', t);
     });
   };
   render(store.get());
@@ -122,13 +118,14 @@ export function openMuteGroupEditor(ctx: UiContext): void {
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'mg-title');
-  const head = div('mg-head', card);
+  const head = div('mg-head phead', card);
   const title = document.createElement('h2');
+  title.className = 'phead-title';
   title.id = 'mg-title';
   title.textContent = 'Mute groups';
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
-  closeBtn.className = 'mg-close';
+  closeBtn.className = 'cbtn cbtn-plain phead-key mg-close';
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.textContent = '×';
   head.append(title, closeBtn);
@@ -231,7 +228,6 @@ export function openMuteGroupEditor(ctx: UiContext): void {
         variant: 'mute',
         toggle: true,
         className: 'mg-on',
-        title: 'The group\'s soft key: mute / unmute these channels now',
         onClick: () =>
           store.update(
             (d) => {
@@ -244,7 +240,6 @@ export function openMuteGroupEditor(ctx: UiContext): void {
       const remove = createButton('Remove', {
         variant: 'plain',
         className: 'mg-remove',
-        title: 'Delete this group (undoable)',
         onClick: () =>
           store.update(
             (d) => {

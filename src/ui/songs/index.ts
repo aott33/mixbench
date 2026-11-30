@@ -15,7 +15,6 @@ export { HOW_TO_GET_SONGS_STEPS, HOW_TO_GET_SONGS_TITLE, howToGetSongsText } fro
 export function mountSongsButton(container: HTMLElement, ctx: UiContext, className = 'tb-btn'): Button {
   const b = createButton('Songs', {
     className,
-    title: 'Load a song from a link, or see how to get multitracks',
     onClick: () => openSongsDialog(ctx),
   });
   b.el.dataset['testid'] = 'songs-open';
@@ -34,7 +33,6 @@ export function mountNowLoaded(container: HTMLElement): () => void {
   const apply = (): void => {
     const now = nowLoaded();
     line.hidden = !now;
-    line.title = now ? now.attribution : '';
     line.innerHTML = '';
     if (!now) return;
     line.append(document.createTextNode('Now loaded: '));

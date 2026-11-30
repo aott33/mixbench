@@ -38,13 +38,14 @@ export function openModal(opts: ModalOptions): Modal {
   card.setAttribute('aria-labelledby', titleId);
   card.tabIndex = -1;
   const head = document.createElement('div');
-  head.className = 'songs-head';
+  head.className = 'songs-head phead';
   const h = document.createElement('h2');
+  h.className = 'phead-title';
   h.id = titleId;
   h.textContent = opts.title;
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
-  closeBtn.className = 'songs-close';
+  closeBtn.className = 'cbtn cbtn-plain phead-key songs-close';
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.textContent = '×';
   head.append(h, closeBtn);
@@ -126,12 +127,12 @@ export function openModal(opts: ModalOptions): Modal {
 }
 
 /** A key with the shared look (cbtn from ui/widgets/controls.css). */
-export function key(label: string, opts: { accent?: boolean; danger?: boolean; className?: string; title?: string; testid?: string; onClick?: () => void } = {}): HTMLButtonElement {
+export function key(label: string, opts: { accent?: boolean; danger?: boolean; className?: string; ariaLabel?: string; testid?: string; onClick?: () => void } = {}): HTMLButtonElement {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `cbtn ${opts.accent ? 'cbtn-accent songs-key-accent' : 'cbtn-plain'}${opts.danger ? ' songs-key-danger' : ''}${opts.className ? ' ' + opts.className : ''}`;
   b.textContent = label;
-  if (opts.title) b.title = opts.title;
+  if (opts.ariaLabel) b.setAttribute('aria-label', opts.ariaLabel);
   if (opts.testid) b.dataset['testid'] = opts.testid;
   if (opts.onClick) b.addEventListener('click', opts.onClick);
   return b;

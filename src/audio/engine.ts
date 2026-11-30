@@ -188,7 +188,9 @@ export class Engine implements EngineApi {
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
+      // 'playback' asks for a larger buffer. A few tens of ms of extra delay is
+      // fine for mixing practice and avoids dropouts when the page is busy drawing.
+      this.ctx = new AudioContext({ latencyHint: 'playback' });
       // Created outside a user gesture (e.g. for decoding) it must stay silent
       // until start(); suspending is a no-op if the browser already blocked it.
       if (!this._started) void this.ctx.suspend().catch(() => undefined);
@@ -219,6 +221,17 @@ export class Engine implements EngineApi {
     // Not awaited: if the browser still blocks autoplay the promise only settles
     // once the context actually runs, and start() must not hang file loading.
     void ctx.resume().catch((err) => console.warn('[engine] resume failed', err));
+    // Started with no user gesture (a restored mix reloading its stems): the
+    // context stays suspended until the first click or key, so resume on it.
+    if (ctx.state !== 'running' && typeof window !== 'undefined') {
+      const onGesture = (): void => {
+        window.removeEventListener('pointerdown', onGesture, true);
+        window.removeEventListener('keydown', onGesture, true);
+        if (this.ctx === ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined);
+      };
+      window.addEventListener('pointerdown', onGesture, true);
+      window.addEventListener('keydown', onGesture, true);
+    }
 
     const state = this.store.get();
     for (let i = 0; i < NUM_CHANNELS; i++) this.syncChannel(state.mix.channels[i]!, null);
@@ -782,6 +795,10 @@ export class Engine implements EngineApi {
 
   spectrumBinHz(): number {
     return this.sampleRate / SPECTRUM_FFT_SIZE;
+  }
+
+  releaseSpectrum(): void {
+    this.releaseAnalyser();
   }
 
   /** Channel the RTA analyser is currently tapping, or -1. Diagnostics and tests. */

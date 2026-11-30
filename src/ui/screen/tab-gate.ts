@@ -5,6 +5,7 @@ import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valTo
 import { addLearnKey, addResetButton, block, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
+import { addLibraryKey } from '../library/library';
 
 const X_LO = -80;
 const X_HI = 20;
@@ -129,6 +130,7 @@ export function createGateTab(tc: TabContext): TabView {
   });
 
   const pb = block(root, '', { width: 236 });
+  addLibraryKey(pb.head, ctx, 'gate');
   addResetButton(pb, ctx, channel, 'gate');
   w.toggle(P.gateOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-2', pb.el);

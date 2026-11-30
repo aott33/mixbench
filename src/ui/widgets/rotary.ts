@@ -30,7 +30,6 @@ export function mountRotary(el: HTMLElement, ctx: UiContext): void {
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'slider');
   canvas.setAttribute('aria-label', 'Rotary');
-  canvas.title = 'Touch a value, then drag or scroll here to turn it. Arrow keys nudge, Shift = fine, double-click resets.';
   const text = document.createElement('div');
   text.className = 'rotary-text';
   const label = document.createElement('div');

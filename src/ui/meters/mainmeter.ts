@@ -1,6 +1,6 @@
 // Main L/R meter column beside the screen: two LED ladders, a PAFL lamp and a Talk key (not in Mixbench yet).
-import { createLearnKey } from '../learn/learn';
 import './meters.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import { PK_DBFS, toMeter } from '../meterscale';
 import { MAIN_METER_TICKS, tickLabel } from '../widgets/meter';
@@ -39,7 +39,6 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   title.className = 'mainmeter-title';
   title.textContent = 'Main LR';
   root.appendChild(title);
-  root.appendChild(createLearnKey('meters', { className: 'is-corner mainmeter-learn' }));
 
   const wrap = document.createElement('div');
   wrap.className = 'mainmeter-leds';
@@ -50,14 +49,15 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   pafl.className = 'mainmeter-pafl';
   pafl.textContent = 'PAFL';
   pafl.dataset['testid'] = 'main-pafl-lamp';
-  pafl.title = 'PAFL active';
+  pafl.setAttribute('role', 'status');
+  pafl.setAttribute('aria-label', 'PAFL off');
   root.appendChild(pafl);
 
   const talk = document.createElement('button');
   talk.type = 'button';
   talk.className = 'mainmeter-talk';
   talk.textContent = 'Talk';
-  talk.title = 'Not in Mixbench yet';
+  talk.setAttribute('aria-label', 'Talk (not in Mixbench yet)');
   talk.setAttribute('aria-disabled', 'true');
   root.appendChild(talk);
 
@@ -98,6 +98,7 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   });
 
   const tick = (): void => {
+    if (ctx.store.get().ui.viewMode === 'mix') return; // the column is hidden
     const m = ctx.engine.meters;
     const peaks = m.paflActive ? m.paflPeakDb : m.mainPeakDb;
     const holds = m.paflActive ? m.paflHoldDb : m.mainHoldDb;
@@ -118,10 +119,10 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
     if (m.paflActive !== paflShown) {
       paflShown = m.paflActive;
       pafl.classList.toggle('is-on', paflShown);
+      pafl.setAttribute('aria-label', paflShown ? 'PAFL active' : 'PAFL off');
       title.textContent = paflShown ? 'PAFL' : 'Main LR';
       title.classList.toggle('is-pafl', paflShown);
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }

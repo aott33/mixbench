@@ -1,13 +1,21 @@
 // AudioWorklet entry: peak/RMS meter tap. Audio passes through unchanged.
 /// <reference path="./worklet-globals.d.ts" />
 import { MeterKernel, createMeterReading, type MeterReading } from '../dsp/meter';
+import { MIN_DB } from '../dsp/math';
 import { METER_PROCESSOR, type MeterMessage } from '../types';
 
 export interface MeterProcessorOptions {
   channels?: 1 | 2;
 }
 
-const METER_HZ = 30;
+/**
+ * Meter messages per second. A tap that has read nothing but silence for QUIET_POSTS
+ * messages stops posting until signal returns: the main thread then handles no
+ * messages for empty slots or a stopped transport. The hold on the main thread
+ * is 1.5 s, so 2 s of silent messages let it run out first.
+ */
+const METER_HZ = 20;
+const QUIET_POSTS = 2 * METER_HZ;
 
 class MeterProcessor extends AudioWorkletProcessor {
   private readonly kernel: MeterKernel;
@@ -15,6 +23,7 @@ class MeterProcessor extends AudioWorkletProcessor {
   private framesSinceMeter = 0;
   private readonly reading: MeterReading;
   private readonly msg: MeterMessage;
+  private quietPosts = 0;
 
   constructor(options?: AudioWorkletNodeOptions) {
     super(options);
@@ -38,7 +47,10 @@ class MeterProcessor extends AudioWorkletProcessor {
     if (this.framesSinceMeter >= this.meterInterval) {
       this.framesSinceMeter = 0;
       this.kernel.read(this.reading);
-      this.port.postMessage(this.msg);
+      let quiet = true;
+      for (let c = 0; c < this.reading.peakDb.length; c++) if (this.reading.peakDb[c]! > MIN_DB) quiet = false;
+      this.quietPosts = quiet ? this.quietPosts + 1 : 0;
+      if (this.quietPosts <= QUIET_POSTS) this.port.postMessage(this.msg);
     }
     return true;
   }
