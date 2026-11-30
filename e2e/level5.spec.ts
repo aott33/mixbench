@@ -5,6 +5,9 @@ import { zipSync } from 'fflate';
 import { drumSong } from '../tests/drums';
 import { dbToFaderPos } from '../src/audio/dsp/math';
 
+/** The channel Library key that is showing (knob panel, or the screen title bar while Learn is docked). */
+const libKey = (page: Page) => page.locator('[data-testid="lib-key"]:visible, [data-testid="screen-lib-key"]:visible').first();
+
 const SR = 48000;
 const SECONDS = 20;
 
@@ -181,7 +184,8 @@ test('Your vocal chain: store, Comp entry, Reset, recall, Gain, Comp on VOX 2', 
     await expect.poll(async () => (await state(page)).ui.selected).toBe(ch);
   };
   // The block Lib key can sit under the Learn panel at 1366 wide: press it without a pointer.
-  const press = (testid: string) => page.getByTestId(testid).dispatchEvent('click');
+  // The channel Library key: on the knob panel, or in the screen's title bar while the Learn panel is docked.
+  const press = (testid: string) => (testid === 'lib-key' ? libKey(page).click() : page.getByTestId(testid).dispatchEvent('click'));
   const storeEntry = async (open: string, name: string) => {
     await press(open);
     await page.getByTestId('lib-store').click();
@@ -313,7 +317,7 @@ test('Hand it on: a blind fix within 4 minutes, then the handover pack', async (
   await scenesApi(page, 's.recall(a);', ids.song); // the whole band open for the practice
   // A user Channel entry to hand on.
   await update(page, "d.ui.selected = 15; d.ui.tab = 'preamp'; d.ui.screen = 'processing';");
-  await page.getByTestId('lib-key').click();
+  await libKey(page).click();
   await page.getByTestId('lib-store').click();
   await page.getByTestId('lib-name').fill('Lead chain');
   await page.keyboard.press('Enter');
@@ -366,7 +370,7 @@ test('Hand it on: a blind fix within 4 minutes, then the handover pack', async (
   await expect(page.getByTestId('course-hint')).toHaveText('On the Scenes screen press Export all.');
   await scenesApi(page, 's.exportAll();');
   await expect(page.getByTestId('course-hint')).toHaveText('Open Library and press Export.');
-  await page.getByTestId('lib-key').click();
+  await libKey(page).click();
   await page.getByTestId('lib-export').click();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('course-hint')).toHaveText('Press Export progress at the bottom of this panel.');
