@@ -182,18 +182,25 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     const i = LESSONS.indexOf(l) + dir;
     const n = LESSONS[i];
     if (!n) return null;
-    return levelUnlocked(progress, n.level) ? n : null;
+    return n;
+  };
+  // Every lesson can be opened; earlier lessons not done yet only raise a warning.
+  const hasLessons = (level: number): boolean => lessonsOf(level).length > 0;
+  const skippedBefore = (l: Lesson | null): number => {
+    if (!l) return 0;
+    return LESSONS.slice(0, LESSONS.indexOf(l)).filter((x) => !isDone(progress, x.id)).length;
   };
   const model = (st: Readonly<AppState>): PanelModel => {
     const l = lesson();
     const lv = levelDef(viewLevel) ?? LEVELS[0]!;
-    const unlocked = levelUnlocked(progress, viewLevel);
+    const unlocked = hasLessons(viewLevel);
     const rows = lessonsOf(viewLevel).map((x) => ({ id: x.id, title: x.title, done: isDone(progress, x.id), current: x.id === l?.id }));
     const shownLesson = l && l.level === viewLevel ? l : null;
     return {
       levels: LEVELS.map((d) => ({ level: d.level, title: d.title, ...levelCount(progress, d.level), unlocked: levelUnlocked(progress, d.level), shown: d.level === viewLevel })),
       level: lv,
       unlocked,
+      skipped: shownLesson ? skippedBefore(shownLesson) : 0,
       rows,
       lesson: shownLesson,
       index: shownLesson ? lessonsOf(shownLesson.level).indexOf(shownLesson) + 1 : 0,
@@ -209,7 +216,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     onClose: () => ctl.close(),
     onLevel: (level) => {
       viewLevel = level;
-      if (levelUnlocked(progress, level) && lesson()?.level !== level) {
+      if (hasLessons(level) && lesson()?.level !== level) {
         const ls = lessonsOf(level);
         const first = ls.find((x) => !isDone(progress, x.id)) ?? ls[0];
         if (first) ctl.selectLesson(first.id);
@@ -351,7 +358,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
     isCollapsed: () => collapsed,
     selectLesson(id) {
       const l = lessonById(id);
-      if (!l || !levelUnlocked(progress, l.level)) return;
+      if (!l) return;
       if (l.id !== lessonId) {
         endLesson();
         lessonId = l.id;

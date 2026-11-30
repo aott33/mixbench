@@ -24,6 +24,8 @@ export interface PanelModel {
   levels: LevelRow[];
   level: LevelDef;
   unlocked: boolean;
+  /** Earlier lessons not done yet (shown as a warning, never blocks). */
+  skipped: number;
   rows: LessonRow[];
   lesson: Lesson | null;
   /** Lesson number inside its level, 1-based. */
@@ -107,6 +109,8 @@ export function createPanel(h: PanelHandlers): PanelView {
   steps.setAttribute('aria-label', 'Lessons');
 
   const lessonBox = el('div', 'course-lesson');
+  const skipNote = el('p', 'course-skip');
+  skipNote.dataset['testid'] = 'course-skip';
   const lessonTitle = el('h3', 'course-lesson-title');
   lessonTitle.dataset['testid'] = 'course-lesson-title';
   const intro = el('p', 'course-intro');
@@ -143,7 +147,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   const live = el('div', 'course-live');
   live.append(status, actions);
 
-  lessonBox.append(lessonTitle, intro, taskP, missingBox);
+  lessonBox.append(skipNote, lessonTitle, intro, taskP, missingBox);
 
   const locked = el('div', 'course-locked');
   locked.dataset['testid'] = 'course-locked';
@@ -175,10 +179,11 @@ export function createPanel(h: PanelHandlers): PanelView {
         b.setAttribute('role', 'tab');
         b.setAttribute('aria-selected', String(lv.shown));
         b.classList.toggle('is-shown', lv.shown);
-        b.classList.toggle('is-locked', !lv.unlocked);
+        // Levels after an unfinished one are dimmed as a hint, but still open.
+        b.classList.toggle('is-ahead', !lv.unlocked);
         b.classList.toggle('is-complete', lv.total > 0 && lv.done === lv.total);
         b.dataset['testid'] = `course-level-${lv.level}`;
-        b.setAttribute('aria-label', `Level ${lv.level} ${lv.title}${lv.total ? ` (${lv.done} of ${lv.total} done)` : ''}${lv.unlocked ? '' : ' (locked)'}`);
+        b.setAttribute('aria-label', `Level ${lv.level} ${lv.title}${lv.total ? ` (${lv.done} of ${lv.total} done)` : ''}${lv.unlocked ? '' : ' (earlier level not done)'}`);
         b.textContent = String(lv.level);
         b.addEventListener('click', () => h.onLevel(lv.level));
         levels.appendChild(b);
@@ -187,6 +192,11 @@ export function createPanel(h: PanelHandlers): PanelView {
       levelName.textContent = shown && shown.total > 0 ? `${m.level.title} ${shown.done}/${shown.total}` : m.level.title;
 
       lessonBox.hidden = !m.unlocked || !m.lesson;
+      skipNote.hidden = m.skipped === 0;
+      skipNote.textContent =
+        m.skipped === 1
+          ? '1 earlier lesson is not done yet. It builds up to this one, but you can carry on.'
+          : `${m.skipped} earlier lessons are not done yet. They build up to this one, but you can carry on.`;
       live.hidden = lessonBox.hidden;
       reset.hidden = lessonBox.hidden;
       locked.hidden = m.unlocked && !!m.lesson;

@@ -87,12 +87,16 @@ test('Learn opens the panel; lesson 1 is done by clicking Sel and the layer keys
   await expect(page.getByTestId('course-step-l1-find-your-way')).toHaveClass(/is-done/);
   expect(JSON.parse((await stored(page))!).done['l1-find-your-way']).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
-  // Next moves to lesson 2; level 2 is still locked but its titles can be read.
+  // Next moves to lesson 2. Level 2 can be opened early: it warns, never blocks.
   await page.getByTestId('course-next').click();
   await expect(page.getByTestId('course-lesson-title')).toHaveText('2. Faders and mute');
+  await expect(page.getByTestId('course-skip')).toBeHidden();
+  await expect(page.getByTestId('course-level-2')).toHaveClass(/is-ahead/);
   await page.getByTestId('course-level-2').click();
-  await expect(page.getByTestId('course-locked')).toContainText('Finish level 1 first.');
-  await expect(page.getByTestId('course-locked')).toContainText('HPF on vocals');
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('1. Get a practice song');
+  await expect(page.getByTestId('course-skip')).toHaveText('3 earlier lessons are not done yet. They build up to this one, but you can carry on.');
+  await page.getByTestId('course-step-l2-hpf').click();
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('4. HPF on vocals');
   await page.getByTestId('course-level-1').click();
   await expect(page.getByTestId('course-lesson-title')).toHaveText('2. Faders and mute');
 
@@ -210,7 +214,7 @@ test('lesson 4 heats one channel, restores it on leaving, and finishing level 1 
   await page.locator(`.strip[data-channel="${hot}"] .strip-sel`).click();
   await expect(page.getByTestId('course-state')).toHaveText('Done');
   await expect(page.getByTestId('toast').filter({ hasText: 'Level 1 complete' })).toBeVisible();
-  await expect(page.getByTestId('course-level-2')).not.toHaveClass(/is-locked/);
+  await expect(page.getByTestId('course-level-2')).not.toHaveClass(/is-ahead/);
 
   // Leaving the lesson puts the gain back.
   await page.getByTestId('course-next').click();
