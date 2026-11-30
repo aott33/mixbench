@@ -11,13 +11,17 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   overlay.className = 'welcome';
   overlay.innerHTML = `
     <div class="welcome-card" role="dialog" aria-labelledby="welcome-title">
-      <h1 id="welcome-title">Mixbench</h1>
-      <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio. It never leaves your computer.</p>
-      <div class="welcome-actions">
-        <button class="welcome-btn primary" data-action="songs">Open a song</button>
-        <button class="welcome-btn" data-action="test">Try test signals</button>
+      <div class="phead">
+        <h1 id="welcome-title" class="phead-title">Mixbench</h1>
+        <button type="button" class="cbtn cbtn-plain phead-key welcome-close" aria-label="Close">×</button>
       </div>
-      <button class="welcome-close" aria-label="Close">×</button>
+      <div class="welcome-body">
+        <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio. It never leaves your computer.</p>
+        <div class="welcome-actions">
+          <button class="welcome-btn primary" data-action="songs">Open a song</button>
+          <button class="welcome-btn" data-action="test">Try test signals</button>
+        </div>
+      </div>
     </div>`;
   root.appendChild(overlay);
 

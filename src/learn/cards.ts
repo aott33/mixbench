@@ -18,6 +18,8 @@ export type LearnCardId =
 export interface LearnCard {
   id: LearnCardId;
   title: string;
+  /** Optional: how to work the control on screen (gestures the console does not have). */
+  how?: string;
   /** What it is. */
   what: string;
   /** Why it matters in the chain. */
@@ -43,6 +45,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
   {
     id: 'hpf',
     title: 'HPF',
+    how: 'Drag the graph left or right to move the cutoff. Scroll a value to nudge it, Shift for fine steps.',
     what: 'HPF (high-pass filter) removes sound below its cutoff, 20 Hz to 2 kHz, at 12, 18 or 24 dB per octave.',
     why: 'It cuts rumble, handling noise and mud that the speakers cannot use and that eat headroom.',
     start: 'Vocals and guitars 80 to 120 Hz. Snare and toms 60 to 100 Hz. Kick and bass 30 to 40 Hz, or off.',
@@ -59,6 +62,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
   {
     id: 'peq',
     title: 'PEQ',
+    how: 'Drag a marker for Freq and Gain, scroll over it for Width, double-click it to reset Gain. F expands the graph.',
     what: 'PEQ (parametric EQ) has 4 bands with Freq, Gain (+/-15 dB) and Width (1/9 to 1.5 oct). LF and HF can be shelf or bell.',
     why: 'It cuts frequencies that clash and shapes tone so instruments fit together.',
     start: 'To find a problem, boost narrow and sweep Freq, then cut 2 to 4 dB. A shelf lifts or cuts everything past its Freq.',

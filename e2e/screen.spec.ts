@@ -147,7 +147,8 @@ test('Main LR meter column: labels, PAFL lamp follows the solo and shows the PAF
   const col = page.getByTestId('main-meter');
   await expect(col).toBeVisible();
   await expect(col.locator('.mainmeter-title')).toHaveText('Main LR');
-  await expect(col.locator('.mainmeter-talk')).toHaveAttribute('title', 'Not in Mixbench yet');
+  await expect(col.locator('.mainmeter-talk')).toHaveAttribute('aria-label', 'Talk (not in Mixbench yet)');
+  await expect(col.locator('.mainmeter-talk')).toHaveAttribute('aria-disabled', 'true');
   const lamp = page.getByTestId('main-pafl-lamp');
   await expect(lamp).not.toHaveClass(/is-on/);
   // The PAFL bus is silent until a key is down.
@@ -158,7 +159,7 @@ test('Main LR meter column: labels, PAFL lamp follows the solo and shows the PAF
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.engine.meters.paflPeakDb[0]), { timeout: 5000 })
     .toBeGreaterThan(-45);
-  await expect(lamp).toHaveAttribute('title', 'PAFL active');
+  await expect(lamp).toHaveAttribute('aria-label', 'PAFL active');
   await page.getByTestId('softkey-pfl-clear').click(); // clears every PAFL key
   await expect(lamp).not.toHaveClass(/is-on/);
   expect(await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.get().mix.channels.some((c) => c.pafl))).toBe(false);

@@ -1,6 +1,6 @@
 /* Keyboard shortcuts sheet (modal frame from songs/modal.ts). */
 .shortcuts-dialog .songs-card { width: min(520px, 94vw); }
-.shortcuts-dialog .songs-body { padding-bottom: 18px; }
+.shortcuts-dialog .songs-body { padding-bottom: 14px; }
 .shortcuts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; margin: 0; font-size: 12px; }
 .shortcuts dt { margin: 0; white-space: nowrap; }
 .shortcuts dd { margin: 0; color: var(--text-dim); line-height: 20px; }

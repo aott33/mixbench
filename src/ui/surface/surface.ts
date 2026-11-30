@@ -2,6 +2,7 @@
 // Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
 import { createLearnKey } from '../learn/learn';
 import './surface.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState, ArmedKey, ChannelState, SourceKind, StripMeters } from '../../state/model';
 import { togglePafl } from '../../state/pafl';
@@ -740,9 +741,8 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
 
   // ---- meters: one rAF loop, visible strips only. Hidden bar meters still feed the Pk latch. ----
   let paflShown = false;
-  const tick = (): void => {
+  const tick = (now: number): void => {
     const m = ctx.engine.meters;
-    const now = performance.now();
     const desk = lastMeters === 'desk';
     for (const s of strips) {
       if (!s.visible || s.chId < 0) continue;
@@ -761,7 +761,6 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
       paflInd.classList.toggle('is-on', paflShown);
       paflInd.setAttribute('aria-label', paflShown ? 'PAFL active' : 'PAFL off');
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }

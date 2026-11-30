@@ -23,8 +23,6 @@ export const PEQ_PAD = { l: 30, r: 46, t: 8, b: 16 };
 const METER_TICKS: readonly number[] = [10, 0, -10, -20, -30, -40];
 /** Added to AnalyserNode levels so a full-scale sine reads about 0 dBFS (Blackman window, 1/N scaling). */
 export const RTA_CAL_DB = 11;
-/** RTA redraw interval (~30 fps). */
-const RTA_FRAME_MS = 33;
 
 type BandIndex = 0 | 1 | 2 | 3;
 
@@ -87,7 +85,6 @@ export function createPeqTab(tc: TabContext): TabView {
   let rtaOn = false;
   let rtaHasData = false;
   let rtaLoud = -1;
-  let lastRtaFrame = 0;
   // Level meter on the graph's right edge (channel input, console units).
   let meterPeak = -120;
   let meterHold = -120;
@@ -546,6 +543,7 @@ export function createPeqTab(tc: TabContext): TabView {
         if (!rtaOn) {
           rtaHasData = false;
           rtaHoldState.reset();
+          ctx.engine.releaseSpectrum();
         }
         debug.active = rtaOn;
         graph.invalidate();
@@ -557,8 +555,6 @@ export function createPeqTab(tc: TabContext): TabView {
     },
     frame(meters: MeterSnapshot) {
       const now = performance.now();
-      if (now - lastRtaFrame < RTA_FRAME_MS) return;
-      lastRtaFrame = now;
       const m = metersOf(meters, channel);
       if (m) {
         meterPeak = m.inPeakDb;
@@ -591,6 +587,7 @@ export function createPeqTab(tc: TabContext): TabView {
       expandBtn.destroy();
       graph.destroy();
       debug.active = false;
+      if (rtaOn) ctx.engine.releaseSpectrum();
       root.remove();
     },
   };

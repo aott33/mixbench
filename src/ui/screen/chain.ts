@@ -455,14 +455,9 @@ export function createChain(ctx: UiContext): Chain {
     b('comp').thumb?.invalidate();
   }
 
-  let lastFrame = 0;
   function frame(meters: MeterSnapshot, state: Readonly<AppState>): void {
     const m = meters.channels[state.ui.selected];
     if (!m || !ch) return;
-    // The thumbnails are tiny; 30 fps is plenty.
-    const now = performance.now();
-    if (now - lastFrame < 33) return;
-    lastFrame = now;
     inPeak = m.inPeakDb;
     inHold = m.inHoldDb;
     gateIn = m.inPeakDb;

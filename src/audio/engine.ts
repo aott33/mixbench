@@ -797,6 +797,10 @@ export class Engine implements EngineApi {
     return this.sampleRate / SPECTRUM_FFT_SIZE;
   }
 
+  releaseSpectrum(): void {
+    this.releaseAnalyser();
+  }
+
   /** Channel the RTA analyser is currently tapping, or -1. Diagnostics and tests. */
   get spectrumChannel(): number {
     return this.analyserChannel;

@@ -86,6 +86,7 @@ class FakeEngine implements EngineApi {
   spectrumBinHz(): number {
     return 48000 / 8192;
   }
+  releaseSpectrum(): void {}
 
   private step(): void {
     const now = performance.now();

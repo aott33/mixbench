@@ -22,6 +22,8 @@ export class Canvas2D {
   private readonly ro: ResizeObserver | null;
   private draw: (g: CanvasRenderingContext2D, w: number, h: number) => void = () => undefined;
   private frame = 0;
+  /** The wrapper has no size (display: none somewhere above): nothing to draw. */
+  private hidden = false;
 
   constructor(parent: HTMLElement, className = 'graph') {
     this.el = document.createElement('canvas');
@@ -32,7 +34,10 @@ export class Canvas2D {
     this.g = g;
     this.ro =
       typeof ResizeObserver !== 'undefined'
-        ? new ResizeObserver(() => {
+        ? new ResizeObserver((entries) => {
+            const r = entries[entries.length - 1]?.contentRect;
+            this.hidden = r !== undefined && (r.width === 0 || r.height === 0);
+            if (this.hidden) return;
             this.resize();
             this.render();
           })
@@ -61,8 +66,9 @@ export class Canvas2D {
     return true;
   }
 
-  /** Draw now. */
+  /** Draw now (nothing while the canvas is hidden). */
   render(): void {
+    if (this.hidden) return;
     if (this.width === 0 || this.height === 0) this.resize();
     const g = this.g;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);

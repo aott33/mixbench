@@ -1,5 +1,6 @@
 // Selected-channel touchscreen: title bar, chain column and the active page.
 // The page DOM is rebuilt only when ui.tab or ui.selected changes; meters are read in rAF.
+import { onFrame } from '../frames';
 import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
@@ -286,18 +287,16 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     }
   });
 
-  // Live meters.
-  const tick = (): void => {
+  // Live meters: only what is on screen is drawn.
+  onFrame(() => {
     const state = ctx.store.get();
     if (state.ui.viewMode === 'mix') {
       updateCompactGr(state);
     } else if (state.ui.screen === 'meters') {
       metersPage.frame(ctx.engine.meters, state);
-    } else {
+    } else if (state.ui.screen === 'processing') {
       view?.frame(ctx.engine.meters, state);
       chain.frame(ctx.engine.meters, state);
     }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  });
 }

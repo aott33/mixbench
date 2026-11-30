@@ -118,13 +118,14 @@ export function openMuteGroupEditor(ctx: UiContext): void {
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-modal', 'true');
   card.setAttribute('aria-labelledby', 'mg-title');
-  const head = div('mg-head', card);
+  const head = div('mg-head phead', card);
   const title = document.createElement('h2');
+  title.className = 'phead-title';
   title.id = 'mg-title';
   title.textContent = 'Mute groups';
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
-  closeBtn.className = 'mg-close';
+  closeBtn.className = 'cbtn cbtn-plain phead-key mg-close';
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.textContent = '×';
   head.append(title, closeBtn);

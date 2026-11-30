@@ -4,11 +4,12 @@ import { getLearnCard, type LearnCardId } from '../../learn/cards';
 
 export { LEARN_CARDS, getLearnCard, type LearnCard, type LearnCardId } from '../../learn/cards';
 
-const LINES: ReadonlyArray<[key: 'what' | 'why' | 'start' | 'mistake', label: string]> = [
+const LINES: ReadonlyArray<[key: 'what' | 'why' | 'start' | 'mistake' | 'how', label: string]> = [
   ['what', 'What'],
   ['why', 'Why'],
   ['start', 'Start'],
   ['mistake', 'Avoid'],
+  ['how', 'Screen'],
 ];
 
 const POP_W = 320;
@@ -69,14 +70,14 @@ export function openLearnCard(id: LearnCardId, anchor?: HTMLElement | null): voi
   card.style.width = `${POP_W}px`;
 
   const head = document.createElement('div');
-  head.className = 'learn-head';
+  head.className = 'learn-head phead';
   const h = document.createElement('h2');
   h.id = `learn-title-${seq}`;
-  h.className = 'learn-title';
+  h.className = 'learn-title phead-title';
   h.textContent = data.title;
   const x = document.createElement('button');
   x.type = 'button';
-  x.className = 'learn-x';
+  x.className = 'cbtn cbtn-plain phead-key learn-x';
   x.setAttribute('aria-label', 'Close');
   x.textContent = '×';
   head.append(h, x);
@@ -85,10 +86,12 @@ export function openLearnCard(id: LearnCardId, anchor?: HTMLElement | null): voi
   const dl = document.createElement('dl');
   dl.className = 'learn-lines';
   for (const [k, label] of LINES) {
+    const text = data[k];
+    if (!text) continue;
     const dt = document.createElement('dt');
     dt.textContent = label;
     const dd = document.createElement('dd');
-    dd.textContent = data[k];
+    dd.textContent = text;
     dl.append(dt, dd);
   }
   card.appendChild(dl);

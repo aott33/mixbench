@@ -88,10 +88,10 @@ export function createPanel(h: PanelHandlers): PanelView {
   tab.append(tabText, tabState);
   tab.addEventListener('click', () => h.onCollapse(false));
 
-  const head = el('div', 'course-head');
-  const title = el('span', 'course-title', 'Learn');
-  const collapse = key('‹', 'course-iconkey', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
-  const close = key('×', 'course-iconkey', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
+  const head = el('div', 'course-head phead');
+  const title = el('span', 'course-title phead-title', 'Learn');
+  const collapse = key('‹', 'course-iconkey phead-key', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
+  const close = key('×', 'course-iconkey phead-key', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
   head.append(title, collapse, close);
 
   const body = el('div', 'course-body');

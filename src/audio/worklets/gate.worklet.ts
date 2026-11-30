@@ -7,7 +7,14 @@ export interface DynamicsProcessorOptions {
   channels?: 1 | 2;
 }
 
-const METER_HZ = 30;
+/**
+ * Meter messages per second. A tap that has read nothing but silence for QUIET_POSTS
+ * messages stops posting until signal returns: the main thread then handles no
+ * messages for empty slots or a stopped transport. The hold on the main thread
+ * is 1.5 s, so 2 s of silent messages let it run out first.
+ */
+const METER_HZ = 20;
+const QUIET_POSTS = 2 * METER_HZ;
 
 class GateProcessor extends AudioWorkletProcessor {
   private readonly kernel: GateKernel;
@@ -15,6 +22,8 @@ class GateProcessor extends AudioWorkletProcessor {
   private framesSinceMeter = 0;
   private readonly msg: GateMeterMessage = { type: 'meter', open: true, grDb: 0 };
   private minGrDb = 0;
+  private quietPosts = 0;
+  private lastOpen = true;
 
   constructor(options?: AudioWorkletNodeOptions) {
     super(options);
@@ -51,7 +60,10 @@ class GateProcessor extends AudioWorkletProcessor {
     this.framesSinceMeter = 0;
     this.msg.open = this.kernel.open;
     this.msg.grDb = this.minGrDb;
-    this.port.postMessage(this.msg);
+    const quiet = this.msg.open === this.lastOpen && this.minGrDb === 0;
+    this.lastOpen = this.msg.open;
+    this.quietPosts = quiet ? this.quietPosts + 1 : 0;
+    if (this.quietPosts <= QUIET_POSTS) this.port.postMessage(this.msg);
     this.minGrDb = 0;
   }
 }

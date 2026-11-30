@@ -38,13 +38,14 @@ export function openModal(opts: ModalOptions): Modal {
   card.setAttribute('aria-labelledby', titleId);
   card.tabIndex = -1;
   const head = document.createElement('div');
-  head.className = 'songs-head';
+  head.className = 'songs-head phead';
   const h = document.createElement('h2');
+  h.className = 'phead-title';
   h.id = titleId;
   h.textContent = opts.title;
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
-  closeBtn.className = 'songs-close';
+  closeBtn.className = 'cbtn cbtn-plain phead-key songs-close';
   closeBtn.setAttribute('aria-label', 'Close');
   closeBtn.textContent = '×';
   head.append(h, closeBtn);

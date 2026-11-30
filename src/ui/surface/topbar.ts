@@ -2,6 +2,7 @@
 // Every gesture here makes sure the AudioContext is started.
 import './surface.css';
 import './topbar.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
 import { createButton } from '../widgets/button';
@@ -352,12 +353,15 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   pop.dataset['testid'] = 'history';
   pop.hidden = true;
   const popHead = document.createElement('div');
-  popHead.className = 'tb-history-head';
+  popHead.className = 'tb-history-head phead';
   const popTitle = document.createElement('span');
+  popTitle.className = 'phead-title';
   popTitle.textContent = 'Messages';
   const clearBtn = createButton('Clear', { className: 'tb-history-clear', onClick: () => clearToastHistory() });
   clearBtn.el.dataset['testid'] = 'history-clear';
-  popHead.append(popTitle, clearBtn.el);
+  const popClose = createButton('×', { className: 'phead-key', ariaLabel: 'Close', onClick: () => toggleHistory(false) });
+  popClose.el.dataset['testid'] = 'history-close';
+  popHead.append(popTitle, clearBtn.el, popClose.el);
   const popList = document.createElement('ul');
   popList.className = 'tb-history-list';
   pop.append(popHead, popList);
@@ -676,7 +680,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   render(store.get());
   store.subscribe(render);
 
-  // ---- position in rAF ----
+  // ---- position, on the shared frame loop ----
   let shownTenths = -1;
   let shownFrac = -1;
   const tick = (): void => {
@@ -695,9 +699,8 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
       scrubFill.style.transform = `scaleX(${q})`;
       scrubHead.style.left = `${q * 100}%`;
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 
   function group(): HTMLDivElement {
     const g = document.createElement('div');

@@ -76,12 +76,12 @@ test('the desk starts as the worship-band preset with VOX and BAND soft keys', a
   const color = (i: number) => page.locator(`.strip[data-strip="${i}"] .strip-num`).evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(await color(0)).toBe(await color(4));
   expect(await color(0)).not.toBe(await color(15));
-  // Soft keys: PFL Clear, one key per group, TAP / REC disabled with a tooltip.
+  // Soft keys: PFL Clear, one key per group, TAP / REC disabled, named for assistive tech.
   const soft = page.getByTestId('softkeys');
   await expect(soft.locator('.softkey-group')).toHaveText(['VOX', 'BAND', 'FX']);
   await expect(soft.getByTestId('softkey-tap')).toBeDisabled();
   await expect(soft.getByTestId('softkey-rec')).toBeDisabled();
-  await expect(soft.getByTestId('softkey-rec')).toHaveAttribute('title', /not in Mixbench yet/);
+  await expect(soft.getByTestId('softkey-rec')).toHaveAttribute('aria-label', 'REC (not in Mixbench yet)');
   // Startup preset is not an undo step.
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('toast').filter({ hasText: 'Nothing to undo' })).toBeVisible();
@@ -151,7 +151,7 @@ test('VOX soft key mutes channels 16-21: post-fader meters drop to the floor, st
 
   const vox = page.getByTestId('softkeys').locator('.softkey-group[data-group="0"]');
   await expect(vox).toHaveText('VOX');
-  await expect(vox).toHaveAttribute('title', /mute 6 channels \(16-21\)/);
+  await expect(vox).toHaveAttribute('aria-label', /mute 6 channels \(16-21\)/);
   await vox.click();
   await expect(vox).toHaveAttribute('aria-pressed', 'true');
   expect((await state(page)).mix.muteGroups[0]!.on).toBe(true);
@@ -163,7 +163,7 @@ test('VOX soft key mutes channels 16-21: post-fader meters drop to the floor, st
   const mute16 = page.locator('.strip[data-channel="15"] .strip-mute');
   await expect(mute16).toHaveClass(/is-group-muted/);
   await expect(mute16).toHaveAttribute('aria-pressed', 'false');
-  await expect(mute16).toHaveAttribute('title', /Muted by mute group VOX/);
+  await expect(mute16).toHaveAttribute('aria-label', /muted by mute group VOX/);
   await expect(page.locator('.strip.is-group-muted')).toHaveCount(6);
   await expect(page.locator('.strip[data-channel="0"] .strip-mute')).not.toHaveClass(/is-group-muted/);
   await expect(page.locator('.mm-cell').nth(15)).toHaveClass(/is-muted/);

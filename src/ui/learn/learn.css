@@ -40,7 +40,7 @@
   position: fixed;
   z-index: 130; /* above dialogs (120), below toasts (140) */
   max-width: calc(100vw - 16px);
-  padding: 10px 12px 12px;
+  padding: 0;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -49,22 +49,7 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.learn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-.learn-title { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); }
-.learn-x {
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--ctl-radius);
-  background: none;
-  color: var(--text-dim);
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-.learn-x:hover { color: var(--text); background: var(--panel-3); }
-.learn-x:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
-.learn-lines { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 5px 8px; margin: 0; }
+/* Header: the shared .phead pattern (ui/styles.css). */
+.learn-lines { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 5px 8px; margin: 0; padding: 10px 12px 12px; }
 .learn-lines dt { margin: 0; padding-top: 1px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
 .learn-lines dd { margin: 0; color: var(--text); }

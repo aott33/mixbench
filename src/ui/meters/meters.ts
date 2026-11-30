@@ -208,11 +208,7 @@ export function createMetersPage(ctx: UiContext): MetersPage {
     staticCanvas.invalidate();
   }
 
-  let lastFrame = 0;
   function frame(): void {
-    const now = performance.now();
-    if (now - lastFrame < 33) return; // ~30 fps is plenty for 50 bars
-    lastFrame = now;
     if (lastState) liveCanvas.render();
   }
 

@@ -3,6 +3,7 @@
 import { createLearnKey } from '../learn/learn';
 import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
 import type { ParamDesc, ToggleDesc } from '../widgets/valuebox';
@@ -265,6 +266,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   let compShown = -1;
   const tick = (): void => {
     const st = store.get();
+    if (st.ui.viewMode === 'mix') return; // the panel is hidden
     const ch = st.mix.channels[st.ui.selected];
     const m = ctx.engine.meters.channels[st.ui.selected];
     const gateState = !ch || !m || !ch.gate.on ? 'off' : m.gateOpen ? 'open' : 'closed';
@@ -280,9 +282,8 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
       compLed.className = `cp-led cp-led-gr lvl-${lvl}`;
       compLed.style.setProperty('--lvl', String(lvl / 8));
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }
 
 // ---- Right panel: PEQ In, Width / Freq / Gain stacked, band keys beside them -----------

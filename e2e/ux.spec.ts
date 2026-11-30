@@ -190,11 +190,11 @@ test('undo and redo a fader move and a block reset', async ({ page }) => {
   expect((await ch(page, 0)).hpf.freq).toBe(200);
 });
 
-test('out-block notice appears when a bypassed block is edited, In key has a tooltip', async ({ page }) => {
+test('out-block notice appears when a bypassed block is edited, In key has no tooltip', async ({ page }) => {
   await openEmpty(page);
   await addSignal(page, 'pink');
   await page.keyboard.press('w');
-  await expect(page.locator('.region-screen .tg[data-param="hpf.on"]')).toHaveAttribute('title', 'Switch this block in (on) or out (bypassed)');
+  await expect(page.locator('.region-screen .tg[data-param="hpf.on"]')).not.toHaveAttribute('title');
   const notice = page.getByTestId('out-notice');
   await expect(notice).toBeHidden();
   const freqBox = page.locator('.region-screen .vb[data-param="hpf.freq"]');
@@ -211,7 +211,7 @@ test('HPF cutoff is draggable on the graph', async ({ page }) => {
   await addSignal(page, 'pink');
   await page.keyboard.press('w');
   const graph = page.locator('.hpf-graph canvas.graph');
-  await expect(page.locator('.hpf-graph')).toHaveAttribute('title', /Drag left or right/);
+  await expect(page.locator('.hpf-graph')).not.toHaveAttribute('title');
   const b = (await graph.boundingBox())!;
   await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
   await page.mouse.down();

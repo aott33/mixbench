@@ -1,6 +1,6 @@
 // Main L/R meter column beside the screen: two LED ladders, a PAFL lamp and a Talk key (not in Mixbench yet).
-import { createLearnKey } from '../learn/learn';
 import './meters.css';
+import { onFrame } from '../frames';
 import type { UiContext } from '../context';
 import { PK_DBFS, toMeter } from '../meterscale';
 import { MAIN_METER_TICKS, tickLabel } from '../widgets/meter';
@@ -39,7 +39,6 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   title.className = 'mainmeter-title';
   title.textContent = 'Main LR';
   root.appendChild(title);
-  root.appendChild(createLearnKey('meters', { className: 'is-corner mainmeter-learn' }));
 
   const wrap = document.createElement('div');
   wrap.className = 'mainmeter-leds';
@@ -99,6 +98,7 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
   });
 
   const tick = (): void => {
+    if (ctx.store.get().ui.viewMode === 'mix') return; // the column is hidden
     const m = ctx.engine.meters;
     const peaks = m.paflActive ? m.paflPeakDb : m.mainPeakDb;
     const holds = m.paflActive ? m.paflHoldDb : m.mainHoldDb;
@@ -123,7 +123,6 @@ export function mountMainMeter(host: HTMLElement, ctx: UiContext): void {
       title.textContent = paflShown ? 'PAFL' : 'Main LR';
       title.classList.toggle('is-pafl', paflShown);
     }
-    requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  onFrame(tick);
 }
