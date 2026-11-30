@@ -1,5 +1,6 @@
 // Top bar: transport, scrubber, now-loaded line, PAFL chip, Songs, view mode, bell and More.
 // Every gesture here makes sure the AudioContext is started.
+import { openFeedback } from '../feedback';
 import './surface.css';
 import './topbar.css';
 import { onFrame } from '../frames';
@@ -585,6 +586,9 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   menu.appendChild(metersRow);
   const keysItem = menuItem('Keyboard shortcuts', '?', () => openShortcuts());
   keysItem.dataset['testid'] = 'shortcuts-open';
+  heading('Feedback');
+  menuItem('Report a bug', '', () => openFeedback('bug', store.get())).dataset['testid'] = 'feedback-bug';
+  menuItem('Suggest a feature', '', () => openFeedback('feature', store.get())).dataset['testid'] = 'feedback-feature';
   moreWrap.append(moreBtn.el, menu);
   bar.appendChild(moreWrap);
   function toggleMenu(open = menu.hidden): void {
