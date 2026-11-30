@@ -130,7 +130,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     what: 'Layer keys A to F choose which 24 channels the strips show. The channels stay put; only the view changes.',
     why: 'The desk has fewer strips than channels. Layers let you reach all 48.',
     start: 'Keep the band on layer A and use the others for spare channels. Press 1 to 8 to Sel a strip.',
-    mistake: 'Hunting for a channel on the wrong layer. The minimap and the layer key show where you are.',
+    mistake: 'Hunting for a channel on the wrong layer. Edge tabs point to muted or PAFL strips scrolled off screen.',
   },
 ];
 

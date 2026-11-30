@@ -33,7 +33,7 @@ Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or en
 
 ## What it does
 
-- 48 input channels on 6 layers (A-F, 24 strips each) with faders, pan, mute, PAFL, meters and Main LR. Strips scroll sideways with a minimap when they do not fit.
+- 48 input channels on 6 layers (A-F, 24 strips each) with faders, pan, mute, PAFL, meters and Main LR. Strips scroll sideways when they do not fit; edge tabs point to muted or PAFL channels scrolled out of view.
 - Selected-channel screen: Preamp (Gain, Trim, Pad, Pol), HPF with graph, Gate, 4-band PEQ with a draggable curve and RTA, Compressor with transfer curve and GR meter.
 - Touch-and-turn rotary edits the focused value. Copy / Paste / Reset, mute groups on soft keys, desk presets, mix export and import, undo.
 - Libraries: the Library key beside the knobs opens the whole-channel library (Preamp, Name and Colour are optional recall items, off by default); on the Gate, PEQ or Comp page it opens that block's library, as does the Lib key in the block head. Factory presets plus your own entries (Recall, Store new, Overwrite, Rename, Delete), kept in this browser and exportable as JSON.

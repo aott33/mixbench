@@ -80,86 +80,49 @@
 }
 .layer-key .cbtn-label { font-size: 13px; }
 .layer-key .cbtn-sub { font-size: 11px; font-weight: 500; letter-spacing: 0; }
-/* Minimap over the strips, then the scrolling strip row. */
+/* The scrolling strip row; the edge tabs overlay its left / right edges. */
 .strip-col {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
 
-/* ---- minimap ---- */
-.minimap {
-  position: relative;
-  flex: none;
-  height: 16px;
-  min-width: 0;
-  background: #0b0d10;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  overflow: hidden;
-  user-select: none;
-}
-.minimap-cells {
-  display: flex;
-  height: 100%;
-}
-.mm-cell {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-  height: 100%;
+/* ---- edge tabs: a muted (red) or PAFL (yellow) strip scrolled out of view gets
+   a chevron pill at that edge; click scrolls to the nearest one. ---- */
+.edge-alert {
+  position: absolute;
+  top: 22px;
+  z-index: 2;
+  width: 14px;
+  height: 40px;
   padding: 0;
-  border: none;
-  border-right: 1px solid #1d2127;
-  background: none;
-  color: var(--text-dim);
-  font-family: var(--mono);
-  font-size: 11px;
-  line-height: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.5);
+  background: var(--mute);
+  color: #ffffff;
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
-.mm-cell:last-child { border-right: none; }
-/* Group of four: a brighter divider after strips 4, 8, 12, ... */
-.mm-cell:nth-child(4n) { border-right-color: #363c46; }
-.mm-cell:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
-.mm-cell:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
-.mm-cell.is-empty { color: #4d5460; }
-.mm-cell.is-selected { color: var(--sel); box-shadow: inset 0 -2px 0 var(--sel); }
-.mm-num { position: relative; z-index: 1; }
-.mm-dot {
+.edge-alert-left { left: 0; border-radius: 0 7px 7px 0; }
+.edge-alert-right { right: 0; border-radius: 7px 0 0 7px; }
+.edge-alert.is-pafl { background: var(--pafl); color: #1a1606; }
+.edge-alert:hover { filter: brightness(1.12); }
+.edge-alert:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+/* Chevron, pointing off screen. */
+.edge-alert::before {
+  content: '';
   position: absolute;
   top: 50%;
+  left: 50%;
   width: 5px;
   height: 5px;
-  margin-top: -2.5px;
-  border-radius: 50%;
-  opacity: 0;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
 }
-.mm-mute { left: 3px; background: var(--mute); }
-.mm-pafl { right: 3px; background: var(--pafl); }
-.mm-cell.is-muted .mm-mute, .mm-cell.is-pafl .mm-pafl { opacity: 1; }
-.minimap-window {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  background: rgba(62, 199, 193, 0.14);
-  border-left: 1px solid rgba(62, 199, 193, 0.7);
-  border-right: 1px solid rgba(62, 199, 193, 0.7);
-  cursor: grab;
-  touch-action: none;
-}
-.minimap-window:hover, .minimap-window.is-dragging { background: rgba(62, 199, 193, 0.22); }
-.minimap-window.is-dragging { cursor: grabbing; }
-/* Everything fits: no window needed. */
-.minimap.is-full .minimap-window { display: none; }
+.edge-alert-left::before { transform: translate(-30%, -50%) rotate(-135deg); }
+.edge-alert-right::before { transform: translate(-70%, -50%) rotate(45deg); }
 
 /* ---- strips: a flex row that scrolls sideways when 24 don't fit ---- */
 .strips {
@@ -176,8 +139,6 @@
   /* Standard scrollbar styling (Chrome 121+, Firefox): always-visible, thin, dark. */
   scrollbar-width: thin;
   scrollbar-color: #4d5460 #0b0d10;
-  /* Space for the group-head extension above the strips (see .strip-head). */
-  padding-top: 0;
 }
 /* WebKit (Safari): the same look. Chrome ignores these once scrollbar-color is set. */
 .strips::-webkit-scrollbar { height: 8px; }
@@ -249,10 +210,41 @@
 }
 .strip.is-unassigned .strip-placeholder { display: flex; }
 
-/* Scribble strip: an LCD cell filled with the channel colour, dark text,
-   monospace. Cells in a group of four run into one continuous panel: each head
-   spills over the strip padding and the gap, and only the group's outer corners
-   are rounded. */
+/* Strip top: the number cell over the scribble strip (an LCD cell filled with
+   the channel colour, dark text, monospace). Tops in a group of four run into
+   one continuous panel: each spills over the strip padding and the gap, and
+   only the group's outer corners are rounded. */
+.strip-top {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-width: 0;
+  /* Spill over the padding, the 1 px strip border and half the gap so neighbours meet. */
+  margin: calc(-1 * var(--strip-pad) - 1px) calc(-1 * var(--strip-pad) - 1px - var(--strip-gap) / 2) 0;
+  border-radius: 0;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+}
+.strip:nth-child(4n+1) .strip-top { margin-left: calc(-1 * var(--strip-pad) - 1px); border-radius: 4px 0 0 0; }
+.strip:nth-child(4n) .strip-top,
+.strip:last-child .strip-top { margin-right: calc(-1 * var(--strip-pad) - 1px); border-radius: 0 4px 0 0; }
+.strip:nth-child(4n+1):last-child .strip-top { border-radius: 4px 4px 0 0; }
+.strip-num {
+  flex: none;
+  height: 14px;
+  line-height: 14px;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: #14171c;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  border-bottom: none;
+}
+.strip.is-selected .strip-num { color: var(--sel); }
+.strip.is-unassigned .strip-num { color: #4d5460; }
 .strip-head {
   --strip-color: #8d8d8d;
   display: flex;
@@ -261,34 +253,12 @@
   flex: none;
   height: 24px;
   min-width: 0;
-  /* Spill over the padding, the 1 px strip border and half the gap so neighbours meet. */
-  margin: calc(-1 * var(--strip-pad) - 1px) calc(-1 * var(--strip-pad) - 1px - var(--strip-gap) / 2) 0;
-  padding: 0 3px 0 0;
+  padding: 0 3px;
   color: #0e0f12;
   background: var(--strip-color);
   border: 1px solid rgba(0, 0, 0, 0.45);
   border-top-color: rgba(255, 255, 255, 0.18);
-  border-radius: 0;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), inset 0 -8px 12px rgba(0, 0, 0, 0.12);
-  position: relative;
-  z-index: 1;
-}
-.strip:nth-child(4n+1) .strip-head { margin-left: calc(-1 * var(--strip-pad) - 1px); border-radius: 4px 0 0 0; }
-.strip:nth-child(4n) .strip-head,
-.strip:last-child .strip-head { margin-right: calc(-1 * var(--strip-pad) - 1px); border-radius: 0 4px 0 0; }
-.strip:nth-child(4n+1):last-child .strip-head { border-radius: 4px 4px 0 0; }
-.strip-num {
-  flex: none;
-  width: 18px;
-  height: 100%;
-  display: grid;
-  place-items: center;
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 700;
-  color: inherit;
-  background: rgba(0, 0, 0, 0.18);
-  border-right: 1px solid rgba(0, 0, 0, 0.25);
 }
 .strip-name {
   flex: 1 1 auto;
@@ -336,10 +306,10 @@
 @container (max-width: 95px) {
   .strip-src { display: none; }
 }
-/* Compact strips (process view): smaller number cell and name so six characters still fit. */
+/* Compact strips (process view): smaller name so six characters still fit. */
 @container (max-width: 60px) {
-  .strip-num { display: none; } /* the minimap row above carries the numbers */
-  .strip-name { font-size: 10px; letter-spacing: -0.02em; padding: 0 2px; }
+  .strip-head { padding: 0 2px; }
+  .strip-name { font-size: 10px; letter-spacing: -0.02em; padding: 0 1px; }
 }
 
 /* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights
