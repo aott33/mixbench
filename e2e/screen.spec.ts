@@ -114,7 +114,7 @@ test('screen keys: Meters page, disabled keys, and Q returns to Processing', asy
   await expect(keys).toHaveCount(8);
   expect(await keys.allTextContents()).toEqual(['Processing', 'Routing', 'Meters', 'FX', 'Scenes', 'Setup', 'Utility', 'I/O']);
   await expect(keys.nth(0)).toHaveClass(/is-lit/);
-  await expect(keys.nth(1)).toHaveAttribute('title', 'Not in Mixbench yet');
+  await expect(keys.nth(1)).toHaveAttribute('aria-label', 'Routing: Not in Mixbench yet');
   await expect(keys.nth(1)).toHaveAttribute('aria-disabled', 'true');
   await keys.nth(1).click({ force: true }); // no-op (aria-disabled)
   expect((await ui(page)).screen).toBe('processing');

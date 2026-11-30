@@ -120,6 +120,11 @@ test('V cycles view modes, the control follows, and the mode is remembered', asy
   // Segmented control sets a mode directly; it survives a reload.
   await page.getByTestId('view-mode').locator('[data-mode=process]').click();
   expect(await mode()).toBe('process');
+  // Fresh page: the autosaved mix (test signals) would otherwise come back and skip the welcome card.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+  });
   await page.reload();
   await expect(page.locator('.app')).toHaveClass(/mode-process/);
 
