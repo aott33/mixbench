@@ -38,10 +38,11 @@ export function createCompTab(tc: TabContext): TabView {
   addLearnKey(tb, 'comp');
   const row = el('div', 'blk-row blk-fill', tb.el);
   const gw = el('div', 'graph-wrap', row);
-  gw.style.flex = '0 0 auto';
+  gw.style.flex = '0 1 auto';
+  gw.style.minWidth = '0';
   gw.style.aspectRatio = '1 / 1';
   const graph = new Canvas2D(gw, 'graph');
-  const histCol = el('div', 'blk-col blk-fill', row);
+  const histCol = el('div', 'blk-col blk-fill comp-hist', row);
   const histCap = el('div', 'blk-subtitle', histCol);
   histCap.append('GR ');
   el('small', 'blk-subtitle-note', histCap).textContent = `last ${HISTORY_SECONDS} s`;
@@ -204,6 +205,7 @@ export function createCompTab(tc: TabContext): TabView {
   });
 
   const pb = block(root, '', { width: 330 });
+  pb.el.classList.add('comp-params');
   pb.el.classList.add('comp-params');
   addLibraryKey(pb.head, ctx, 'comp');
   addResetButton(pb, ctx, channel, 'comp');

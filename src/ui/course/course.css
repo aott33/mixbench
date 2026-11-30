@@ -1,5 +1,5 @@
-/* Course panel. Under 1760 px it floats over the right end of the middle row so the screen keeps its width;
-   from 1760 px it is a column of its own. Either way it reaches down over the empty end of the soft key row
+/* Course panel. Under 1366 px it floats over the right end of the middle row; from 1366 to 1759 px it docks in
+   the PEQ knob panel's slot; from 1760 px it is a column of its own. Either way it reaches down over the empty end of the soft key row
    (and the FX / Main LR titles), stopping above the strips. Hidden in mix view. Tokens from ui/styles.css. */
 
 .region-course { display: none; }
@@ -16,7 +16,22 @@
   border-radius: 6px;
   overflow: hidden;
 }
-@media (max-width: 1759px) {
+/* 1366 to 1759 px: the open panel docks at the right and the two knob panels step aside (every knob on them
+   is also on the screen pages; the channel Library key moves to the screen's title bar), so every screen
+   control a lesson asks for stays visible (the screen keeps about 730 px at 1366; Gate and Comp use their
+   compact layout below 830 px). Narrower windows float the panel. */
+@media (min-width: 1366px) and (max-width: 1759px) {
+  .app.course-open:not(.course-collapsed) .region-right,
+  .app.course-open:not(.course-collapsed) .region-chan { display: none; }
+  .app.course-open:not(.course-collapsed) .scr-lib.cbtn { display: inline-flex; }
+  .app.course-open:not(.course-collapsed) .region-middle {
+    grid-template-columns: minmax(0, 1fr) 84px clamp(420px, calc(100vw - 846px), 520px);
+  }
+  .app.course-open.course-collapsed .region-middle { grid-template-columns: var(--kp-left) minmax(0, 1fr) 84px var(--kp-right) 30px; }
+  .app.course-open .region-course { position: relative; z-index: 60; margin-bottom: calc(-1 * (var(--gap) + var(--course-drop))); }
+  .app.course-open.course-collapsed .region-course { margin-bottom: 0; }
+}
+@media (max-width: 1365px) {
   .app.course-open .region-course {
     position: absolute;
     top: 0;
