@@ -140,34 +140,28 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 - Scene: a full mix file plus name, id and saved time, in an ordered list of up to 50 (`src/state/scenes.ts`). Store new ("Scene N"), Overwrite, Recall (one undo step; PAFL is not saved), Rename, Delete (asks first), Move up/down. The title bar shows "Current" (with a dot once the desk differs) and "Next" while scenes exist. The Scenes screen key opens the list; Up/Down select, Enter recalls, Ctrl/Cmd+S stores over the current scene, N recalls the next.
 - Libraries and scenes export and import as JSON (`app: mixbench`, `kind: library | scenes`). Every imported entry or scene is validated and clamped like a mix import; library entries merge by id, scenes append.
 
-## Practice scenarios (planned)
+## Practice scenarios
 
-A scenario is data plus a check function:
+Learn panel, Practice tab (`src/ui/practice/`): pick a scenario, Start, Hint (three, gentle to direct), Stop. Course Level 3 runs scenarios 2, 7, 5, 3, 6 as lessons. Only one runs at a time.
 
-```ts
-interface Scenario {
-  id: string;
-  title: string;            // "The boomy bass"
-  brief: string;            // what the tech hears and should fix
-  setup(state: MixState): void;   // apply faults
-  room?: RoomPreset;        // e.g. low-mid resonance at 125 Hz
-  hints: string[];
-  check(state: MixState, metrics: Metrics): { pass: boolean; feedback: string[] };
-}
-```
+- Data and text: `src/scenarios/catalog.ts`. Checks and setup: `src/scenarios/checks.ts`. Start/stop and mix protection: `src/scenarios/controller.ts`. Contract: `src/scenarios/types.ts`.
+- State: `AppState.scenario` (outside `mix`, so never in undo, autosave, scenes or mix files). While one runs, autosave keeps the mix from before it started, undo cannot step past the start, and scene store/recall, mix import, New mix and desk presets are blocked. Stop puts the mix back.
+- Hidden faults: when a scenario starts, the engine analyses the target stem into phrases (`src/audio/scenario/analyse.ts`) and renders a faulted copy in an OfflineAudioContext (`bake.ts`), which plays in place of the stem. Controls stay flat; only ears, meters and the RTA show the fault. Nothing generated is shipped.
+- Phrases: 50 ms RMS hops, 300 ms smoothing, active above max - 35 dB, phrases at least 0.5 s with gaps under 250 ms merged. Runs over 3 s are split where the level moves between loud and soft, then into ~2 s blocks, so vocals with bleed still have phrases. Loud: within 4 dB of the 80th percentile phrase level (and at least the top 40%). Soft: 8 dB or more under it; with the soft-dip fault, the dipped phrases.
+- Targets: bass (channel named Bass, then stem name, then SynBs) and lead vocal (VOX 1, then stem name, then one lead-named channel). No match: the scenario says what it needs.
+- Dynamics checks use the course meter history (40 s window) classified by transport position, counting only frames after the last change to the target's comp, fader or PEQ. "Keep the band up": fails if a band channel is newly muted or the band faders drop more than 6 dB on average.
+- Text describes the sound and the mix, never the person: people may practise on their own team's recordings.
 
-Scenarios describe the sound and the mix, never the singer or player: people may practise on their own team's recordings.
+Scenarios (meters in console units):
+1. **Inputs too hot:** each stem's gain set so its peak lands at +18 (over Pk), faders at -28 dB. Pass: no Pk, peaks -6 to +12, faders -10 to +5.
+2. **Boomy room:** room sim (+5 dB at 125 Hz, +3 dB at 250 Hz, short reverb) and a hidden +6 dB low-mid peak on the bass. Pass: bass PEQ response at least 3 dB down somewhere in 100 to 250 Hz, and the HPF in on every channel except the bass and Kick.
+3. **Vocal gets lost:** hidden expansion then -4 dB on loud phrases. Pass: comp in, median GR 3 to 8 dB on loud phrases, the vocal no more than 3 dB under the loudest other channel there, band kept up.
+4. **Vocal sounds thin:** vocal HPF set to 250 Hz, 24 dB/oct (visible). Pass: HPF in at 80 to 150 Hz.
+5. **Edgy loud notes:** hidden +7 dB peak at 2.6 to 3.9 kHz (Q 4) only on loud phrases. Pass: HM cut of 2 dB or more at 2.5 to 4 kHz, Width 1/2 oct or narrower.
+6. **Quiet intro:** hidden -10 dB on the soft phrases (opening ones first). Pass: median GR 3 to 8 dB on loud phrases, make-up Gain +3 dB or more, soft phrases no more than 6 dB under the band, band kept up.
+7. **Bright vocal:** hidden +3.5 dB high shelf at 5 kHz. Pass: HM or HF cut of 2 to 4 dB with Freq 4 to 8 kHz, and no PEQ band cut below 2 kHz by centre Freq (the HPF does not count).
 
-v1 scenarios:
-1. **Inputs too hot:** preamp gains raised 12 to 18 dB, faders pulled way down. Pass when no channel hits Pk, input peaks sit at 0 to +12 and faders sit within -10 to +5 dB.
-2. **Boomy room:** the room preset adds a low-mid build-up and the bass has a low-mid boost. Pass when the bass is cut at least 3 dB somewhere in 100 to 250 Hz and non-bass channels have the HPF in.
-3. **Vocal gets lost:** a dynamic vocal with no compression, low against the band in loud parts. Pass when the VOX 1 comp shows 3 to 8 dB GR on loud phrases and the vocal sits above the band.
-4. **Vocal sounds thin:** vocal HPF at 250 Hz. Pass when the HPF is 70 to 150 Hz.
-5. **Edgy loud notes:** a 2.5 to 4 kHz peak on loud phrases. Pass when a narrow HM cut of at least 2 dB sits in that range.
-6. **Quiet intro:** the vocal is clear in full sections but hard to hear in soft ones. Pass when the comp evens it out (GR on loud phrases, make-up Gain added) and soft phrases reach a usable level against the band.
-7. **Bright high voice:** upper mids and highs a little bright on a higher voice. Pass when an HM or HF cut of 2 to 4 dB sits in 4 to 8 kHz (bell or shelf) with no cut below 2 kHz.
-
-Room simulation: a chain of peaking biquads (and optional short ConvolverNode with a generated impulse) after Main LR, enabled only in scenarios, with a visible "Room sim ON" badge.
+Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optional ConvolverNode with an impulse generated at runtime, after the Main LR meter, so the meter shows the desk's output. PAFL does not pass through the room, like headphones at a real desk. A "Room sim ON" chip shows in the top bar while it is on.
 
 ## Persistence
 

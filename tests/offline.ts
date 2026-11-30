@@ -259,3 +259,250 @@ document.querySelector('#run')?.addEventListener('click', async () => {
     if (out) out.textContent = String(err);
   }
 });
+
+// ---- Practice scenario DSP (e2e/scenario-dsp.spec.ts) -----------------------------
+// Imports are hoisted; kept here so the section above stays untouched.
+import { biquadResponseDb, peqBandShape, peqResponseDb } from '../src/audio/dsp/peq';
+import { analysePhrases, pickSoftPhrases } from '../src/audio/scenario/analyse';
+import { bakeFaults } from '../src/audio/scenario/bake';
+import { RoomSim } from '../src/audio/room';
+import { BUTTERWORTH_Q_DB } from '../src/audio/dsp/hpf';
+import { Engine } from '../src/audio/engine';
+import { Store } from '../src/state/store';
+import type { FaultSpec, RoomPreset, Seg } from '../src/scenarios/types';
+import type { PeqBand } from '../src/state/model';
+
+declare global {
+  interface Window {
+    runScenarioChecks(): Promise<Record<string, number | boolean>>;
+  }
+}
+
+function rmsDbRange(d: Float32Array, a: number, b: number, sr = SR): number {
+  const i0 = Math.max(0, Math.round(a * sr));
+  const i1 = Math.min(d.length, Math.round(b * sr));
+  let ss = 0;
+  for (let i = i0; i < i1; i++) ss += d[i]! * d[i]!;
+  return 10 * Math.log10(ss / Math.max(1, i1 - i0) + 1e-30);
+}
+
+/** Bursts of a sine: soft (-26 dBFS) and loud (-6 dBFS) phrases. */
+const BURSTS: Array<{ seg: Seg; loud: boolean }> = [
+  { seg: [1, 2.5], loud: false },
+  { seg: [3.5, 5], loud: true },
+  { seg: [6, 7.5], loud: false },
+  { seg: [8.5, 10], loud: true },
+  { seg: [11, 12.5], loud: false },
+];
+const BURST_SECONDS = 14;
+
+function burstBuffer(freqHz: number, channels: 1 | 2 = 1): AudioBuffer {
+  const n = SR * BURST_SECONDS;
+  const buf = new AudioBuffer({ length: n, numberOfChannels: channels, sampleRate: SR });
+  const d = new Float32Array(n);
+  for (const { seg, loud } of BURSTS) {
+    const amp = dbToGain(loud ? -6 : -26);
+    for (let i = seg[0] * SR; i < seg[1] * SR; i++) d[i] = amp * Math.sin((2 * Math.PI * freqHz * i) / SR);
+  }
+  for (let c = 0; c < channels; c++) buf.copyToChannel(d, c);
+  return buf;
+}
+
+/** Level change (dB) of each burst's middle 0.6 s after baking `faults`. */
+async function bakeChange(freqHz: number, faults: FaultSpec[], channels: 1 | 2 = 1): Promise<number[]> {
+  const clean = burstBuffer(freqHz, channels);
+  const map = analysePhrases(clean);
+  const out = await bakeFaults(clean, faults, map);
+  if (out.length !== clean.length || out.numberOfChannels !== channels) throw new Error('baked buffer shape changed');
+  const a = clean.getChannelData(channels - 1);
+  const b = out.getChannelData(channels - 1);
+  return BURSTS.map(({ seg }) => {
+    const m = (seg[0] + seg[1]) / 2;
+    return rmsDbRange(b, m - 0.3, m + 0.3) - rmsDbRange(a, m - 0.3, m + 0.3);
+  });
+}
+
+/** Max |peqBandResponseDb - getFrequencyResponse| over 20 Hz..20 kHz for a set of band settings. */
+function peqVsNodeMaxErrDb(): number {
+  const ctx = new OfflineAudioContext(1, 128, SR);
+  const node = new BiquadFilterNode(ctx);
+  const n = 200;
+  const freqs = new Float32Array(n);
+  for (let i = 0; i < n; i++) freqs[i] = 20 * Math.pow(1000, i / (n - 1));
+  const mag = new Float32Array(n);
+  const phase = new Float32Array(n);
+  const cases: Array<[number, PeqBand]> = [
+    [0, { freq: 100, gainDb: 8, q: 1, type: 'shelf' }],
+    [0, { freq: 60, gainDb: -12, q: 1, type: 'shelf' }],
+    [0, { freq: 200, gainDb: 0, q: 1, type: 'hpf' }],
+    [1, { freq: 160, gainDb: 6, q: 1.4, type: 'bell' }],
+    [1, { freq: 400, gainDb: -15, q: 0.92, type: 'bell' }],
+    [2, { freq: 3200, gainDb: 7, q: 4, type: 'bell' }],
+    [2, { freq: 2500, gainDb: -9, q: 12.97, type: 'bell' }],
+    [3, { freq: 5000, gainDb: 3.5, q: 1, type: 'shelf' }],
+    [3, { freq: 12000, gainDb: -6, q: 1, type: 'shelf' }],
+    [3, { freq: 2000, gainDb: 0, q: 1, type: 'lpf' }],
+  ];
+  let worst = 0;
+  for (const [index, band] of cases) {
+    const shape = peqBandShape(index, band);
+    node.type = shape;
+    node.frequency.value = band.freq;
+    node.Q.value = shape === 'highpass' || shape === 'lowpass' ? BUTTERWORTH_Q_DB : band.q;
+    node.gain.value = band.gainDb;
+    node.getFrequencyResponse(freqs, mag, phase);
+    const peq = structuredClone(defaultChannel(0).peq);
+    // Other bands flat: shelves/bells at 0 dB are identity.
+    peq.bands[index] = band;
+    for (let i = 0; i < n; i++) {
+      const ref = 20 * Math.log10(mag[i]!);
+      if (ref < -80) continue;
+      worst = Math.max(worst, Math.abs(peqResponseDb(peq, freqs[i]!, SR) - ref));
+    }
+  }
+  return worst;
+}
+
+/** Steady-state level change (dB) of a stereo sine through RoomSim with `preset`. */
+async function roomChange(preset: RoomPreset | null, freqHz: number): Promise<number> {
+  const seconds = 1;
+  const ctx = new OfflineAudioContext(2, SR * seconds, SR);
+  const room = new RoomSim(ctx);
+  room.apply(preset);
+  room.output.connect(ctx.destination);
+  const data = sine(SR, freqHz, seconds);
+  const buf = new AudioBuffer({ length: data.length, numberOfChannels: 2, sampleRate: SR });
+  for (let i = 0; i < data.length; i++) data[i] = data[i]! * 0.1;
+  buf.copyToChannel(data, 0);
+  buf.copyToChannel(data, 1);
+  const src = new AudioBufferSourceNode(ctx, { buffer: buf });
+  src.connect(room.input);
+  src.start(0);
+  const out = await ctx.startRendering();
+  return tailPeakDb(out.getChannelData(0)) - tailPeakDb(data);
+}
+
+/** 16-bit mono WAV File of `buf`'s first channel. */
+function wavOf(name: string, d: Float32Array): File {
+  const bytes = 44 + d.length * 2;
+  const ab = new ArrayBuffer(bytes);
+  const v = new DataView(ab);
+  const str = (o: number, s: string) => {
+    for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+  };
+  str(0, 'RIFF');
+  v.setUint32(4, bytes - 8, true);
+  str(8, 'WAVE');
+  str(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true);
+  v.setUint32(28, SR * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, 'data');
+  v.setUint32(40, d.length * 2, true);
+  for (let i = 0; i < d.length; i++) v.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, d[i]!)) * 32767), true);
+  return new File([ab], name, { type: 'audio/wav' });
+}
+
+/** Live Engine: scenario bake/swap, phrase map, status, room flag, outRmsDb, inputPeakAtUnityDb. */
+async function engineScenario(r: Record<string, number | boolean>): Promise<void> {
+  const store = new Store();
+  const engine = new Engine(store);
+  const statuses: string[] = [];
+  engine.onScenarioStatus((s) => statuses.push(s));
+  await engine.start();
+  const [info] = await engine.loadFiles([wavOf('Lead Vox.wav', burstBuffer(440).getChannelData(0))]);
+  if (!info) throw new Error('stem did not load');
+  r.engUnityPeakDb = engine.inputPeakAtUnityDb(info.id) ?? -999;
+  r.engUnknownPeakNull = engine.inputPeakAtUnityDb('nope') === null;
+  store.update((d) => {
+    const ch = d.mix.channels[3]!;
+    ch.source = 'stem';
+    ch.stemId = info.id;
+    ch.fader = 0.75;
+    d.transport.playing = true;
+  });
+  await sleep(300);
+  store.update((d) => {
+    d.scenario = {
+      id: 'quiet-intro', origin: 'practice', target: 3, stemId: info.id,
+      faults: [{ kind: 'soft-dip', dipDb: 10 }], room: { bands: [{ freq: 125, q: 2, gainDb: 5 }], wet: 0 }, seed: 1,
+    };
+  });
+  r.engStatusAfterSet = engine.scenarioStatus === 'preparing';
+  for (let i = 0; i < 50 && engine.scenarioStatus === 'preparing'; i++) await sleep(50);
+  r.engStatusReady = engine.scenarioStatus === 'ready';
+  r.engRoomActive = engine.roomActive;
+  const map = engine.scenarioPhrases();
+  r.engPhrases = map?.phrases.length ?? 0;
+  r.engLoud = map?.loud.length ?? 0;
+  const picked = pickSoftPhrases(analysePhrases(burstBuffer(440)));
+  r.engSoftIsPicked = !!map && JSON.stringify(map.soft) === JSON.stringify(picked);
+  // Private field peek (TS-only privacy) to confirm the swap; tests only.
+  const stems = (engine as unknown as { stems: Map<string, { faulted: AudioBuffer | null }> }).stems;
+  r.engFaulted = !!stems.get(info.id)?.faulted;
+  engine.seek(4); // inside a loud burst
+  await sleep(300);
+  r.engOutRmsDb = engine.meters.channels[3]!.outRmsDb;
+  r.engPlaying = store.get().transport.playing;
+  store.update((d) => {
+    d.scenario = null;
+  });
+  r.engStatusIdle = engine.scenarioStatus === 'idle';
+  r.engFaultedDropped = !stems.get(info.id)?.faulted;
+  r.engPhrasesCleared = engine.scenarioPhrases() === null;
+  r.engRoomOff = !engine.roomActive;
+  r.engStatusSeq = statuses.join(',') === 'preparing,ready,idle';
+  await engine.dispose();
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+
+export async function runScenarioChecks(): Promise<Record<string, number | boolean>> {
+  const r: Record<string, number | boolean> = {};
+  r.peqVsNodeMaxErrDb = peqVsNodeMaxErrDb();
+
+  // Phrase map of the bursts: 5 phrases, the two -6 dBFS ones loud, the three -26 dBFS ones soft.
+  const map = analysePhrases(burstBuffer(440));
+  r.phrases = map.phrases.length;
+  r.loud = map.loud.length;
+  r.soft = map.soft.length;
+  r.picked = pickSoftPhrases(map).length;
+
+  const [s1, l1, s2, l2, s3] = await bakeChange(160, [{ kind: 'peak', freq: 160, q: 1.4, gainDb: 6 }]);
+  r.peakAtF0Db = (l1! + l2! + s1! + s2! + s3!) / 5;
+  const shelf = await bakeChange(16000, [{ kind: 'shelf', freq: 5000, gainDb: 3.5 }], 2);
+  r.shelfErrDb = shelf[1]! - biquadResponseDb('highshelf', 5000, 0, 3.5, 16000, SR);
+
+  const dyn = await bakeChange(3000, [{ kind: 'dyn-peak', freq: 3000, q: 4, maxGainDb: 7 }]);
+  r.dynLoudDb = Math.min(dyn[1]!, dyn[3]!);
+  r.dynSoftMaxAbsDb = Math.max(Math.abs(dyn[0]!), Math.abs(dyn[2]!), Math.abs(dyn[4]!));
+
+  const dip = await bakeChange(440, [{ kind: 'soft-dip', dipDb: 10 }]);
+  r.dipPicked1Db = dip[0]!; // intro
+  r.dipPicked2Db = dip[2]!; // quietest-other fill
+  r.dipUnpickedSoftDb = dip[4]!;
+  r.dipLoudMaxAbsDb = Math.max(Math.abs(dip[1]!), Math.abs(dip[3]!));
+
+  const exp = await bakeChange(440, [{ kind: 'loud-expand', ratio: 1.6, loudCutDb: 4 }]);
+  r.expandLoudDb = (exp[1]! + exp[3]!) / 2;
+  r.expandSoftMaxAbsDb = Math.max(Math.abs(exp[0]!), Math.abs(exp[2]!), Math.abs(exp[4]!));
+
+  // Room: band gains at their frequencies (dry only), bypass is flat.
+  const boomy: RoomPreset = { bands: [{ freq: 125, q: 2, gainDb: 5 }, { freq: 250, q: 1.4, gainDb: 3 }], wet: 0 };
+  const predicted = (f: number) => boomy.bands.reduce((t, b) => t + biquadResponseDb('peaking', b.freq, b.q, b.gainDb, f, SR), 0);
+  r.room125Db = await roomChange(boomy, 125);
+  r.room125ErrDb = r.room125Db - predicted(125);
+  r.room250ErrDb = (await roomChange(boomy, 250)) - predicted(250);
+  r.roomSingle125Db = await roomChange({ bands: [{ freq: 125, q: 2, gainDb: 5 }], wet: 0 }, 125);
+  r.roomBypassDb = await roomChange(null, 125);
+  r.roomWetDb = await roomChange({ bands: [], wet: 0.5 }, 1000);
+
+  await engineScenario(r);
+  return r;
+}
+
+window.runScenarioChecks = runScenarioChecks;

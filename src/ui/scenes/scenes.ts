@@ -7,6 +7,7 @@ import type { UiContext } from '../context';
 import { toast } from '../toast';
 import { downloadJson } from '../surface/topbar';
 import { openSongsDialog } from '../songs';
+import { blockedReason } from '../../scenarios/controller';
 
 /** Snapshot / recall plumbing from main.ts (it knows the engine's stem names). */
 export interface SceneIo {
@@ -51,9 +52,16 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
     return diffResult;
   };
 
+  /** A practice scenario or lesson setup owns the mix: scenes wait (true = blocked, toast shown). */
+  const blocked = (): boolean => {
+    const why = blockedReason(store);
+    if (why) toast(why, { duration: 2500, id: 'scene' });
+    return why !== null;
+  };
+
   const recall = (id: string): void => {
     const scene = list.scenes.find((s) => s.id === id);
-    if (!scene) return;
+    if (!scene || blocked()) return;
     try {
       const res = io.recall(scene.mix);
       store.update((d) => (d.mix = res.state.mix), { coalesce: false });
@@ -73,6 +81,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
   };
 
   const storeNew = (): Scene | null => {
+    if (blocked()) return null;
     const scene = list.add(io.snapshot());
     if (!scene) {
       toast(`Scene list is full (${MAX_SCENES}). Delete one first.`, { variant: 'error' });
@@ -84,7 +93,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
 
   const overwrite = (id: string): void => {
     const scene = list.scenes.find((s) => s.id === id);
-    if (!scene) return;
+    if (!scene || blocked()) return;
     list.overwrite(id, io.snapshot());
     toast(`Stored over ${scene.name}`, { variant: 'success', duration: 2500, id: 'scene' });
   };

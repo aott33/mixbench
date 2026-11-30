@@ -5,6 +5,8 @@ import { paflChannels } from '../state/pafl';
 import { mutedThenUnmuted, paflSeen, selectedChannels, visitedLayerAndBack, type LessonEvent } from './events';
 import { PK_METER, type MeterHistory } from './monitor';
 import type { LearnCardId } from '../learn/cards';
+import type { ScenarioId } from '../scenarios/types';
+import { checkScenario, scenarioTarget, type ScenarioCheckCtx } from '../scenarios/checks';
 
 export interface LevelDef {
   level: number;
@@ -16,8 +18,8 @@ export interface LevelDef {
 export const LEVELS: readonly LevelDef[] = [
   { level: 1, title: 'Newcomer', summary: 'What the desk does: Sel, layers, faders, mute, PAFL, meters.' },
   { level: 2, title: 'Beginner', summary: 'Gain staging, meters, HPF, gain vs fader.' },
-  { level: 3, title: 'Intermediate', summary: 'Later: EQ, compression, gate, a balanced mix.' },
-  { level: 4, title: 'Advanced', summary: 'Later: problem songs, room issues, vocal clarity, quick fixes.' },
+  { level: 3, title: 'Intermediate', summary: 'EQ and compression: boomy lows, harsh vocals, a vocal that gets lost.' },
+  { level: 4, title: 'Advanced', summary: 'Later: gate, problem songs, room issues, vocal clarity, quick fixes.' },
   { level: 5, title: 'Master', summary: 'Later: a full Sunday run-through, scenes, libraries, training others.' },
 ];
 
@@ -25,6 +27,8 @@ export interface LessonHistory {
   events: readonly LessonEvent[];
   /** Channel the lesson's setup picked (lesson 4), or null. */
   target: number | null;
+  /** Level 3: the running scenario's check context; null until it starts. */
+  scenario?: ScenarioCheckCtx | null;
 }
 
 export interface CheckResult {
@@ -48,6 +52,8 @@ export interface Lesson {
   target?: (state: Readonly<AppState>) => number | null;
   /** The lesson raises one channel's Gain over Pk when it starts (see pickHotChannel). */
   hotChannel?: boolean;
+  /** The lesson runs this practice scenario (Level 3); the course starts it on entry and ends it on exit. */
+  scenario?: ScenarioId;
   check(state: Readonly<AppState>, meters: MeterHistory, history: LessonHistory): CheckResult;
 }
 
@@ -297,7 +303,73 @@ const gainVsFader: Lesson = {
   },
 };
 
-export const LESSONS: readonly Lesson[] = [findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader];
+// ---- Level 3: each lesson runs a practice scenario (src/scenarios/) ------------
+
+function scenarioLesson(l: Omit<Lesson, 'level' | 'needsSong' | 'check' | 'target'> & { scenario: ScenarioId }): Lesson {
+  const id = l.scenario;
+  return {
+    ...l,
+    level: 3,
+    needsSong: true,
+    target: (state) => scenarioTarget(id, state),
+    check(state, meters, history) {
+      if (!history.scenario) return { done: false, hint: 'Preparing...' };
+      return checkScenario(id, state, meters, history.scenario);
+    },
+  };
+}
+
+const boomyRoom = scenarioLesson({
+  id: 'l3-boomy-room',
+  scenario: 'boomy-room',
+  title: 'Boomy room',
+  intro:
+    'Low mids, around 100 to 250 Hz, build up in a room and make the mix boomy. Room sim ON means this lesson adds a room.\nThe bass has extra low mid too, though its PEQ curve looks flat. PAFL it, open PEQ with RTA on and look for low bands that stand out.\nCut there with LM. The HPF on the other channels keeps their lows out of the build-up.',
+  task: 'Cut {ch} by 3 dB or more between 100 and 250 Hz, then put the HPF in on every channel except {ch} and Kick.',
+  learnCards: ['peq', 'hpf'],
+});
+
+const brightVocal = scenarioLesson({
+  id: 'l3-bright-vocal',
+  scenario: 'bright-vocal',
+  title: 'Bright vocal',
+  intro:
+    'Highs give a vocal air and clarity. Too much makes it bright and tiring.\nA Shelf turns down everything above its Freq; a Bell turns down a band around it.\nPAFL the vocal and listen for a hard, glassy top. Cut a little with HM or HF, then press PEQ In off and on to compare.',
+  task: 'Tame the brightness on {ch} with a 2 to 4 dB HM or HF cut between 4 and 8 kHz, leaving everything below 2 kHz alone.',
+  learnCards: ['peq', 'pafl'],
+});
+
+const edgyNotes = scenarioLesson({
+  id: 'l3-edgy-notes',
+  scenario: 'edgy-notes',
+  title: 'Edgy loud notes',
+  intro:
+    'Some notes turn harsh and edgy, but only when the vocal gets loud.\nTo find the frequency, boost HM about 8 dB, set Width narrow, and sweep Freq until the edge jumps out. The RTA shows a band that spikes.\nThen turn the boost into a cut. A narrow cut takes out the edge and keeps the rest of the vocal.',
+  task: 'Find the edgy frequency on {ch} and cut it at least 2 dB with HM at 1/2 oct or narrower.',
+  learnCards: ['peq', 'pafl'],
+});
+
+const vocalLost = scenarioLesson({
+  id: 'l3-vocal-lost',
+  scenario: 'vocal-lost',
+  title: 'Vocal gets lost',
+  intro:
+    'A compressor turns the vocal down when it goes over Threshold, by the Ratio. GR shows how many dB it takes off.\nLoud phrases come down closer to soft ones, so the vocal can sit higher and stay above the band.\nOn the Comp tab, set Ratio about 3:1 and lower Threshold until GR reads 3 to 8 dB on loud phrases.',
+  task: 'Compress {ch} for 3 to 8 dB of GR on loud phrases, then bring it up so it sits above the band.',
+  learnCards: ['comp', 'fader'],
+});
+
+const quietIntro = scenarioLesson({
+  id: 'l3-quiet-intro',
+  scenario: 'quiet-intro',
+  title: 'Quiet intro',
+  intro:
+    'The vocal is clear in full sections but drops under the band in soft ones.\nThe comp brings loud phrases down. Make-up Gain on the Comp tab then lifts the whole vocal, soft phrases too.\nWatch the GR history: it should move on loud phrases and rest near 0 on soft ones.',
+  task: 'Even out {ch} with the comp and add make-up Gain so the soft phrases are clear against the band.',
+  learnCards: ['comp'],
+});
+
+export const LESSONS: readonly Lesson[] = [findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader, boomyRoom, brightVocal, edgyNotes, vocalLost, quietIntro];
 
 export function lessonsOf(level: number): Lesson[] {
   return LESSONS.filter((l) => l.level === level);

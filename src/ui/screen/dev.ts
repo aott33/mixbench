@@ -94,7 +94,7 @@ function bandCoeffs(b: PeqBand, i: number): Coeffs {
 // ---- Fake engine -----------------------------------------------------------------
 
 function emptyMeters(): ChannelMeters {
-  return { inPeakDb: -120, inHoldDb: -120, inRmsDb: -120, outPeakDb: -120, compInDb: -120, compGrDb: 0, gateOpen: false, gateGrDb: 0 };
+  return { inPeakDb: -120, inHoldDb: -120, inRmsDb: -120, outPeakDb: -120, outRmsDb: -Infinity, compInDb: -120, compGrDb: 0, gateOpen: false, gateGrDb: 0 };
 }
 
 class FakeEngine implements EngineApi {

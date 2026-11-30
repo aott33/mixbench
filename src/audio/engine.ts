@@ -10,6 +10,10 @@ import { logSweep, peakOf, pinkNoise, sine, SONG_PEAK_DB, trimGainForPeak } from
 import { METER_PROCESSOR, SPECTRUM_BINS, SPECTRUM_FFT_SIZE } from './types';
 import { loadWorklets } from './worklets/index';
 import type { ChannelMeters, EngineApi, MeterSnapshot, MeterMessage, StemInfo } from './types';
+import type { FaultSpec, PhraseMap, ScenarioStatus } from '../scenarios/types';
+import { analysePhrases, pickSoftPhrases, type PhraseAnalysis } from './scenario/analyse';
+import { bakeFaults } from './scenario/bake';
+import { RoomSim } from './room';
 
 const PEAK_HOLD_MS = 1500;
 /** The RTA analyser is released when the UI has not asked for a spectrum for this long. */
@@ -22,12 +26,24 @@ const TICK_MS = 100;
 const SWEEP_SECONDS = 10;
 const PINK_SECONDS = 4;
 const SINE_HZ = 1000;
+/** Fade (time constant, s) of the strip input around a scenario buffer swap, and when the swap happens. */
+const SWAP_TC = 0.005;
+const SWAP_AT = 0.025;
 
 interface Stem {
   info: StemInfo;
   buffer: AudioBuffer;
-  /** Linear trim so the stem peaks at -30 dBFS pre-preamp. */
+  /** Linear trim so the stem peaks at -30 dBFS pre-preamp (from the clean peak). */
   trim: number;
+  /** Copy with the scenario's hidden faults baked in; laps play it instead of `buffer`. */
+  faulted: AudioBuffer | null;
+}
+
+/** What the current scenario wants baked, or null. */
+interface ScenarioWant {
+  key: string;
+  stem: Stem;
+  faults: FaultSpec[];
 }
 
 interface Lap {
@@ -60,7 +76,7 @@ function emptyChannelMeters(): ChannelMeters {
     inPeakDb: MIN_DB,
     inHoldDb: MIN_DB,
     inRmsDb: MIN_DB,
-    outPeakDb: MIN_DB,
+    outPeakDb: MIN_DB, outRmsDb: -Infinity,
     compInDb: MIN_DB,
     compGrDb: 0,
     gateOpen: true,
@@ -144,6 +160,17 @@ export class Engine implements EngineApi {
   private eqPhase = new Float32Array(0);
 
   private unsubscribe: (() => void) | null = null;
+
+  // Scenario: faulted target stem and room after Main LR.
+  private scenarioKey = '';
+  private scenarioWantStem: Stem | null = null;
+  private scenarioGen = 0;
+  private faultedStem: Stem | null = null;
+  private phraseMap: PhraseMap | null = null;
+  private _scenarioStatus: ScenarioStatus = 'idle';
+  private readonly statusListeners = new Set<(s: ScenarioStatus) => void>();
+  private room: RoomSim | null = null;
+  private roomKey = '';
 
   constructor(store: Store) {
     this.store = store;
@@ -236,6 +263,8 @@ export class Engine implements EngineApi {
     for (let i = 0; i < NUM_CHANNELS; i++) this.syncChannel(state.mix.channels[i]!, null);
     this.applyMain(state, null);
     this.applyPafl(state);
+    this.syncRoom(state);
+    this.syncScenario(state);
     if (state.transport.playing) this.play();
 
     this.unsubscribe?.();
@@ -253,6 +282,12 @@ export class Engine implements EngineApi {
     this.releaseAnalyser();
     this.analyser = null;
     for (const rt of this.channels) this.teardownChannel(rt);
+    this.scenarioGen++;
+    this.scenarioKey = '';
+    this.scenarioWantStem = null;
+    this.room?.dispose();
+    this.room = null;
+    this.roomKey = '';
     const ctx = this.ctx;
     this.ctx = null;
     this._started = false;
@@ -270,6 +305,7 @@ export class Engine implements EngineApi {
     this.mainMute = new GainNode(ctx, { gain: 1 });
     this.mainMeter = this.workletsReady ? makeWorkletNode(ctx, METER_PROCESSOR, 2) : new GainNode(ctx);
     this.mainToDest = new GainNode(ctx, { gain: 1 });
+    this.room = new RoomSim(ctx);
     this.paflBus = stereoGain();
     this.paflToDest = new GainNode(ctx, { gain: 0 });
     // Meters the PAFL feed as the headphones hear it (silent while no PAFL key is down).
@@ -280,7 +316,8 @@ export class Engine implements EngineApi {
       .connect(this.mainMute)
       .connect(this.mainMeter)
       .connect(this.mainToDest)
-      .connect(ctx.destination);
+      .connect(this.room.input);
+    this.room.output.connect(ctx.destination);
     this.paflBus.connect(this.paflToDest).connect(this.paflMeter).connect(ctx.destination);
 
     this.listenBusMeter(this.mainMeter, this.meters.mainPeakDb, this.meters.mainHoldDb, this.meters.mainRmsDb, this.mainHold);
@@ -322,6 +359,9 @@ export class Engine implements EngineApi {
     }
     if (s.mix.main !== prev.mix.main) this.applyMain(s, prev);
     this.applyPafl(s);
+    // The store clones the whole state on every update, so these diff by value.
+    this.syncRoom(s);
+    this.syncScenario(s);
 
     if (s.transport.playing !== prev.transport.playing) {
       if (s.transport.playing) this.play();
@@ -388,6 +428,9 @@ export class Engine implements EngineApi {
     });
     strip.onOutputMeter((msg) => {
       m.outPeakDb = maxOf(msg.peakDb);
+      let p = 0;
+      for (const db of msg.rmsDb) if (db > MIN_DB) p += Math.pow(10, db / 10);
+      m.outRmsDb = p > 0 ? 10 * Math.log10(p) : -Infinity;
     });
     strip.onCompMeter((msg) => {
       m.compInDb = Math.max(msg.inDb, MIN_DB);
@@ -525,7 +568,7 @@ export class Engine implements EngineApi {
           duration: buffer.duration,
           peakDb: peak > 0 ? gainToDb(peak) : MIN_DB,
         };
-        this.stems.set(id, { info, buffer, trim: trimGainForPeak(peak) });
+        this.stems.set(id, { info, buffer, trim: trimGainForPeak(peak), faulted: null });
         infos.push(info);
       } catch (err) {
         console.warn(`[engine] could not decode ${file.name}`, err);
@@ -547,6 +590,7 @@ export class Engine implements EngineApi {
             this.syncChannel(ch, null);
           }
         }
+        this.syncScenario(s);
       }
     }
     return infos;
@@ -564,6 +608,7 @@ export class Engine implements EngineApi {
   removeStem(id: string): void {
     if (!this.stems.delete(id)) return;
     for (const rt of this.channels) if (rt.stem?.info.id === id) this.teardownChannel(rt);
+    if (this.ctx && this.mainIn) this.syncScenario(this.store.get());
   }
 
   private longestStem(): number {
@@ -656,7 +701,7 @@ export class Engine implements EngineApi {
     const ctx = this.ctx;
     if (!ctx || !rt.strip || !rt.stem) return;
     const dur = this.duration();
-    const src = new AudioBufferSourceNode(ctx, { buffer: rt.stem.buffer });
+    const src = new AudioBufferSourceNode(ctx, { buffer: rt.stem.faulted ?? rt.stem.buffer });
     src.connect(rt.strip.input);
     src.start(when, offset);
     if (dur > 0) src.stop(originTime + dur);
@@ -700,6 +745,150 @@ export class Engine implements EngineApi {
           });
         }
       }
+    }
+  }
+
+  // ---- scenarios --------------------------------------------------------------
+
+  get scenarioStatus(): ScenarioStatus {
+    return this._scenarioStatus;
+  }
+
+  get roomActive(): boolean {
+    return this.room?.active ?? false;
+  }
+
+  onScenarioStatus(cb: (status: ScenarioStatus) => void): () => void {
+    this.statusListeners.add(cb);
+    return () => this.statusListeners.delete(cb);
+  }
+
+  scenarioPhrases(): PhraseMap | null {
+    return this.phraseMap;
+  }
+
+  inputPeakAtUnityDb(stemId: string): number | null {
+    const st = this.stems.get(stemId);
+    if (!st) return null;
+    return Math.max(MIN_DB, st.info.peakDb + gainToDb(st.trim));
+  }
+
+  private setScenarioStatus(status: ScenarioStatus): void {
+    if (status === this._scenarioStatus) return;
+    this._scenarioStatus = status;
+    for (const cb of [...this.statusListeners]) cb(status);
+  }
+
+  private syncRoom(s: Readonly<AppState>): void {
+    if (!this.room) return;
+    const preset = s.scenario?.room ?? null;
+    const key = preset ? JSON.stringify(preset) : '';
+    if (key === this.roomKey) return;
+    this.roomKey = key;
+    this.room.apply(preset);
+  }
+
+  /** The target stem and faults the scenario needs, or null (no scenario, no target, stem not playable). */
+  private scenarioWant(s: Readonly<AppState>): ScenarioWant | null {
+    const sc = s.scenario;
+    if (!sc || sc.target === null || !sc.stemId) return null;
+    const ch = s.mix.channels[sc.target];
+    if (!ch || ch.source !== 'stem' || ch.stemId !== sc.stemId) return null;
+    const stem = this.stems.get(sc.stemId);
+    if (!stem) return null;
+    const key = [sc.id, sc.target, sc.stemId, sc.seed, JSON.stringify(sc.faults)].join('|');
+    return { key, stem, faults: sc.faults };
+  }
+
+  /** Analyse and bake when the scenario's target or faults change; drop the faulted copy when it ends. */
+  private syncScenario(s: Readonly<AppState>): void {
+    const want = this.scenarioWant(s);
+    const key = want?.key ?? '';
+    if (key === this.scenarioKey && (want?.stem ?? null) === this.scenarioWantStem) {
+      if (!want) this.setScenarioStatus(s.scenario ? (s.scenario.target === null ? 'ready' : 'error') : 'idle');
+      return;
+    }
+    this.scenarioKey = key;
+    this.scenarioWantStem = want?.stem ?? null;
+    const gen = ++this.scenarioGen;
+    this.phraseMap = null;
+    const old = this.faultedStem;
+    this.faultedStem = null;
+    if (old?.faulted) {
+      old.faulted = null;
+      this.swapStemLaps(old);
+    }
+    if (!want) {
+      this.setScenarioStatus(s.scenario ? (s.scenario.target === null ? 'ready' : 'error') : 'idle');
+      return;
+    }
+    this.setScenarioStatus('preparing');
+    void this.prepareScenario(want, gen);
+  }
+
+  private async prepareScenario(want: ScenarioWant, gen: number): Promise<void> {
+    try {
+      // Let the UI paint "preparing" before the analysis blocks the main thread.
+      await new Promise<void>((r) => setTimeout(r, 0));
+      if (gen !== this.scenarioGen) return;
+      const clean = want.stem.buffer;
+      const map: PhraseAnalysis = analysePhrases(clean);
+      const faulted = want.faults.length ? await bakeFaults(clean, want.faults, map) : null;
+      if (gen !== this.scenarioGen) return;
+      const dips = want.faults.some((f) => f.kind === 'soft-dip');
+      const picked = dips ? pickSoftPhrases(map) : [];
+      this.phraseMap = {
+        duration: map.duration,
+        phrases: map.phrases,
+        // The dipped phrases are the soft ones; they no longer count as loud.
+        loud: dips ? map.loud.filter((s) => !picked.includes(s)) : map.loud,
+        soft: dips ? picked : map.soft,
+      };
+      if (faulted && faulted !== clean) {
+        want.stem.faulted = faulted;
+        this.faultedStem = want.stem;
+        this.swapStemLaps(want.stem);
+      }
+      this.setScenarioStatus('ready');
+    } catch (err) {
+      console.error('[engine] scenario preparation failed', err);
+      if (gen === this.scenarioGen) this.setScenarioStatus('error');
+    }
+  }
+
+  /**
+   * The stem's playing buffer changed: restart the laps of every channel playing it, click-free
+   * (strip input fades out, laps swap at SWAP_AT, fades back to the trim). Paused: the next play picks it up.
+   */
+  private swapStemLaps(stem: Stem): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.playing) return;
+    const dur = this.duration();
+    for (const rt of this.channels) {
+      if (rt.stem !== stem || !rt.strip || !rt.laps.length) continue;
+      const g = rt.strip.input.gain;
+      const t = ctx.currentTime;
+      const at = t + SWAP_AT;
+      g.cancelScheduledValues(t);
+      g.setValueAtTime(stem.trim, t);
+      g.setTargetAtTime(0, t, SWAP_TC);
+      for (const lap of [...rt.laps]) {
+        try {
+          lap.source.stop(at);
+        } catch {
+          /* already stopped */
+        }
+      }
+      let origin = this.originTime;
+      if (dur > 0 && at >= origin + dur) origin += dur;
+      const offset = at - origin;
+      if (offset >= 0 && offset < stem.buffer.duration && (dur <= 0 || offset < dur)) {
+        this.startLap(rt, at, offset, origin);
+      }
+      if (this.nextLapScheduled && origin === this.originTime && dur > 0) {
+        this.startLap(rt, origin + dur, 0, origin + dur);
+      }
+      g.setTargetAtTime(stem.trim, at, SWAP_TC);
     }
   }
 

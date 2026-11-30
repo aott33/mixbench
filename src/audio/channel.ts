@@ -2,6 +2,7 @@
 import type { ChannelState, GateState, CompState, HpfState, PeqBand } from '../state/model';
 import { consoleToDbfs, dbToGain, faderPosToGain } from './dsp/math';
 import { BUTTERWORTH_Q_DB, hpfDesign, qToWebAudioDb } from './dsp/hpf';
+import { peqBandShape } from './dsp/peq';
 import { COMP_PROCESSOR, GATE_PROCESSOR, METER_PROCESSOR } from './types';
 import type {
   CompParamsMessage,
@@ -59,13 +60,7 @@ function ramp(param: AudioParam, value: number, time: number): void {
 
 /** Biquad type for a PEQ band index given its type setting. */
 export function peqBiquadType(index: number, band: PeqBand): BiquadFilterType {
-  if (band.type === 'shelf') {
-    if (index === 0) return 'lowshelf';
-    if (index === 3) return 'highshelf';
-  }
-  if (band.type === 'hpf' && index === 0) return 'highpass';
-  if (band.type === 'lpf' && index === 3) return 'lowpass';
-  return 'peaking';
+  return peqBandShape(index, band);
 }
 
 /**

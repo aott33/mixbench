@@ -7,6 +7,7 @@ import type { StemInfo } from './audio/types';
 import type { AppState } from './state/model';
 import { exportMix, importMix, importMixText, type LoadedStem } from './state/serialize';
 import { installAutosave, newMix, readSavedMix, restore } from './state/persist';
+import { stateToSave } from './scenarios/controller';
 import { toast, type ToastOptions } from './ui/toast';
 import { mountHints } from './ui/hints';
 import { installHistoryKeys } from './ui/history-keys';
@@ -196,7 +197,8 @@ const sceneIo: SceneIo = {
 const scenes = createScenesController(ctx, sceneIo);
 
 // Autosave the mix every few seconds while it changes, and when the page hides.
-const autosave = installAutosave(store, { stemName });
+// A running practice scenario or lesson setup saves the user's own mix, never the practice one.
+const autosave = installAutosave(store, { stemName }, { source: () => stateToSave(store) });
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app missing');
