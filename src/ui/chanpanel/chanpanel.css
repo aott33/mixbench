@@ -1,113 +1,94 @@
 /* Selected-channel knob panels beside the screen. Tokens from ui/styles.css.
-   Both panels are stacks of one knob row: [key slot] [knob] [lamp slot]. */
+   The drawing (.kp) is laid out in laptop design units by chanpanel.ts and scaled
+   with the region: --s is the scale, so every size here is a design size times it. */
 
-.kpanel {
-  --kr-key-w: 28px;    /* In key slot: the key fills it */
-  --kr-lamp-w: 28px;   /* lamp slot: dot + 2-letter label */
-  --kr-gap: 4px;       /* slot to knob */
-  --kr-row-h: 60px;    /* label 10 + knob 38 (PANEL_KNOB_PX) + value line 12 */
-  --kr-lib-h: var(--ctl-h-row);
-  --kr-inset: 12px;
-  --kr-pad-y: 8px;
-  /* Row pitch: the left panel's Library key and five rows spread over the panel
-     height (100cqh: the region is a size container), up to a desk-like spacing.
-     The right panel reads the same height, so its rows keep the same pitch. */
-  --kr-row-gap: clamp(0px, calc((100cqh - 2 * var(--kr-pad-y) - var(--kr-lib-h) - 5 * var(--kr-row-h)) / 5), 20px);
-  --band: var(--accent);
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: var(--kr-row-gap);
-  padding: var(--kr-pad-y) var(--kr-inset);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
+.region-chan, .region-eq { position: relative; }
 
-/* Library key: full width over the rows, as on the desk. */
-.kr-lib { --ctl-h: var(--kr-lib-h); display: flex; flex: none; }
-.kr-lib .cbtn { flex: 1 1 auto; padding: 0; }
-
-.kr-rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--kr-row-gap);
-  flex: none;
-  min-width: 0;
-}
-.kr-row {
-  display: grid;
-  grid-template-columns: var(--kr-key-w) minmax(0, 1fr) var(--kr-lamp-w);
-  column-gap: var(--kr-gap);
-  align-items: center;
-  min-width: 0;
-}
-
-/* Slots: the key and the lamps sit on the knob's centre line. */
-.kr-key {
-  --ctl-h: var(--ctl-h-sm);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
-.kr-key .cp-key { width: 100%; padding: 0; }
-.kr-key-cap {
+.kp {
+  --s: 1;
+  --kp-frame: rgba(62, 199, 193, 0.55);
+  --kp-sub: #c3c8cf;
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  margin-bottom: 3px;
-  text-align: center;
-  font-size: 9px;
-  line-height: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.kp-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.kp-layer { position: absolute; inset: 0; }
+.kp-frame, .kp-line, .kp-bridge { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.kp-frame { stroke: var(--kp-frame); stroke-width: 1.3px; }
+.kp-line { stroke: var(--kp-frame); stroke-width: 1.2px; }
+.kp-bridge { stroke: #858c97; }
+.kp-fill { fill: var(--kp-frame); }
+
+/* Text: one family, sizes from the design (14 / 11 / 17) scaled, never under 11 px. */
+.kp-text { position: absolute; white-space: nowrap; line-height: 1; }
+.kp-name { font-size: max(11px, calc(14px * var(--s))); line-height: calc(15px * var(--s)); font-weight: 700; color: var(--text); }
+.kp-sub, .kp-cap { font-size: max(11px, calc(11px * var(--s))); line-height: calc(12px * var(--s)); font-weight: 600; color: var(--kp-sub); }
+.kp-gr { font-size: max(11px, calc(11px * var(--s))); line-height: calc(12px * var(--s)); font-weight: 700; color: #5fb4e6; }
+.kp-eq { font-size: max(11px, calc(17px * var(--s))); line-height: calc(18px * var(--s)); font-weight: 700; color: var(--text); }
+/* Name underlines run back to the knob (left panel: from the knob; right panel: to it). */
+.kp-ul-l, .kp-ul-r { border-bottom: 1px solid var(--kp-frame); }
+.kp-ul-l { padding: 0 calc(3px * var(--s)) 0 calc(2px * var(--s)); }
+.kp-ul-r { padding: 0 calc(4px * var(--s)) 0 calc(3px * var(--s)); }
+
+/* Knobs: the widget's box is the cap; its readout is the value line beside it. */
+.kp .knob { position: absolute; display: block; gap: 0; }
+.kp .knob-label { display: none; }
+.kp .knob-readout {
+  position: absolute;
+  font-family: var(--font);
+  font-size: max(11px, calc(11px * var(--s)));
+  line-height: calc(12px * var(--s));
+  font-weight: 500;
   color: var(--text-dim);
 }
-.kr-lamps {
+.kp .knob-unit { font-size: inherit; opacity: 1; margin-left: 0.3em; }
+
+/* Keys: the app's dark key with a lamp slot instead of a label; the caption is printed above. */
+.kp-key.cbtn { position: absolute; padding: 0; }
+.kp-key::before {
+  content: '';
+  width: calc(9px * var(--s));
+  height: calc(3px * var(--s));
+  border-radius: 2px;
+  background: #6f757d;
+}
+.kp-key.is-active::before { background: rgba(255, 255, 255, 0.85); }
+/* In keys light green, band select keys amber, as on the desk. */
+.cp-key.cbtn-accent.is-active { background: var(--lit-green); color: var(--lit-green-fg); box-shadow: 0 0 8px var(--lit-green-glow); }
+.ep-band.cbtn-plain.is-active { background: var(--lit-in); color: var(--lit-in-fg); border-color: transparent; box-shadow: 0 0 8px var(--lit-in-glow); }
+
+/* Insert Active: on the desk, not in Mixbench. Its outline is drawn in the SVG. */
+.kp-insert {
+  position: absolute;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  justify-content: center;
+  gap: calc(3px * var(--s));
+  margin: 0;
+  padding: 0 0 0 calc(5px * var(--s));
+  border: none;
+  background: none;
+  color: var(--kp-sub);
+  font: inherit;
+  font-size: max(11px, calc(11px * var(--s)));
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  cursor: default;
+  opacity: 0.7;
 }
-
-/* The knob: label over the cap, value under it; one typography for both panels. */
-.kr-row .knob { gap: 0; min-width: 0; justify-self: center; }
-.kr-row .knob-label {
-  width: max-content;
-  font-size: 10px;
-  line-height: 10px;
-  letter-spacing: 0.06em;
-}
-.kr-row .knob-readout { font-size: 11px; line-height: 11px; }
-.kr-row .knob-unit { font-size: 8px; }
 
 /* Lamps */
-.cp-led-wrap {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  height: 11px;
-}
 .cp-led {
-  width: 8px;
-  height: 8px;
+  position: absolute;
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
   border-radius: 50%;
-  background: #24282f;
+  background: #2a2f37;
   border: 1px solid #14171b;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
-  flex: none;
-}
-.cp-led-label {
-  font-size: 9px;
-  line-height: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--text-dim);
 }
 .cp-led-gate.is-open { background: var(--meter-green); box-shadow: 0 0 6px rgba(70, 167, 88, 0.8); border-color: transparent; }
 .cp-led-gate.is-closed { background: var(--mute); box-shadow: 0 0 6px rgba(229, 72, 77, 0.7); border-color: transparent; }
@@ -119,39 +100,11 @@
 }
 .cp-led.is-pk { background: var(--meter-red); border-color: transparent; box-shadow: 0 0 6px rgba(229, 72, 77, 0.7); }
 .cp-led.is-on {
-  background: var(--accent);
+  background: var(--accent-2);
   border-color: transparent;
-  opacity: calc(0.45 + 0.55 * var(--lvl, 0));
-  box-shadow: 0 0 calc(6px * var(--lvl, 0)) rgba(62, 199, 193, 0.7);
+  opacity: calc(0.45 + 0.55 * var(--lvl, 1));
+  box-shadow: 0 0 calc(6px * var(--lvl, 1)) rgba(242, 165, 65, 0.7);
 }
 
-/* Right panel: band keys in a column beside the rows, HF at the top, spread over the rows' height. */
-.kr-body { display: flex; align-items: stretch; flex: none; min-width: 0; }
-.kr-body .kr-rows { flex: 1 1 auto; }
-.kr-bands {
-  --ctl-h: var(--ctl-h-strip);
-  flex: none;
-  width: 40px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-/* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
-.ep-band {
-  padding: 0;
-  letter-spacing: 0;
-  border-bottom: 2px solid var(--band);
-}
-.ep-band.is-active { background: var(--band); color: #0e0f12; border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
-
-/* The ? key: bottom-right corner, inside the inset, the same in both panels. */
-.kr-learn { right: var(--kr-inset); bottom: max(3px, var(--kr-pad-y)); }
-
-/* Short windows: five rows plus the Library key must fit beside the screen. */
-@media (max-height: 820px) {
-  .kpanel { --kr-pad-y: 4px; --kr-lib-h: var(--ctl-h-strip); }
-}
-@media (max-height: 740px) {
-  .kpanel { --kr-pad-y: 0px; --kr-lib-h: var(--ctl-h-sm); }
-  .kr-learn { bottom: 1px; }
-}
+/* The ? key scales with the drawing. */
+.kp .learn-key { --learn-size: calc(17px * var(--s)); font-size: max(10px, calc(10px * var(--s))); }

@@ -423,8 +423,9 @@
 
 /* ---- Toggle buttons (base look in ui/styles.css) ---------------------- */
 .tg { min-width: 48px; }
-/* In / Pad / Pol / RTA: amber when on (In / armed), as the knob-panel In keys. */
+/* Pad / Pol / RTA: amber when on (armed). Block In keys (ids ending in .on) light green, as the knob-panel In keys. */
 .tg.is-on { background: var(--lit-in); color: var(--lit-in-fg); box-shadow: 0 0 8px var(--lit-in-glow); }
+.tg[data-param$=".on"].is-on { background: var(--lit-green); color: var(--lit-green-fg); box-shadow: 0 0 8px var(--lit-green-glow); }
 .tg.is-disabled { pointer-events: none; }
 /* Round "In" key on the PEQ page, like the desk's. */
 .tg-round {
@@ -439,9 +440,9 @@
 }
 .tg-round:hover { background: radial-gradient(circle at 40% 35%, #363b45, #22262c); }
 .tg-round.is-on {
-  background: radial-gradient(circle at 40% 35%, #ffd27a, var(--lit-in) 65%);
-  color: var(--lit-in-fg);
-  box-shadow: 0 0 12px var(--lit-in-glow);
+  background: radial-gradient(circle at 40% 35%, #7fd68c, var(--lit-green) 65%);
+  color: var(--lit-green-fg);
+  box-shadow: 0 0 12px var(--lit-green-glow);
 }
 .tg-seg > button { padding: 0 6px; }
 .tg-seg.is-disabled { pointer-events: none; }
@@ -643,7 +644,7 @@
   text-align: center;
 }
 .sc-flag:empty { display: none; }
-.sc-flag.is-on { color: #1a1206; background: var(--accent-2); border-color: transparent; }
+.sc-flag.is-on { color: var(--lit-green-fg); background: var(--lit-green); border-color: transparent; }
 
 /* Mix view: the screen is one row. Title tab + page name | readouts | page chips. */
 .mode-mix .screen {

@@ -43,6 +43,8 @@ export interface Knob {
   /** Rebind range / formatting (e.g. when the knob edits a different band). Redraws. */
   configure(range: Partial<KnobRange>): void;
   setDisabled(d: boolean): void;
+  /** Change the canvas diameter (css px) and redraw crisply at the device pixel ratio. */
+  setSize(px: number): void;
 }
 
 /** "C", "L35", "R100" */
@@ -84,7 +86,7 @@ export function createKnob(opts: KnobOptions): Knob {
     ...(opts.ariaLabel !== undefined ? { ariaLabel: opts.ariaLabel } : {}),
     ...(opts.bipolar !== undefined ? { bipolar: opts.bipolar } : {}),
   };
-  const size = opts.size ?? 34;
+  let size = opts.size ?? 34;
   const dragRange = opts.dragRange ?? 160;
   let value = clamp(opts.value ?? r.resetValue, r.min, r.max);
   let disabled = false;
@@ -105,10 +107,13 @@ export function createKnob(opts: KnobOptions): Knob {
   el.appendChild(lab);
   const canvas = document.createElement('canvas');
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(size * dpr);
-  canvas.height = Math.round(size * dpr);
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
+  const sizeCanvas = (): void => {
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    canvas.style.width = `${size}px`;
+    canvas.style.height = `${size}px`;
+  };
+  sizeCanvas();
   el.appendChild(canvas);
   const readout = document.createElement('span');
   readout.className = 'knob-readout';
@@ -314,6 +319,12 @@ export function createKnob(opts: KnobOptions): Knob {
       dragging = false;
       el.classList.toggle('is-disabled', d);
       el.tabIndex = d ? -1 : 0;
+      draw();
+    },
+    setSize(px: number) {
+      if (px === size) return;
+      size = px;
+      sizeCanvas();
       draw();
     },
   };

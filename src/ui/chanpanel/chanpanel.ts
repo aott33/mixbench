@@ -1,6 +1,9 @@
-// Selected-channel knob panels beside the screen (left: Gain, HPF, Gate, Comp, Pan; right: PEQ).
-// Both are built from one knob row: [In key or empty slot] [knob, label above, value below] [lamps].
-// Knobs bind to the descriptors in ui/screen/params.ts and bring up the matching screen tab.
+// Selected-channel knob panels beside the screen, laid out as on the desk: the knobs
+// step down a grey bar (left panel left to right, PEQ panel right to left), labels beside
+// them, In keys on the outer side. Positions are one table in laptop units (left panel
+// 190 x 340, right 200 x 340) over an inline SVG that draws the bar, lines and outline;
+// both scale with the region. Knobs bind to the descriptors in ui/screen/params.ts and
+// bring up the matching screen tab.
 import { createLearnKey, setLearnKeyCard } from '../learn/learn';
 import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
@@ -17,8 +20,13 @@ import { libraryKindFor, openLibrary } from '../library/library';
 type Band = 0 | 1 | 2 | 3;
 const BANDS: readonly Band[] = [0, 1, 2, 3];
 
-/** One knob diameter for both panels; the row height follows from it in chanpanel.css. */
+/** Knob diameter at laptop size (design units); Pan is smaller, as on the desk. */
 export const PANEL_KNOB_PX = 38;
+const PAN_KNOB_PX = 34;
+/** Design height of both panels; the drawing scales from it. */
+const DESIGN_H = 340;
+/** A taller region stretches the drawing (y only) up to this much more than its width allows. */
+const MAX_STRETCH = 1.3;
 
 // ---- Local descriptor adapters -------------------------------------------------
 
@@ -86,7 +94,7 @@ interface ParamKnob {
   refresh(state: Readonly<AppState>): void;
 }
 
-function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { label: string; onTouch?: () => void }): ParamKnob {
+function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { size: number; onTouch?: () => void }): ParamKnob {
   let desc = initial;
   const rangeOf = (d: ParamDesc) => ({
     min: d.min,
@@ -100,10 +108,9 @@ function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { label: string; on
   });
   const knob = createKnob({
     ...rangeOf(desc),
-    label: opts.label,
     value: desc.get(ctx.store.get()),
-    size: PANEL_KNOB_PX,
-    className: 'kr-knob',
+    size: opts.size,
+    className: 'kp-knob',
     onChange: (v) => {
       const cur = desc.get(ctx.store.get());
       if (v === cur) return;
@@ -112,6 +119,7 @@ function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { label: string; on
     ...(opts.onTouch ? { onTouch: opts.onTouch } : {}),
   });
   knob.el.dataset['param'] = desc.id;
+  knob.el.querySelector('.knob-readout')?.classList.add('kp-text', 'kp-val');
   return {
     knob,
     bind(next) {
@@ -133,13 +141,13 @@ interface ParamKey {
   refresh(state: Readonly<AppState>): void;
 }
 
-function paramKey(ctx: UiContext, initial: ToggleDesc, opts: { ariaLabel?: string; onTouch?: () => void }): ParamKey {
+function paramKey(ctx: UiContext, initial: ToggleDesc, opts: { ariaLabel: string; onTouch?: () => void }): ParamKey {
   let desc = initial;
-  const button = createButton('In', {
+  const button = createButton('', {
     variant: 'accent',
     toggle: true,
-    className: 'cp-key',
-    ...(opts.ariaLabel !== undefined ? { ariaLabel: opts.ariaLabel } : {}),
+    className: 'cp-key kp-key',
+    ariaLabel: opts.ariaLabel,
     onClick: () => {
       opts.onTouch?.();
       const on = desc.get(ctx.store.get());
@@ -160,76 +168,221 @@ function paramKey(ctx: UiContext, initial: ToggleDesc, opts: { ariaLabel?: strin
   };
 }
 
-function div(cls: string, parent?: HTMLElement): HTMLDivElement {
-  const d = document.createElement('div');
-  d.className = cls;
-  parent?.appendChild(d);
-  return d;
+// ---- The scaled drawing: SVG lines under a layer of positioned controls --------------
+
+type Anchor = 'start' | 'middle' | 'end' | 'centre';
+/** Text kinds: [class, baseline offset from the top of the box, design units]. */
+const TEXT: Record<'name' | 'sub' | 'cap' | 'gr' | 'eq', [string, number]> = {
+  name: ['kp-name', 11],
+  sub: ['kp-sub', 9],
+  cap: ['kp-cap', 9],
+  gr: ['kp-gr', 9],
+  eq: ['kp-eq', 13],
+};
+
+interface Item {
+  el: HTMLElement;
+  x: number;
+  y: number;
+  anchor: Anchor;
+  /** Box size in design units; unset leaves the element its own size. */
+  w?: number;
+  h?: number;
 }
 
-/** A labelled lamp for the row's lamp slot. Returns the dot; its class carries the lit state. */
-function lamp(parent: HTMLElement, label: string, ariaLabel: string): HTMLDivElement {
-  const wrap = div('cp-led-wrap', parent);
-  const dot = div('cp-led', wrap);
-  dot.setAttribute('role', 'img');
-  dot.setAttribute('aria-label', ariaLabel);
-  const l = div('cp-led-label', wrap);
-  l.textContent = label;
-  return dot;
-}
+const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// ---- The shared knob row ---------------------------------------------------------
+class Drawing {
+  readonly root: HTMLDivElement;
+  private readonly svg: SVGSVGElement;
+  private readonly layer: HTMLDivElement;
+  private readonly bridge: SVGPathElement;
+  private readonly items: Item[] = [];
+  private readonly knobs: Array<{ knob: Knob; x: number; y: number; d: number; readout: [number, number, 'l' | 'r'] }> = [];
+  private readonly w: number;
 
-interface RowParts {
-  knob: ParamKnob;
-  /** In key for the key slot; the slot stays, empty, when there is none. */
-  key?: ParamKey;
-  /** Small print over the key (the desk prints the block name over its In key). */
-  keyCaption?: string;
-  /** Lamps for the lamp slot, top to bottom: [label, aria-label]. */
-  lamps?: ReadonlyArray<readonly [string, string]>;
-}
-
-/** [key slot] [knob] [lamp slot]: the one row both panels are built from. */
-function knobRow(parent: HTMLElement, parts: RowParts): { row: HTMLDivElement; lamps: HTMLDivElement[] } {
-  const row = div('kr-row', parent);
-  const keySlot = div('kr-key', row);
-  if (parts.key) {
-    if (parts.keyCaption) {
-      const cap = div('kr-key-cap', keySlot);
-      cap.textContent = parts.keyCaption;
-    }
-    keySlot.appendChild(parts.key.button.el);
+  constructor(host: HTMLElement, w: number, paths: { frame: string; bridge: string; lines: readonly string[]; extra?: string }) {
+    this.w = w;
+    this.root = document.createElement('div');
+    this.root.className = 'kp';
+    this.svg = document.createElementNS(SVG_NS, 'svg');
+    this.svg.setAttribute('class', 'kp-svg');
+    this.svg.setAttribute('viewBox', `0 0 ${w} ${DESIGN_H}`);
+    this.svg.setAttribute('preserveAspectRatio', 'none');
+    this.svg.setAttribute('aria-hidden', 'true');
+    const path = (cls: string, d: string): SVGPathElement => {
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('class', cls);
+      p.setAttribute('d', d);
+      this.svg.appendChild(p);
+      return p;
+    };
+    path('kp-frame', paths.frame);
+    this.bridge = path('kp-bridge', paths.bridge);
+    for (const d of paths.lines) path('kp-line', d);
+    if (paths.extra) this.svg.insertAdjacentHTML('beforeend', paths.extra);
+    this.layer = document.createElement('div');
+    this.layer.className = 'kp-layer';
+    this.root.append(this.svg, this.layer);
+    host.appendChild(this.root);
   }
-  row.appendChild(parts.knob.knob.el);
-  const lampSlot = div('kr-lamps', row);
-  const lamps = (parts.lamps ?? []).map(([label, aria]) => lamp(lampSlot, label, aria));
-  return { row, lamps };
+
+  add(el: HTMLElement, x: number, y: number, anchor: Anchor, w?: number, h?: number): HTMLElement {
+    this.layer.appendChild(el);
+    this.items.push({ el, x, y, anchor, ...(w !== undefined ? { w } : {}), ...(h !== undefined ? { h } : {}) });
+    return el;
+  }
+
+  /** Text with its baseline at y. */
+  text(kind: keyof typeof TEXT, txt: string, x: number, y: number, anchor: Anchor = 'start'): HTMLSpanElement {
+    const [cls, up] = TEXT[kind];
+    const s = document.createElement('span');
+    s.className = `kp-text ${cls}`;
+    s.textContent = txt;
+    this.add(s, x, y - up, anchor);
+    return s;
+  }
+
+  /** Key centred on (x, y). */
+  key(b: Button, x: number, y: number, w: number, h: number): Button {
+    this.add(b.el, x, y, 'centre', w, h);
+    return b;
+  }
+
+  /** Lamp centred on (x, y). Its class carries the lit state. */
+  led(x: number, y: number, ariaLabel: string): HTMLDivElement {
+    const dot = document.createElement('div');
+    dot.className = 'cp-led';
+    dot.setAttribute('role', 'img');
+    dot.setAttribute('aria-label', ariaLabel);
+    this.add(dot, x, y, 'centre');
+    return dot;
+  }
+
+  /** Knob centred on (x, y); its value reads at the readout offset from the knob's box. */
+  knob(k: ParamKnob, x: number, y: number, d: number, readout: [number, number, 'l' | 'r']): ParamKnob {
+    this.layer.appendChild(k.knob.el);
+    this.knobs.push({ knob: k.knob, x, y, d, readout });
+    return k;
+  }
+
+  /** Lay everything out for a region of cw x ch css px. */
+  fit(cw: number, ch: number): void {
+    if (cw <= 0 || ch <= 0) return;
+    const sx = Math.min(cw / this.w, ch / DESIGN_H);
+    const sy = Math.min(ch / DESIGN_H, sx * MAX_STRETCH);
+    const W = this.w * sx;
+    const H = DESIGN_H * sy;
+    const r = this.root.style;
+    r.setProperty('--s', sx.toFixed(4));
+    r.width = `${W}px`;
+    r.height = `${H}px`;
+    r.left = `${(cw - W) / 2}px`;
+    r.top = `${(ch - H) / 2}px`;
+    this.bridge.style.strokeWidth = `${9 * sx}px`;
+    for (const it of this.items) {
+      const st = it.el.style;
+      const w = it.w !== undefined ? it.w * sx : 0;
+      const h = it.h !== undefined ? it.h * sx : 0;
+      if (it.w !== undefined) st.width = `${w}px`;
+      if (it.h !== undefined) st.height = `${h}px`;
+      if (it.anchor === 'centre') {
+        st.left = `${it.x * sx - w / 2}px`;
+        st.top = `${it.y * sy - h / 2}px`;
+        if (it.w === undefined) st.transform = 'translate(-50%, -50%)';
+      } else {
+        st.left = `${it.x * sx}px`;
+        st.top = `${it.y * sy}px`;
+        st.transform = it.anchor === 'middle' ? 'translateX(-50%)' : it.anchor === 'end' ? 'translateX(-100%)' : '';
+      }
+    }
+    for (const k of this.knobs) {
+      const d = Math.round(k.d * sx);
+      k.knob.setSize(d);
+      const st = k.knob.el.style;
+      st.width = `${d}px`;
+      st.height = `${d}px`;
+      st.left = `${k.x * sx - d / 2}px`;
+      st.top = `${k.y * sy - d / 2}px`;
+      const ro = k.knob.el.querySelector<HTMLElement>('.knob-readout');
+      if (ro) {
+        const [rx, ry, side] = k.readout;
+        ro.style.top = `${ry * sx}px`;
+        if (side === 'l') ro.style.left = `${rx * sx}px`;
+        else ro.style.right = `${rx * sx}px`;
+      }
+    }
+  }
+}
+
+/** Keep the drawing fitted to its region (hidden regions report 0 and are skipped). */
+function fitToHost(host: HTMLElement, d: Drawing): void {
+  const fit = (): void => d.fit(host.clientWidth, host.clientHeight);
+  new ResizeObserver(fit).observe(host);
+  fit();
+}
+
+/** An "In"-style key with its caption printed above, as on the desk. */
+function captionedKey(d: Drawing, b: Button, caption: string, x: number, y: number, w = 26, h = 22): Button {
+  d.text('cap', caption, x, y - 17, 'middle');
+  return d.key(b, x, y, w, h);
 }
 
 // ---- Left panel: Library, Gain, HPF, Gate, Comp, Pan ------------------------------------
 
+/** Design positions (laptop units) of the left panel. */
+const LEFT = {
+  w: 190,
+  frame: 'M190 4 C 162 4, 150 10, 122 10 L 14 10 Q 2 10 2 22 L 2 232 L 80 328 Q 85 335 94 335 L 190 335',
+  bridge: 'M60 38 C 57 64, 57 82, 60 106 C 63 130, 75 148, 82 170 C 89 192, 100 210, 106 232',
+  lines: ['M30 106 H 38', 'M51 170 H 60', 'M75 232 H 84', 'M108 288 L 115 275 Q 117 272 121 272 H 141 Q 145 272 147 275 L 154 288'],
+  // Library box and the Insert box with its notched corner.
+  extra:
+    '<rect class="kp-frame" x="142" y="16" width="45" height="50" rx="5"/>' +
+    '<path class="kp-frame" d="M135 86 H 187 V 122 H 141 L 135 116 Z"/><path class="kp-fill" d="M135 116 L 141 122 H 135 Z"/>',
+  knobs: { gain: [60, 38], hpf: [60, 106], gate: [82, 170], comp: [106, 232], pan: [131, 302] },
+  keys: { hpf: [17, 106], gate: [38, 170], comp: [62, 232] },
+} as const;
+
+/** Label block right of a left-panel knob: name (underlined back to the knob), sub-label. */
+function labelRight(d: Drawing, [cx, cy]: readonly [number, number], name: string, sub: string): void {
+  d.text('name', name, cx + 23, cy - 4, 'start').classList.add('kp-ul-l');
+  d.text('sub', sub, cx + 25, cy + 10, 'start');
+}
+
 export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const { store } = ctx;
   host.innerHTML = '';
-  const root = div('kpanel chanpanel', host);
-  root.dataset['testid'] = 'chan-panel';
+  const d = new Drawing(host, LEFT.w, LEFT);
+  d.root.classList.add('chanpanel');
+  d.root.dataset['testid'] = 'chan-panel';
 
-  // Library key, at the top of the knobs as on the desk. Opens the library for the page shown.
-  const libRow = div('kr-lib', root);
-  const libKey = createButton('Library', {
+  // Library key, top right as on the desk. Opens the library for the page shown.
+  const libKey = createButton('', {
     variant: 'plain',
+    className: 'kp-key',
+    ariaLabel: 'Library',
     onClick: () => {
       const st = store.get();
       openLibrary(ctx, libraryKindFor(st.ui.tab, st.ui.screen));
     },
   });
   libKey.el.dataset['testid'] = 'lib-key';
-  libRow.appendChild(libKey.el);
+  captionedKey(d, libKey, 'Library', 164.5, 49, 30, 22);
+
+  // Insert Active: on the desk, not in Mixbench. Named, never lit.
+  const insert = document.createElement('button');
+  insert.type = 'button';
+  insert.className = 'kp-insert';
+  insert.setAttribute('aria-disabled', 'true');
+  insert.setAttribute('aria-label', 'Insert (not in Mixbench yet)');
+  insert.innerHTML = '<span>Insert</span><span>Active</span>';
+  d.add(insert, 135, 86, 'start', 52, 36);
+  d.led(180, 104, 'Insert active (not in Mixbench yet)');
 
   // One ? key for the panel: it explains the block the knobs are on (the screen's
   // tab, or the row last touched), so Pan is reachable too.
-  const learn = createLearnKey('preamp', { className: 'is-corner kr-learn' });
+  const learn = createLearnKey('preamp', { className: 'is-corner kp-learn' });
   let learnCard: LearnCardId = 'preamp';
   const aim = (id: LearnCardId): void => {
     if (id === learnCard) return;
@@ -240,48 +393,47 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     aim(card);
     followTab(ctx, group);
   };
+  d.add(learn, 14, 22, 'centre');
 
   let sel = store.get().ui.selected;
-  const rows = div('kr-rows', root);
+  const K = LEFT.knobs;
+  // Readout offsets from the knob's box: value line under the sub-label.
+  const ro = (): [number, number, 'l'] => [44, 33, 'l'];
 
-  const gain = paramKnob(ctx, P.preampGain(sel), { label: 'Gain', onTouch: touch('gain', 'preamp') });
-  const rGain = knobRow(rows, { knob: gain, lamps: [['Pk', 'Peak: input reached -3 dBFS']] });
-  const gainPk = rGain.lamps[0]!;
+  const gain = d.knob(paramKnob(ctx, P.preampGain(sel), { size: PANEL_KNOB_PX, onTouch: touch('gain', 'preamp') }), ...K.gain, PANEL_KNOB_PX, ro());
+  labelRight(d, K.gain, 'Preamp', 'Gain');
+  d.text('cap', 'Pk', 22, 58, 'middle');
+  const gainPk = d.led(22, 65, 'Peak: input reached -3 dBFS');
 
-  const hpf = paramKnob(ctx, P.hpfFreq(sel), { label: 'HPF', onTouch: touch('hpf', 'hpf') });
   const hpfIn = paramKey(ctx, P.hpfOn(sel), { ariaLabel: 'HPF in', onTouch: touch('hpf', 'hpf') });
-  knobRow(rows, { knob: hpf, key: hpfIn });
+  captionedKey(d, hpfIn.button, 'In', ...LEFT.keys.hpf);
+  const hpf = d.knob(paramKnob(ctx, P.hpfFreq(sel), { size: PANEL_KNOB_PX, onTouch: touch('hpf', 'hpf') }), ...K.hpf, PANEL_KNOB_PX, ro());
+  labelRight(d, K.hpf, 'HPF', 'Freq');
 
-  const gate = paramKnob(ctx, P.gateThreshold(sel), { label: 'Gate Thr', onTouch: touch('gate', 'gate') });
   const gateIn = paramKey(ctx, P.gateOn(sel), { ariaLabel: 'Gate in', onTouch: touch('gate', 'gate') });
-  const rGate = knobRow(rows, { knob: gate, key: gateIn, lamps: [['GR', 'Gate open (green) or closed (red)']] });
-  const gateLed = rGate.lamps[0]!;
+  captionedKey(d, gateIn.button, 'In', ...LEFT.keys.gate);
+  const gate = d.knob(paramKnob(ctx, P.gateThreshold(sel), { size: PANEL_KNOB_PX, onTouch: touch('gate', 'gate') }), ...K.gate, PANEL_KNOB_PX, ro());
+  labelRight(d, K.gate, 'Gate', 'Thres');
+  const gateLed = d.led(154, 189.5, 'Gate open (green) or closed (red)');
+  d.text('gr', 'GR', 159, 193);
 
-  const comp = paramKnob(ctx, P.compThreshold(sel), { label: 'Comp Thr', onTouch: touch('comp', 'comp') });
   const compIn = paramKey(ctx, P.compOn(sel), { ariaLabel: 'Compressor in', onTouch: touch('comp', 'comp') });
-  const rComp = knobRow(rows, {
-    knob: comp,
-    key: compIn,
-    lamps: [
-      ['GR', 'Compressor gain reduction'],
-      ['Pk', 'Peak: compressor input reached -3 dBFS'],
-    ],
-  });
-  const compLed = rComp.lamps[0]!;
-  const compPk = rComp.lamps[1]!;
+  captionedKey(d, compIn.button, 'In', ...LEFT.keys.comp);
+  const comp = d.knob(paramKnob(ctx, P.compThreshold(sel), { size: PANEL_KNOB_PX, onTouch: touch('comp', 'comp') }), ...K.comp, PANEL_KNOB_PX, ro());
+  labelRight(d, K.comp, 'Comp', 'Thres');
+  const compLed = d.led(166, 251.5, 'Compressor gain reduction');
+  d.text('gr', 'GR', 171, 255);
+  d.text('cap', 'Pk', 80, 266, 'end');
+  const compPk = d.led(86, 262, 'Peak: compressor input reached -3 dBFS');
 
-  const pan = paramKnob(ctx, panDesc(sel), { label: 'Pan', onTouch: () => aim('pan') });
-  const rPan = knobRow(rows, {
-    knob: pan,
-    lamps: [
-      ['L', 'Panned left'],
-      ['R', 'Panned right'],
-    ],
-  });
-  const panL = rPan.lamps[0]!;
-  const panR = rPan.lamps[1]!;
-
-  root.appendChild(learn);
+  // Pan: a small arch of three lights over the knob, L and R beside it.
+  const panL = d.led(123, 279, 'Panned left');
+  const panC = d.led(131, 279, 'Centred');
+  const panR = d.led(139, 279, 'Panned right');
+  d.text('cap', 'L', 104, 293, 'middle');
+  d.text('cap', 'R', 158, 293, 'middle');
+  const pan = d.knob(paramKnob(ctx, panDesc(sel), { size: PAN_KNOB_PX, onTouch: () => aim('pan') }), ...K.pan, PAN_KNOB_PX, [38, 40, 'l']);
+  d.text('name', 'Pan', 131, 334, 'middle');
 
   const knobs = [gain, hpf, gate, comp, pan];
   const keys = [hpfIn, gateIn, compIn];
@@ -298,7 +450,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   };
 
   let tabShown: ScreenTab | null = null;
-  let panShown = 0;
+  let panShown = NaN;
   const render = (st: Readonly<AppState>): void => {
     if (st.ui.selected !== sel) {
       sel = st.ui.selected;
@@ -316,12 +468,14 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
       panShown = p;
       panL.classList.toggle('is-on', p < -0.001);
       panR.classList.toggle('is-on', p > 0.001);
+      panC.classList.toggle('is-on', Math.abs(p) <= 0.001);
       panL.style.setProperty('--lvl', String(Math.min(1, -p)));
       panR.style.setProperty('--lvl', String(Math.min(1, p)));
     }
   };
   render(store.get());
   store.subscribe(render);
+  fitToHost(host, d);
 
   // ---- Lamps from live meters: one rAF loop ----
   let gateShown = '';
@@ -361,35 +515,54 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   onFrame(tick);
 }
 
-// ---- Right panel: PEQ In beside Width, Freq / Gain under it, band keys in a column ----------
+// ---- Right panel: PEQ In, Width / Freq / Gain stepping down to the left, band keys at the right ----
+
+const RIGHT = {
+  w: 200,
+  frame: 'M0 4 C 28 4, 40 10, 68 10 L 186 10 Q 198 10 198 22 L 198 236 L 120 328 Q 115 335 106 335 L 0 335',
+  bridge: 'M124 52 C 128 84, 130 112, 128 140 C 126 172, 112 200, 104 228',
+  // Band key column links, PEQ In key to the bar, and the EQ corner bracket.
+  lines: ['M172 60 V 78 M174 122 V 140 M172 184 Q 172 196 166 204', 'M53 98 H 128'],
+  extra: '<path class="kp-frame" d="M84 278 V 298 Q 84 308 94 308 H 124"/>',
+  knobs: { width: [124, 52], freq: [128, 140], gain: [104, 228] },
+  /** HF at the top, LF stepped down and to the left, as on the desk. */
+  bands: { 3: [172, 48], 2: [174, 110], 1: [172, 172], 0: [160, 232] },
+} as const;
+
+/** Name left of a right-panel knob, underlined back to the knob; the value reads under it. */
+function labelLeft(d: Drawing, [cx, cy]: readonly [number, number], name: string): void {
+  d.text('name', name, cx - 23, cy - 4, 'end').classList.add('kp-ul-r');
+}
 
 export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
   const { store } = ctx;
   host.innerHTML = '';
-  const root = div('kpanel eqpanel', host);
-  root.dataset['testid'] = 'eq-panel';
+  const d = new Drawing(host, RIGHT.w, RIGHT);
+  d.root.classList.add('eqpanel');
+  d.root.dataset['testid'] = 'eq-panel';
 
   let sel = store.get().ui.selected;
   let band: Band = 1; // LM: the band most often reached for first
   const touch = (): void => followTab(ctx, 'peq');
+  const K = RIGHT.knobs;
+  const ro: [number, number, 'r'] = [46, 20, 'r'];
 
-  const body = div('kr-body', root);
-  const rows = div('kr-rows', body);
   const peqIn = paramKey(ctx, P.peqOn(sel), { ariaLabel: 'PEQ in', onTouch: touch });
-  const width = paramKnob(ctx, P.peqQ(sel, band), { label: 'Width', onTouch: touch });
-  const freq = paramKnob(ctx, P.peqFreq(sel, band), { label: 'Freq', onTouch: touch });
-  const gain = paramKnob(ctx, P.peqGain(sel, band), { label: 'Gain', onTouch: touch });
-  knobRow(rows, { knob: width, key: peqIn, keyCaption: 'PEQ' });
-  knobRow(rows, { knob: freq });
-  knobRow(rows, { knob: gain });
+  captionedKey(d, peqIn.button, 'In', 40, 98);
+  const width = d.knob(paramKnob(ctx, P.peqQ(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.width, PANEL_KNOB_PX, ro);
+  labelLeft(d, K.width, 'Width');
+  const freq = d.knob(paramKnob(ctx, P.peqFreq(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.freq, PANEL_KNOB_PX, ro);
+  labelLeft(d, K.freq, 'Freq');
+  const gain = d.knob(paramKnob(ctx, P.peqGain(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.gain, PANEL_KNOB_PX, ro);
+  labelLeft(d, K.gain, 'Gain');
+  d.text('cap', 'Pk', 56, 258, 'middle');
+  const gainPk = d.led(56, 265, 'Peak: PEQ output reached -3 dBFS');
 
-  // Band keys in a column beside the knobs, HF at the top as on the desk.
-  const keyCol = div('kr-bands', body);
   const bandKeys: Button[] = BANDS.map((b) =>
-    createButton(P.BAND_NAMES[b], {
+    createButton('', {
       variant: 'plain',
       toggle: true,
-      className: 'ep-band',
+      className: 'ep-band kp-key',
       ariaLabel: `${P.BAND_NAMES[b]} band`,
       onClick: () => {
         band = b;
@@ -398,13 +571,13 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
       },
     }),
   );
-  bandKeys.forEach((k, i) => {
-    k.el.style.setProperty('--band', P.bandColor(i));
-    k.el.dataset['band'] = String(i);
-  });
-  for (const b of [...BANDS].reverse()) keyCol.appendChild(bandKeys[b]!.el);
-
-  root.appendChild(createLearnKey('peq', { className: 'is-corner kr-learn' }));
+  for (const b of [...BANDS].reverse()) {
+    bandKeys[b]!.el.dataset['band'] = String(b);
+    const [x, y] = RIGHT.bands[b];
+    captionedKey(d, bandKeys[b]!, P.BAND_NAMES[b], x, y, 30, 22);
+  }
+  d.text('eq', 'EQ', 96, 301);
+  d.add(createLearnKey('peq', { className: 'is-corner kp-learn' }), 14, 324, 'centre');
 
   const rebind = (): void => {
     width.bind(P.peqQ(sel, band));
@@ -412,7 +585,6 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
     gain.bind(P.peqGain(sel, band));
     peqIn.bind(P.peqOn(sel));
     bandKeys.forEach((k, i) => k.setActive(i === band));
-    root.style.setProperty('--band', P.bandColor(band));
   };
 
   let shownType = '';
@@ -435,4 +607,18 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
   rebind();
   render(store.get());
   store.subscribe(render);
+  fitToHost(host, d);
+
+  // Pk lamp: the PEQ's output is the compressor's input (the chain runs PEQ then Comp).
+  let pkShown = false;
+  onFrame(() => {
+    const st = store.get();
+    if (st.ui.viewMode === 'mix') return;
+    const m = ctx.engine.meters.channels[st.ui.selected];
+    const pk = !!m && m.compInDb >= PK_DBFS;
+    if (pk !== pkShown) {
+      pkShown = pk;
+      gainPk.classList.toggle('is-pk', pk);
+    }
+  });
 }
