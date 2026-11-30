@@ -182,3 +182,7 @@
   .course-live { padding: 5px 12px 6px; gap: 5px; }
 }
 .course-foot .course-key.cbtn { padding: 0 7px; }
+
+.course-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.course-link:hover { color: var(--text); }
+.course-link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }

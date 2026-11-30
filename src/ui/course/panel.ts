@@ -225,7 +225,7 @@ export function createPanel(h: PanelHandlers): PanelView {
       intro.innerHTML = '';
       lesson.intro.split('\n').forEach((line, i) => {
         if (i > 0) intro.appendChild(el('br'));
-        intro.appendChild(document.createTextNode(line));
+        appendWithLinks(intro, line);
       });
       taskText.textContent = m.task;
 
@@ -273,4 +273,22 @@ export function createPanel(h: PanelHandlers): PanelView {
       tab.hidden = !collapsed;
     },
   };
+}
+
+/** Text with [label](https://...) links; links open in a new tab. */
+function appendWithLinks(host: HTMLElement, text: string): void {
+  const re = /\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g;
+  let last = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) host.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const a = document.createElement('a');
+    a.href = m[2]!;
+    a.textContent = m[1]!;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.className = 'course-link';
+    host.appendChild(a);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) host.appendChild(document.createTextNode(text.slice(last)));
 }

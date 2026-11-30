@@ -188,6 +188,25 @@ const readTheMeters: Lesson = {
 
 // ---- Level 2: Beginner --------------------------------------------------------
 
+/** A free multitrack from the Cambridge MT library (education use only). Linked, never rehosted. */
+export const PRACTICE_SONG_URL = 'https://multitracks.cambridge-mt.com/BillyMorganAndFriends_Nowhere.zip';
+
+const getASong: Lesson = {
+  id: 'l2-get-song',
+  level: 2,
+  title: 'Get a practice song',
+  intro: `Practise on a real band recording: [download "Nowhere"](${PRACTICE_SONG_URL}) (33 MB, free for education).\nOpen Songs, press Load song and pick the zip. No need to unzip.\nEach track lands on its channel: Kick, Snare, Bass, VOX 1.`,
+  task: 'Download the zip, load it with Songs, then press Play.',
+  needsSong: true,
+  learnCards: ['layers'],
+  check(state) {
+    const stems = state.mix.channels.filter((c) => c.source === 'stem').length;
+    if (stems < 5) return { done: false, hint: 'Open Songs, press Load song and pick the zip.' };
+    if (!state.transport.playing) return { done: false, hint: 'Press Play.' };
+    return { done: true };
+  },
+};
+
 const setGain: Lesson = {
   id: 'l2-set-gain',
   level: 2,
@@ -279,7 +298,7 @@ const gainVsFader: Lesson = {
   },
 };
 
-export const LESSONS: readonly Lesson[] = [findYourWay, fadersAndMute, listenToOne, readTheMeters, setGain, gainTheBand, hpfOnVocals, gainVsFader];
+export const LESSONS: readonly Lesson[] = [findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader];
 
 export function lessonsOf(level: number): Lesson[] {
   return LESSONS.filter((l) => l.level === level);
