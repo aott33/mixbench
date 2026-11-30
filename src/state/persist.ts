@@ -22,7 +22,7 @@ export interface SavedMix {
   ui: SavedUi;
 }
 
-const TABS: readonly ScreenTab[] = ['preamp', 'hpf', 'gate', 'peq', 'comp', 'library'];
+const TABS: readonly ScreenTab[] = ['preamp', 'hpf', 'gate', 'peq', 'comp', 'overview', 'library'];
 
 /** The document written to storage. */
 export function snapshot(state: Readonly<AppState>, opts: ExportOptions = {}): SavedMix {

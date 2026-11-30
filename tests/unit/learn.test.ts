@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEARN_CARDS, LEARN_LINE_MAX, getLearnCard } from '../../src/learn/cards';
 
-const IDS = ['preamp', 'hpf', 'gate', 'peq', 'comp', 'fader', 'pan', 'mute', 'pafl', 'mainlr', 'meters', 'layers', 'setup-layers'];
+const IDS = ['preamp', 'hpf', 'gate', 'peq', 'comp', 'overview', 'fader', 'pan', 'mute', 'pafl', 'mainlr', 'meters', 'layers', 'setup-layers'];
 const FIELDS = ['title', 'what', 'why', 'start', 'mistake'] as const;
 
 describe('learn cards', () => {

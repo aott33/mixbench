@@ -45,7 +45,7 @@ test('no native tooltips on any page, dialog, pop-up or panel', async ({ page })
   await page.locator('.welcome-close').click();
   await loadStems(page);
 
-  for (const key of ['q', 'w', 'e', 'r', 't']) {
+  for (const key of ['q', 'w', 'e', 'r', 't', 'o']) {
     await page.keyboard.press(key);
     expect(await tooltipCount(page), `page ${key}`).toBe(0);
   }

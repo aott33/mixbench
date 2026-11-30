@@ -12,6 +12,7 @@ const TAB_KEYS: Record<string, ScreenTab> = {
   e: 'gate',
   r: 'peq',
   t: 'comp',
+  o: 'overview',
 };
 
 function isTextTarget(t: EventTarget | null): boolean {

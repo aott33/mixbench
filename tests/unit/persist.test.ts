@@ -55,6 +55,20 @@ describe('snapshot / restore', () => {
     expect(res.state.mix.channels[0]!.stereo).toBe(true);
     expect(res.missingStems).toEqual([]);
   });
+  it('keeps the overview page and still loads saves from before it existed', () => {
+    const st = richState();
+    st.ui.tab = 'overview';
+    const doc = JSON.parse(JSON.stringify(snapshot(st))) as SavedMix;
+    expect(doc.ui.tab).toBe('overview');
+    expect(restore(doc, defaultAppState(), []).state.ui.tab).toBe('overview');
+    // An older save: the ui block names a page from before the overview, or none at all.
+    const old = JSON.parse(JSON.stringify(snapshot(richState()))) as Record<string, unknown>;
+    expect(restore(old, defaultAppState(), []).state.ui.tab).toBe('comp');
+    old['ui'] = { selected: 5, layer: 1 };
+    expect(restore(old, defaultAppState(), []).state.ui).toMatchObject({ selected: 5, layer: 1, tab: 'preamp' });
+    delete old['ui'];
+    expect(restore(old, defaultAppState(), []).state.ui.tab).toBe('preamp');
+  });
   it('ignores bad ui fields and clamps values', () => {
     const doc = snapshot(richState()) as unknown as Record<string, unknown>;
     doc['ui'] = { selected: 999, layer: -1, tab: 'nope', viewMode: 'huge' };
@@ -108,6 +122,10 @@ describe('installAutosave', () => {
     h.tick();
     expect(h.writes).toHaveLength(2);
     expect(h.writes[1]!.ui.tab).toBe('peq');
+    h.store.update((d) => (d.ui.tab = 'overview'));
+    h.tick();
+    expect(h.writes).toHaveLength(3);
+    expect(h.writes[2]!.ui.tab).toBe('overview');
     h.store.update((d) => (d.ui.rta = false));
     expect(h.auto.flush()).toBe(false);
   });

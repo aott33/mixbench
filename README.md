@@ -43,6 +43,7 @@ Audio stays on your computer. Nothing is uploaded.
 - Assignable layers: Setup > Layers puts any channel (or none) on any strip of layers A to F.
 - Selected-channel screen: Preamp, HPF, Gate, 4-band PEQ with RTA, Compressor with GR meter.
 - Side-chain filters on the Gate (HPF, LPF) and Comp (HPF), and a Mix control for parallel compression.
+- Processing overview (O): 8 channels of a bank side by side; touch a block to open that channel's page.
 - Copy / Paste / Reset, mute groups, desk presets, undo.
 - Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
 - Transport with loop and scrubber. Test signals when you have no stems.
@@ -64,6 +65,7 @@ Press `?` in the app for the full list.
 | , . | Sel previous / next strip |
 | [ ] | Previous / next layer |
 | Q W E R T | Preamp, HPF, Gate, PEQ, Comp |
+| O | Overview: 8 channels of the bank |
 | M, S | Mute, PAFL the selected channel |
 | Space | Play / pause |
 | V | Next view mode |

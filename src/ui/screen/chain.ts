@@ -9,6 +9,7 @@ import { Canvas2D, cssVar, freqToX, valToX, valToY } from './graph';
 import { el } from './common';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import { gateTransfer } from './tab-gate';
+import { bankOf, bankSlots, layerName, layerRangeLabel } from '../../state/layers';
 
 export interface ChainBlockDef {
   id: ChainBlockId;
@@ -19,10 +20,11 @@ export interface ChainBlockDef {
   key?: string;
 }
 
-export type ChainBlockId = 'name' | 'source' | 'hpf' | 'gate' | 'insert' | 'peq' | 'comp' | 'pan';
+export type ChainBlockId = 'overview' | 'name' | 'source' | 'hpf' | 'gate' | 'insert' | 'peq' | 'comp' | 'pan';
 
-/** Blocks in signal order. Keys Q W E R T mirror the page keys. */
+/** The overview key, then the blocks in signal order. Keys O and Q W E R T mirror the page keys. */
 export const CHAIN_BLOCKS: readonly ChainBlockDef[] = [
+  { id: 'overview', label: 'Overview', tab: 'overview', key: 'O' },
   { id: 'name', label: 'Name', tab: 'preamp' },
   { id: 'source', label: 'Local', tab: 'preamp', key: 'Q' },
   { id: 'hpf', label: 'HPF', tab: 'hpf', key: 'W' },
@@ -42,6 +44,7 @@ export function chainBlockForTab(tab: ScreenTab): ChainBlockId | null {
     case 'gate':
     case 'peq':
     case 'comp':
+    case 'overview':
       return tab;
     case 'library':
       return null;
@@ -160,7 +163,7 @@ export function createChain(ctx: UiContext): Chain {
         }
       }
       val = el('span', 'chain-val', head);
-      if (def.id !== 'insert') {
+      if (def.id !== 'insert' && def.id !== 'overview') {
         const wrap = el('span', 'chain-thumb', btn);
         thumb = new Canvas2D(wrap, 'chain-canvas');
       }
@@ -421,6 +424,11 @@ export function createChain(ctx: UiContext): Chain {
       b('pan').val!.textContent = 'MainLR';
       for (const blk of blocks.values()) blk.btn.classList.toggle('is-out', chainBlockOut(c, blk.def.id));
     }
+    // Overview key: the bank it would show ("A 1-8").
+    const ref = bankOf(state.mix.layers, state.ui.layer, c.id);
+    const bank = `${layerName(ref.layer)} ${layerRangeLabel(bankSlots(state.mix.layers, ref))}`;
+    const ov = b('overview').val!;
+    if (ov.textContent !== bank) ov.textContent = bank;
     const ak = `${state.ui.tab}|${state.ui.screen}`;
     if (ak !== activeKey) {
       activeKey = ak;
