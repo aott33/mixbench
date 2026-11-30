@@ -77,18 +77,19 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
   const pageName = el('div', 'scr-page', title);
   pageName.dataset['testid'] = 'screen-page';
   // Current / Next scene once scenes exist; until then the loaded file name.
+  // Children are swapped, not hidden, so the bar's text is exactly what shows.
   const scenesBar = el('div', 'scr-scenes', title);
   scenesBar.dataset['testid'] = 'screen-scenes';
   const sceneSpan = (label: string): HTMLElement => {
-    const wrap = el('span', 'scr-scene', scenesBar);
-    el('span', 'scr-scene-k', wrap).textContent = `${label} `;
+    const wrap = el('span', 'scr-scene');
+    el('span', 'scr-scene-k', wrap).textContent = label;
     return el('span', 'scr-scene-v', wrap);
   };
   const curScene = sceneSpan('Current');
   curScene.dataset['testid'] = 'scene-current';
   const nextScene = sceneSpan('Next');
   nextScene.dataset['testid'] = 'scene-next';
-  const fileName = el('span', 'scr-file', scenesBar);
+  const fileName = el('span', 'scr-file');
   fileName.dataset['testid'] = 'screen-file';
   let scenesKey = '';
   function updateScenes(state: Readonly<AppState>): void {
@@ -98,17 +99,17 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     const key = t ? `${t.current}|${t.next}|${t.changed}` : `f|${file}`;
     if (key === scenesKey) return;
     scenesKey = key;
-    for (const n of [curScene.parentElement, nextScene.parentElement]) if (n) n.hidden = !t;
-    fileName.hidden = !!t;
-    fileName.textContent = file;
     if (t) {
       curScene.textContent = t.changed ? `${t.current} •` : t.current;
       curScene.classList.toggle('is-changed', t.changed);
       nextScene.textContent = t.next;
+      scenesBar.replaceChildren(curScene.parentElement!, nextScene.parentElement!);
+    } else {
+      fileName.textContent = file;
+      scenesBar.replaceChildren(fileName);
     }
   }
   const mixTab = el('div', 'scr-mix', title);
-  mixTab.title = 'Mix: Main LR';
   const mixKind = el('span', 'scr-mix-kind', mixTab);
   mixKind.textContent = 'Main';
   const mixName = el('span', 'scr-mix-name', mixTab);
@@ -125,7 +126,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     chTab.style.setProperty('--ch', c.color);
     chName.textContent = c.name;
     chNum.textContent = `${c.id + 1}${c.stereo ? ' ST' : ''}`;
-    chTab.title = `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`;
+    chTab.setAttribute('aria-label', `Channel ${c.id + 1}: ${c.name}${c.stemId ? ` (${c.stemId})` : ''}`);
     pageName.textContent = page;
   }
 

@@ -257,6 +257,12 @@ test('Copy + Sel, Paste + Sel copies processing between channels (not name, sour
   expect((await state(page)).ui.selected).toBe(7);
   expect((await ch(page, 7)).preamp.gainDb).toBe(0);
   // Paste with an empty clipboard tells the user (fresh page).
+  // Fresh page: the autosaved mix and the kept song would otherwise come back.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+    return caches.delete('mixbench-last-song-v1');
+  });
   await page.reload();
   await page.locator('.welcome-close').click();
   await page.getByTestId('key-paste').click();
@@ -329,6 +335,12 @@ test('desk-lights meter style hides the bars, colours the signal LED by level an
   await page.keyboard.press('v'); // back to balanced
 
   // Remembered per viewer; the More menu toggles it back.
+  // Fresh page: the autosaved mix and the kept song would otherwise come back.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+    return caches.delete('mixbench-last-song-v1');
+  });
   await page.reload();
   await page.locator('.welcome-close').click();
   await expect(page.locator('.surface')).toHaveClass(/meters-desk/);

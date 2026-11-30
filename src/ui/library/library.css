@@ -80,9 +80,10 @@
 .cp-lib { --ctl-h: var(--ctl-h-row); }
 .cp-lib .cbtn { flex: 1 1 auto; padding: 0 6px; }
 
-/* "Lib" key in a block head: same quiet look as Reset. */
+/* "Lib" key in a block head: same quiet look as Reset. The PEQ side column is
+   narrow, so there Lib sits above Reset. */
 .blk-lib { padding: 0 6px; }
-.peq-reset .blk-lib { margin-right: 4px; }
+.peq-side .peq-reset { flex-direction: column; align-items: center; gap: 4px; }
 
 @media (max-height: 820px) {
   .lib-list, .lib-empty { height: 290px; }

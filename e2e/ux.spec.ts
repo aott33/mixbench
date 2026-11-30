@@ -280,6 +280,12 @@ test('export then import round trip, with missing-stem notice and a single undo 
   await expect.poll(async () => (await ch(page, 3)).name).toBe('Keys');
 
   // Import in a fresh page: the stem is not loaded, so the user is told which file to load.
+  // Fresh page: the autosaved mix and the kept song would otherwise come back.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+    return caches.delete('mixbench-last-song-v1');
+  });
   await page.reload();
   await page.locator('.welcome-close').click();
   await page.getByTestId('import-file').setInputFiles({ name: 'mix.json', mimeType: 'application/json', buffer: Buffer.from(text) });

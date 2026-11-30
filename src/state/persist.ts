@@ -5,7 +5,7 @@ import { defaultChannel, VIEW_MODES, type AppState, type MixState, type ScreenTa
 import { defaultLayers } from './layers';
 import { exportMix, importMix, type ExportOptions, type ImportResult, type LoadedStem, type MixFile } from './serialize';
 import { applyPreset, WORSHIP_24 } from './presets';
-import { KEYS, readJson, writeJson } from './storage';
+import { KEYS, PREFIX, writeJson } from './storage';
 import { diffPaths } from './store';
 
 export const SAVED_MIX_VERSION = 1;
@@ -54,9 +54,22 @@ export function restore(raw: unknown, current: Readonly<AppState>, loadedStems: 
   return res;
 }
 
+/** Returned by readSavedMix for a save that is not even JSON; restore() rejects it like any bad document. */
+export const UNREADABLE = 'unreadable';
+
 /** The saved mix in storage, or null when there is none. Does not validate. */
 export function readSavedMix(): unknown {
-  return readJson<unknown>(KEYS.mix, null);
+  try {
+    const raw = localStorage.getItem(PREFIX + KEYS.mix);
+    if (raw === null) return null;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return UNREADABLE;
+    }
+  } catch {
+    return null;
+  }
 }
 
 export function writeSavedMix(doc: SavedMix): boolean {

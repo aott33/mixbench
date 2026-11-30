@@ -151,6 +151,12 @@ test('progress persists across a reload and can be reset', async ({ page }) => {
   await expect(page.getByTestId('course-step-l1-pafl')).not.toHaveClass(/is-done/);
   await expect(page.getByTestId('course-level-name')).toHaveText('Newcomer 2/4');
 
+  // Fresh page: the autosaved mix and the kept song would otherwise come back.
+  await page.evaluate(() => {
+    (window as unknown as { __foh: { autosave: { stop(): void } } }).__foh.autosave.stop();
+    localStorage.removeItem('mixbench.mix.v1');
+    return caches.delete('mixbench-last-song-v1');
+  });
   await page.reload();
   await page.locator('.welcome-close').click();
   await page.getByTestId('learn-open').click();

@@ -90,5 +90,4 @@
 
 /* Title bar: Current / Next. */
 .scr-scene-v { color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-.scr-scene { display: inline-flex; min-width: 0; white-space: nowrap; }
-.scr-scene[hidden], .scr-file[hidden] { display: none; }
+.scr-scene { display: inline-flex; gap: 5px; min-width: 0; white-space: nowrap; }

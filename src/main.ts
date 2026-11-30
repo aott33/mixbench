@@ -60,11 +60,14 @@ const TEST_NAMES = { pink: 'Pink', sine: 'Sine 1k', sweep: 'Sweep' } as const;
 /** Stems the engine has decoded in this session (id -> info), for import matching and exports. */
 const loadedStems = new Map<string, StemInfo>();
 
-/** Channels waiting for a stem by file name (set by a mix import before the audio was loaded). */
-function pendingChannelFor(draft: AppState, fileName: string, newIds: ReadonlySet<string>): number {
+/**
+ * Channel waiting for a stem by file name (set by a mix import or the restored
+ * mix before the audio was loaded). `taken` holds channels given a stem in this load.
+ */
+function pendingChannelFor(draft: AppState, fileName: string, taken: ReadonlySet<number>): number {
   const lower = fileName.toLowerCase();
   return draft.mix.channels.findIndex(
-    (c) => c.source === 'stem' && !!c.stemId && !newIds.has(c.stemId) && !loadedStems.has(c.stemId) && c.stemId.toLowerCase() === lower,
+    (c) => c.source === 'stem' && !!c.stemId && !taken.has(c.id) && !loadedStems.has(c.stemId) && c.stemId.toLowerCase() === lower,
   );
 }
 
@@ -116,10 +119,12 @@ const ctx: UiContext = {
           // to the channel whose name fits the file (Kick -> "Kick"), then to
           // empty channels; on a blank desk that is plain filename order.
           const rest: StemInfo[] = [];
+          const taken = new Set<number>();
           for (const s of stems) {
-            const i = pendingChannelFor(d, s.fileName, newIds);
+            const i = pendingChannelFor(d, s.fileName, taken);
             const ch = i >= 0 ? d.mix.channels[i] : undefined;
             if (ch) {
+              taken.add(ch.id);
               ch.stemId = s.id;
               ch.stereo = s.channels === 2;
               if (ch.fader === 0) ch.fader = 0.75;
