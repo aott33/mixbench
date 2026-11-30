@@ -8,6 +8,7 @@ import { toast } from '../toast';
 import { downloadJson } from '../surface/topbar';
 import { openSongsDialog } from '../songs';
 import { blockedReason } from '../../scenarios/controller';
+import { emitLessonEvent } from '../../course/signals';
 
 /** Snapshot / recall plumbing from main.ts (it knows the engine's stem names). */
 export interface SceneIo {
@@ -66,6 +67,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
       const res = io.recall(scene.mix);
       store.update((d) => (d.mix = res.state.mix), { coalesce: false });
       list.setCurrent(id);
+      emitLessonEvent({ type: 'scene-recall', id, name: scene.name });
       toast(`Recalled ${scene.name}`, { variant: 'success', duration: 2500, id: 'scene' });
       for (const w of res.warnings) toast(w, { variant: 'info', duration: 8000 });
       if (res.missingStems.length > 0) {
@@ -87,6 +89,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
       toast(`Scene list is full (${MAX_SCENES}). Delete one first.`, { variant: 'error' });
       return null;
     }
+    emitLessonEvent({ type: 'scene-store', id: scene.id, name: scene.name });
     toast(`Stored ${scene.name}`, { variant: 'success', duration: 2500, id: 'scene' });
     return scene;
   };
@@ -95,6 +98,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
     const scene = list.scenes.find((s) => s.id === id);
     if (!scene || blocked()) return;
     list.overwrite(id, io.snapshot());
+    emitLessonEvent({ type: 'scene-store', id, name: scene.name });
     toast(`Stored over ${scene.name}`, { variant: 'success', duration: 2500, id: 'scene' });
   };
 
@@ -141,6 +145,7 @@ export function createScenesController(ctx: UiContext, io: SceneIo, list = new S
       }
       const name = scenesFileName();
       downloadJson(name, exportScenes(list.scenes));
+      emitLessonEvent({ type: 'scene-export', names: list.scenes.map((sc) => sc.name) });
       toast(`Exported ${name}`, { variant: 'success' });
     },
     async importFile(file) {

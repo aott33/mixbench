@@ -245,7 +245,7 @@ mountHints(ctx);
 mountWelcome(root, ctx);
 mountSmallScreenNotice();
 mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
-mountCourse(root, ctx);
+mountCourse(root, ctx, { scenes: scenes.list });
 
 for (const [msg, o] of startupToasts) toast(msg, o);
 

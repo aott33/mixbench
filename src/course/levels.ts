@@ -7,6 +7,9 @@ import { PK_METER, type MeterHistory } from './monitor';
 import type { LearnCardId } from '../learn/cards';
 import type { ScenarioId } from '../scenarios/types';
 import { checkScenario, scenarioTarget, type ScenarioCheckCtx } from '../scenarios/checks';
+import type { Scene } from '../state/scenes';
+import type { LibraryEntry } from '../library/model';
+import { HAND_ON_LIMIT_S, type LessonStep, type StepContext, type StepInfo } from './steps';
 
 export interface LevelDef {
   level: number;
@@ -23,18 +26,38 @@ export const LEVELS: readonly LevelDef[] = [
   { level: 5, title: 'Master', summary: 'Later: a full Sunday run-through, scenes, libraries, training others.' },
 ];
 
+/** Read-only view of what lives outside the store: scenes and the user's library entries. */
+export interface DeskContext {
+  scenes: readonly Scene[];
+  currentSceneId: string | null;
+  /** User library entries (factory ones are never stored). */
+  library: readonly LibraryEntry[];
+}
+
 export interface LessonHistory {
   events: readonly LessonEvent[];
   /** Channel the lesson's setup picked (lesson 4), or null. */
   target: number | null;
   /** Level 3: the running scenario's check context; null until it starts. */
   scenario?: ScenarioCheckCtx | null;
+  /** The scenario the lesson runs now (its own, the blind pick, or a step's); null when none. */
+  scenarioId?: ScenarioId | null;
+  /** The engine finished preparing the running scenario (baked faults in place). */
+  scenarioReady?: boolean;
+  /** Lessons with steps: the run as the check sees it. */
+  step?: StepContext;
+  /** Scenes and library (N2). */
+  desk?: DeskContext;
 }
 
 export interface CheckResult {
   done: boolean;
   /** One line that moves the tech on. Shown after a while with no progress. */
   hint?: string;
+  /** Shown at once, with no hint delay (a timed event's cue, "Too slow that time..."). */
+  cue?: string;
+  /** Lessons with steps: where the run is. Filled by the course, not by checks. */
+  step?: StepInfo;
 }
 
 export interface Lesson {
@@ -54,6 +77,17 @@ export interface Lesson {
   hotChannel?: boolean;
   /** The lesson runs this practice scenario (Level 3); the course starts it on entry and ends it on exit. */
   scenario?: ScenarioId;
+  /**
+   * Blind lesson: the course picks one scenario from this pool on entry (and a new one on Reset lesson),
+   * never boomy-room. Use with `blind`.
+   */
+  scenarioPool?: readonly ScenarioId[];
+  /** Hide the scenario and every check hint except the wait lines ("Press Play.", "Keep playing..."). */
+  blind?: boolean;
+  /** Timed steps, run in order (src/course/steps.ts). Build the lesson with stepsLesson(). */
+  steps?: readonly LessonStep[];
+  /** Step setups hold the mix as a run-through: blocked actions say "Finish this part of the run first." */
+  runthrough?: boolean;
   check(state: Readonly<AppState>, meters: MeterHistory, history: LessonHistory): CheckResult;
 }
 
@@ -108,10 +142,11 @@ export function channelName(state: Readonly<AppState>, ch: number | null): strin
   return state.mix.channels[ch]?.name ?? `Ch ${ch + 1}`;
 }
 
-/** Task text with the target channel's name filled in. */
+/** Task text with the target channel's name filled in; a lesson with steps shows the current step's task. */
 export function lessonTask(lesson: Lesson, state: Readonly<AppState>, history?: LessonHistory): string {
   const target = lesson.hotChannel ? (history?.target ?? null) : (lesson.target?.(state) ?? null);
-  return lesson.task.split('{ch}').join(channelName(state, target)); // every {ch}, not just the first
+  const stepTask = lesson.steps && history?.step ? lesson.steps[history.step.index]?.task : undefined;
+  return (stepTask ?? lesson.task).split('{ch}').join(channelName(state, target)); // every {ch}, not just the first
 }
 
 const NO_SOURCE_HINT = 'Load a song or add test signals.';
@@ -303,13 +338,56 @@ const gainVsFader: Lesson = {
   },
 };
 
+// ---- Lessons with timed steps (src/course/steps.ts) ------------------------------
+
+/** The check of a lesson with steps: the current step's check while it is live. The course runs the steps. */
+export function stepsCheck(steps: readonly LessonStep[]): Lesson['check'] {
+  return (state, meters, history) => {
+    const run = history.step;
+    if (!run) return { done: false, hint: 'Preparing...' };
+    if (run.phase === 'complete') return { done: true };
+    if (run.phase === 'failed') return { done: false };
+    const step = steps[run.index];
+    if (!step) return { done: false };
+    if (run.phase === 'armed') return { done: false, cue: step.waitHint ?? 'Keep playing.' };
+    return step.check(state, meters, history);
+  };
+}
+
+/** A lesson run as timed steps. Its task shows the current step's task. */
+export function stepsLesson(l: Omit<Lesson, 'check' | 'steps'> & { steps: readonly LessonStep[] }): Lesson {
+  return { ...l, check: stepsCheck(l.steps) };
+}
+
+/**
+ * The blind fix step (Level 5 "Hand it on"): the clock starts when the picked scenario is ready, the check is
+ * the scenario's own, and on a time-out the run fails and the course names the problem. The fix ends the
+ * scenario and the user's mix comes back.
+ */
+export function blindFixStep(opts: { id?: string; label?: string; task: string; limitS?: number }): LessonStep {
+  return {
+    id: opts.id ?? 'blind-fix',
+    label: opts.label ?? 'Blind fix',
+    task: opts.task,
+    limitS: opts.limitS ?? HAND_ON_LIMIT_S,
+    when: (_s, _m, h) => !!h.scenario && !!h.scenarioId && h.scenarioReady !== false,
+    waitHint: 'Preparing...',
+    onMiss: 'fail',
+    finish: 'restore',
+    check(state, meters, history) {
+      if (!history.scenario || !history.scenarioId) return { done: false, hint: 'Preparing...' };
+      return checkScenario(history.scenarioId, state, meters, history.scenario);
+    },
+  };
+}
+
 // ---- Level 3: each lesson runs a practice scenario (src/scenarios/) ------------
 
-function scenarioLesson(l: Omit<Lesson, 'level' | 'needsSong' | 'check' | 'target'> & { scenario: ScenarioId }): Lesson {
+/** A lesson that runs one practice scenario; its check is the scenario's. Levels 3 and 4. */
+export function scenarioLesson(l: Omit<Lesson, 'needsSong' | 'check' | 'target'> & { scenario: ScenarioId }): Lesson {
   const id = l.scenario;
   return {
     ...l,
-    level: 3,
     needsSong: true,
     target: (state) => scenarioTarget(id, state),
     check(state, meters, history) {
@@ -320,6 +398,7 @@ function scenarioLesson(l: Omit<Lesson, 'level' | 'needsSong' | 'check' | 'targe
 }
 
 const boomyRoom = scenarioLesson({
+  level: 3,
   id: 'l3-boomy-room',
   scenario: 'boomy-room',
   title: 'Boomy room',
@@ -330,6 +409,7 @@ const boomyRoom = scenarioLesson({
 });
 
 const brightVocal = scenarioLesson({
+  level: 3,
   id: 'l3-bright-vocal',
   scenario: 'bright-vocal',
   title: 'Bright vocal',
@@ -340,6 +420,7 @@ const brightVocal = scenarioLesson({
 });
 
 const edgyNotes = scenarioLesson({
+  level: 3,
   id: 'l3-edgy-notes',
   scenario: 'edgy-notes',
   title: 'Edgy loud notes',
@@ -350,6 +431,7 @@ const edgyNotes = scenarioLesson({
 });
 
 const vocalLost = scenarioLesson({
+  level: 3,
   id: 'l3-vocal-lost',
   scenario: 'vocal-lost',
   title: 'Vocal gets lost',
@@ -360,6 +442,7 @@ const vocalLost = scenarioLesson({
 });
 
 const quietIntro = scenarioLesson({
+  level: 3,
   id: 'l3-quiet-intro',
   scenario: 'quiet-intro',
   title: 'Quiet intro',

@@ -15,7 +15,9 @@ export type LearnCardId =
   | 'meters'
   | 'layers'
   | 'setup-layers'
-  | 'fx';
+  | 'fx'
+  | 'scenes'
+  | 'library';
 
 export interface LearnCard {
   id: LearnCardId;
@@ -164,6 +166,26 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     why: 'A little reverb puts dry sources in a space and helps vocals sit in the mix.',
     start: 'Decay 1.5 to 2 s, Pre-delay 20 ms. Send vocals around -10 dB, then bring the FX fader up until you just hear it.',
     mistake: 'Too much reverb on everything, or on kick and bass. The mix gets washy. Mute FX between songs for talk.',
+  },
+  {
+    id: 'scenes',
+    title: 'Scenes',
+    how: 'Open the Scenes screen key. Up and Down select, Enter recalls, Ctrl+S stores over the current scene, N recalls the next.',
+    what: 'A scene stores the whole desk: faders, mutes, mute groups, processing, FX and layers. The list keeps up to 50.',
+    why: 'One scene per part of the service (walk-in, songs, talk) sets the desk in one press, in order.',
+    start: 'Set the desk for a part, press Store and Rename it. Use Up and Down to put the list in service order.',
+    mistake: 'Recalling a scene sets Gain too. After a soundcheck, store over the scene so the new gains are kept.',
+    more: 'Export all saves the list as a file; Import adds a file to the list, so a team can share scenes.',
+  },
+  {
+    id: 'library',
+    title: 'Library',
+    how: 'Press Library on the Preamp or HPF page for a whole channel, or Lib on the Gate, PEQ or Comp head for one block.',
+    what: 'A Channel entry keeps HPF, Gate, PEQ, Comp and pan. A Gate, PEQ or Comp entry keeps that block only.',
+    why: 'Set a good vocal chain once and recall it on any channel, any week, instead of starting from flat.',
+    start: 'Store new with a clear name. Recall onto a channel, then set Gain: Preamp is a Recall also item, off by default.',
+    mistake: 'Recalling and not checking Gain. Every voice and mic needs its own Gain, so the entry leaves it alone.',
+    more: 'Overwrite updates an entry after a change. Export and Import carry your entries to another browser.',
   },
 ];
 

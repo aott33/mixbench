@@ -6,6 +6,7 @@ import { el, key, openModal, type Modal } from '../songs/modal';
 import { toast } from '../toast';
 import { downloadJson } from '../surface/topbar';
 import { libraryStore, type LibraryStore } from '../../library/store';
+import { emitLessonEvent } from '../../course/signals';
 import { DEFAULT_RECALL_OPTIONS, KIND_NAME, type LibraryEntry, type LibraryKind, type RecallOptions } from '../../library/model';
 import { deleteEntry, exportLibrary, importLibraryText, libraryFileName, overwriteEntry, recallEntry, renameEntry, storeEntry } from '../../library/library';
 
@@ -182,6 +183,7 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
       const r = storeEntry(entries, kind, input.value, ch);
       save(r.entries);
       selectedId = r.entry.id;
+      emitLessonEvent({ type: 'lib-store', kind, entryId: r.entry.id, ch: channel });
       toast(`Stored ${r.entry.name}`, { variant: 'success' });
     } else if (mode === 'rename' && selectedId) {
       save(renameEntry(entries, selectedId, input.value));
@@ -210,6 +212,7 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
       const sel = selectedId ? lib.find(selectedId) : undefined;
       if (!ch || !sel || sel.factory) return;
       save(overwriteEntry(lib.get(), sel.id, ch));
+      emitLessonEvent({ type: 'lib-store', kind, entryId: sel.id, ch: channel });
       toast(`Overwrote ${sel.name} with ${chName()}`, { variant: 'success' });
       render();
     },
@@ -224,6 +227,7 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
     if (!entry || entry.kind !== kind) return;
     const opts = { ...recallOptions };
     ctx.store.update((d) => recallEntry(d, channel, entry, opts), { coalesce: false });
+    emitLessonEvent({ type: 'lib-recall', kind, entryId: entry.id, ch: channel, factory: !!entry.factory });
     toast(`Recalled ${entry.name} to ${chName()}`, { variant: 'success' });
     modal.close();
   };
@@ -256,6 +260,7 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
     onClick: () => {
       const name = libraryFileName();
       downloadJson(name, exportLibrary(lib.get()));
+      emitLessonEvent({ type: 'lib-export', entryIds: lib.get().map((e) => e.id) });
       toast(`Exported ${name}`, { variant: 'success' });
     },
   });
