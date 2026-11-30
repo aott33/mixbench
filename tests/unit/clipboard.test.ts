@@ -21,9 +21,9 @@ function dialledIn(id: number): ChannelState {
   ch.pafl = true;
   ch.preamp = { gainDb: 32, trimDb: -3, pad: true, polarity: true };
   ch.hpf = { on: true, freq: 110, slope: 24 };
-  ch.gate = { on: true, thresholdDb: -30, depthDb: 20, attackMs: 1, holdMs: 200, releaseMs: 300 };
+  ch.gate = { on: true, thresholdDb: -30, depthDb: 20, attackMs: 1, holdMs: 200, releaseMs: 300, scHpfOn: true, scHpfFreq: 250, scLpfOn: true, scLpfFreq: 6000 };
   ch.peq.bands[1] = { freq: 250, gainDb: -4, q: 2, type: 'bell' };
-  ch.comp = { on: true, thresholdDb: -10, ratio: 4, attackMs: 5, releaseMs: 120, makeupDb: 3, knee: 'hard', detector: 'rms' };
+  ch.comp = { on: true, thresholdDb: -10, ratio: 4, attackMs: 5, releaseMs: 120, makeupDb: 3, knee: 'hard', detector: 'rms', scHpfOn: true, scHpfFreq: 150, mix: 60 };
   ch.pan = -0.4;
   return ch;
 }

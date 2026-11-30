@@ -94,6 +94,21 @@ export function hpfFirstOrderHz(h: HpfState): number {
   return h.on && hpfDesign(h.slope).firstOrder ? h.freq : 0;
 }
 
+/** Side-chain HPF cutoff for the gate worklet; 0 = off (the kernel treats <= 20 Hz as off). */
+export function gateScHpfHz(g: GateState): number {
+  return g.scHpfOn ? g.scHpfFreq : 0;
+}
+
+/** Side-chain LPF cutoff for the gate worklet; 20 kHz = off. */
+export function gateScLpfHz(g: GateState): number {
+  return g.scLpfOn ? g.scLpfFreq : 20000;
+}
+
+/** Side-chain HPF cutoff for the compressor worklet; 0 = off. */
+export function compScHpfHz(c: CompState): number {
+  return c.scHpfOn ? c.scHpfFreq : 0;
+}
+
 export class ChannelStrip {
   readonly ctx: BaseAudioContext;
   readonly channels: 1 | 2;
@@ -265,8 +280,8 @@ export class ChannelStrip {
       params: {
         ...gate,
         thresholdDb: consoleToDbfs(gate.thresholdDb),
-        scHpfHz: 20,
-        scLpfHz: 20000,
+        scHpfHz: gateScHpfHz(gate),
+        scLpfHz: gateScLpfHz(gate),
         hpf1Hz: hpfFirstOrderHz(hpf),
       },
     };
@@ -278,7 +293,7 @@ export class ChannelStrip {
     if (!(this.comp instanceof AudioWorkletNode)) return;
     const msg: CompParamsMessage = {
       type: 'params',
-      params: { ...comp, thresholdDb: consoleToDbfs(comp.thresholdDb), scHpfHz: 20 },
+      params: { ...comp, thresholdDb: consoleToDbfs(comp.thresholdDb), scHpfHz: compScHpfHz(comp) },
     };
     this.comp.port.postMessage(msg);
   }
@@ -319,7 +334,11 @@ function gateEqual(a: GateState, b: GateState): boolean {
     a.depthDb === b.depthDb &&
     a.attackMs === b.attackMs &&
     a.holdMs === b.holdMs &&
-    a.releaseMs === b.releaseMs
+    a.releaseMs === b.releaseMs &&
+    a.scHpfOn === b.scHpfOn &&
+    a.scHpfFreq === b.scHpfFreq &&
+    a.scLpfOn === b.scLpfOn &&
+    a.scLpfFreq === b.scLpfFreq
   );
 }
 
@@ -332,6 +351,9 @@ function compEqual(a: CompState, b: CompState): boolean {
     a.releaseMs === b.releaseMs &&
     a.makeupDb === b.makeupDb &&
     a.knee === b.knee &&
-    a.detector === b.detector
+    a.detector === b.detector &&
+    a.scHpfOn === b.scHpfOn &&
+    a.scHpfFreq === b.scHpfFreq &&
+    a.mix === b.mix
   );
 }

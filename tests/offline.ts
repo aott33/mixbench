@@ -122,8 +122,7 @@ export async function runDspChecks(): Promise<Record<string, number>> {
     configure: (ch) => {
       ch.comp = {
         on: true, thresholdDb: -2, ratio: 4, attackMs: 1, releaseMs: 100,
-        makeupDb: 0, knee: 'hard', detector: 'peak',
-      };
+        makeupDb: 0, knee: 'hard', detector: 'peak', scHpfOn: false, scHpfFreq: 100, mix: 100 };
     },
   });
   r.compReductionDb = -6 - compOut;
@@ -134,8 +133,7 @@ export async function runDspChecks(): Promise<Record<string, number>> {
     configure: (ch) => {
       ch.comp = {
         on: true, thresholdDb: -2, ratio: 4, attackMs: 1, releaseMs: 100,
-        makeupDb: 6, knee: 'hard', detector: 'peak',
-      };
+        makeupDb: 6, knee: 'hard', detector: 'peak', scHpfOn: false, scHpfFreq: 100, mix: 100 };
     },
   });
   r.compMakeupDeltaDb = compMakeup - compOut;
@@ -143,7 +141,7 @@ export async function runDspChecks(): Promise<Record<string, number>> {
   // Gate threshold is console units too: -30 (= -48 dBFS) closes on a -60 dBFS tone
   // (40 dB depth) and passes a -40 dBFS tone at unity.
   const gateCfg = (ch: ChannelState) => {
-    ch.gate = { on: true, thresholdDb: -30, depthDb: 40, attackMs: 1, holdMs: 20, releaseMs: 50 };
+    ch.gate = { on: true, thresholdDb: -30, depthDb: 40, attackMs: 1, holdMs: 20, releaseMs: 50, scHpfOn: false, scHpfFreq: 120, scLpfOn: false, scLpfFreq: 8000 };
   };
   const gateClosed = await render({ freqHz: 1000, inputDb: -60, seconds: 1, useWorklets: true, configure: gateCfg });
   r.gateClosedAttenDb = -60 - gateClosed;
@@ -506,3 +504,193 @@ export async function runScenarioChecks(): Promise<Record<string, number | boole
 }
 
 window.runScenarioChecks = runScenarioChecks;
+
+// ---- Side-chain filters and the parallel comp path (e2e/sidechain-dsp.spec.ts) ----------
+
+declare global {
+  interface Window {
+    runSidechainChecks(): Promise<Record<string, number>>;
+  }
+}
+
+interface ScRender {
+  /** Output minus input RMS (dB) over the measured window. */
+  changeDb: number;
+  /** Lowest GR (dB, <= 0) the comp worklet reported during the render. */
+  compGrDb: number;
+  /** Largest sample-to-sample step of the output relative to the input's largest step. */
+  stepRatio: number;
+}
+
+/**
+ * Render `data` (mono) through a ChannelStrip with worklets. `measure` is the window
+ * [from, to] in seconds for the level change. `next` is applied at `next.at` seconds.
+ */
+async function scRender(
+  data: Float32Array<ArrayBuffer>,
+  configure: (ch: ChannelState) => void,
+  measure: [number, number],
+  next?: { at: number; configure: (ch: ChannelState) => void },
+): Promise<ScRender> {
+  const ctx = new OfflineAudioContext(1, data.length, SR);
+  await loadWorklets(ctx);
+  const strip = new ChannelStrip(ctx, { channels: 1, useWorklets: true });
+  strip.outMeter.connect(ctx.destination);
+  strip.setTrim(1);
+  let compGrDb = 0;
+  strip.onCompMeter((m) => {
+    if (m.grDb < compGrDb) compGrDb = m.grDb;
+  });
+  const ch = defaultChannel(0);
+  ch.source = 'sine';
+  ch.fader = 0.75;
+  configure(ch);
+  strip.apply(ch, true);
+  await settle();
+  const buffer = new AudioBuffer({ length: data.length, numberOfChannels: 1, sampleRate: SR });
+  buffer.copyToChannel(data, 0);
+  const src = new AudioBufferSourceNode(ctx, { buffer });
+  src.connect(strip.input);
+  src.start(0);
+  if (next) {
+    ctx.suspend(next.at).then(async () => {
+      const after = structuredClone(ch);
+      next.configure(after);
+      strip.apply(after);
+      await settle();
+      void ctx.resume();
+    }).catch(() => undefined);
+  }
+  const out = await ctx.startRendering();
+  await settle(); // let the last meter messages land
+  const y = out.getChannelData(0);
+  const changeDb = rmsDbRange(y, measure[0], measure[1]) - rmsDbRange(data, measure[0], measure[1]);
+  let inStep = 0;
+  let outStep = 0;
+  for (let i = 1; i < y.length; i++) {
+    inStep = Math.max(inStep, Math.abs(data[i]! - data[i - 1]!));
+    // Skip the first 100 ms (attack settling on the first note).
+    if (i > SR * 0.1) outStep = Math.max(outStep, Math.abs(y[i]! - y[i - 1]!));
+  }
+  return { changeDb, compGrDb, stepRatio: outStep / (inStep || 1) };
+}
+
+/** Silence, then a sine burst from `from` to `to` seconds (2 ms fades so the burst itself does not click). */
+function burst(freqHz: number, peakDb: number, seconds: number, from: number, to: number): Float32Array<ArrayBuffer> {
+  const d = new Float32Array(Math.round(SR * seconds));
+  const amp = dbToGain(peakDb);
+  const fade = Math.round(SR * 0.002);
+  const i0 = Math.round(from * SR);
+  const i1 = Math.round(to * SR);
+  for (let i = i0; i < i1; i++) {
+    const env = Math.min(1, (i - i0) / fade, (i1 - i) / fade);
+    d[i] = amp * env * Math.sin((2 * Math.PI * freqHz * (i - i0)) / SR);
+  }
+  return d;
+}
+
+/** Sum of sines, each [freq, peak dBFS], for `seconds`. */
+function tones(seconds: number, parts: Array<[number, number]>): Float32Array<ArrayBuffer> {
+  const d = new Float32Array(Math.round(SR * seconds));
+  for (const [f, db] of parts) {
+    const a = dbToGain(db);
+    for (let i = 0; i < d.length; i++) d[i] = d[i]! + a * Math.sin((2 * Math.PI * f * i) / SR);
+  }
+  return d;
+}
+
+export async function runSidechainChecks(): Promise<Record<string, number>> {
+  const r: Record<string, number> = {};
+
+  // Gate: threshold -20 (console) = -38 dBFS, depth 40 dB. Bursts at -20 dBFS from 0.2 to 1.0 s,
+  // measured 0.5 to 0.9 s. Without a side-chain filter both bursts open the gate.
+  const gate = (ch: ChannelState) => {
+    ch.gate = { ...ch.gate, on: true, thresholdDb: -20, depthDb: 40, attackMs: 0.5, holdMs: 20, releaseMs: 50 };
+  };
+  const lf = burst(60, -20, 1.2, 0.2, 1.0);
+  const hf = burst(2000, -20, 1.2, 0.2, 1.0);
+  const win: [number, number] = [0.5, 0.9];
+  r.gateLfNoScDb = (await scRender(lf, gate, win)).changeDb;
+  // SC HPF at 500 Hz: the 60 Hz burst is ~36 dB down in the detector, under the threshold.
+  const scHpf = (ch: ChannelState) => {
+    gate(ch);
+    ch.gate.scHpfOn = true;
+    ch.gate.scHpfFreq = 500;
+  };
+  r.gateLfScHpfDb = (await scRender(lf, scHpf, win)).changeDb;
+  r.gateHfScHpfDb = (await scRender(hf, scHpf, win)).changeDb;
+  // SC HPF frequency set but its In key off: no effect.
+  const scHpfOut = (ch: ChannelState) => {
+    scHpf(ch);
+    ch.gate.scHpfOn = false;
+  };
+  r.gateLfScHpfOutDb = (await scRender(lf, scHpfOut, win)).changeDb;
+  // SC LPF at 200 Hz: a 4 kHz burst no longer opens the gate, the 60 Hz one still does.
+  const scLpf = (ch: ChannelState) => {
+    gate(ch);
+    ch.gate.scLpfOn = true;
+    ch.gate.scLpfFreq = 200;
+  };
+  r.gateHfScLpfDb = (await scRender(burst(4000, -20, 1.2, 0.2, 1.0), scLpf, win)).changeDb;
+  r.gateLfScLpfDb = (await scRender(lf, scLpf, win)).changeDb;
+
+  // Comp: threshold -2 (console) = -20 dBFS, 4:1, hard knee, peak. Bass-heavy signal:
+  // 60 Hz at -6 dBFS plus 1 kHz at -26 dBFS. SC HPF at 300 Hz takes the bass out of the detector.
+  const comp = (ch: ChannelState) => {
+    ch.comp = { ...ch.comp, on: true, thresholdDb: -2, ratio: 4, attackMs: 1, releaseMs: 100, makeupDb: 0, knee: 'hard', detector: 'peak' };
+  };
+  const bassy = tones(1.5, [[60, -6], [1000, -26]]);
+  const cwin: [number, number] = [1.0, 1.5];
+  const compSc = (ch: ChannelState) => {
+    comp(ch);
+    ch.comp.scHpfOn = true;
+    ch.comp.scHpfFreq = 300;
+  };
+  const noSc = await scRender(bassy, comp, cwin);
+  const withSc = await scRender(bassy, compSc, cwin);
+  r.compBassNoScChangeDb = noSc.changeDb;
+  r.compBassScChangeDb = withSc.changeDb;
+  r.compBassNoScMeterGrDb = noSc.compGrDb;
+  r.compBassScMeterGrDb = withSc.compGrDb;
+
+  // Parallel Mix on a 1 kHz -6 dBFS sine (14 dB over): GR ~10.5 dB on the wet path.
+  const sig = tones(1.5, [[1000, -6]]);
+  const mixAt = (mix: number, makeupDb = 0) => (ch: ChannelState) => {
+    comp(ch);
+    ch.comp.mix = mix;
+    ch.comp.makeupDb = makeupDb;
+  };
+  const m0 = await scRender(sig, mixAt(0, 6), cwin);
+  const m50 = await scRender(sig, mixAt(50), cwin);
+  const m100 = await scRender(sig, mixAt(100), cwin);
+  r.mix0ChangeDb = m0.changeDb;
+  r.mix0MeterGrDb = m0.compGrDb;
+  r.mix50ChangeDb = m50.changeDb;
+  r.mix100ChangeDb = m100.changeDb;
+  r.mix100MeterGrDb = m100.compGrDb;
+  // Expected 50 %: half dry plus half wet, in linear terms.
+  r.mix50ExpectedDb = 20 * Math.log10(0.5 + 0.5 * dbToGain(m100.changeDb));
+
+  // Mix moves mid-tone (100 -> 0 and 0 -> 100) at 0.5 s with ~20 dB of GR: no click.
+  const hard = (mix: number) => (ch: ChannelState) => {
+    comp(ch);
+    ch.comp.thresholdDb = -12;
+    ch.comp.ratio = 100;
+    ch.comp.mix = mix;
+  };
+  const toDry = (ch: ChannelState) => {
+    ch.comp.mix = 0;
+  };
+  const toWet = (ch: ChannelState) => {
+    ch.comp.mix = 100;
+  };
+  const down = await scRender(sig, hard(100), cwin, { at: 0.5, configure: toDry });
+  const up = await scRender(sig, hard(0), cwin, { at: 0.5, configure: toWet });
+  r.mixSwitchDownStep = down.stepRatio;
+  r.mixSwitchUpStep = up.stepRatio;
+  r.mixSwitchDownEndDb = down.changeDb;
+  r.mixSwitchUpEndDb = up.changeDb;
+  return r;
+}
+
+window.runSidechainChecks = runSidechainChecks;

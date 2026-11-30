@@ -4,11 +4,12 @@ import { getLearnCard, type LearnCardId } from '../../learn/cards';
 
 export { LEARN_CARDS, getLearnCard, type LearnCard, type LearnCardId } from '../../learn/cards';
 
-const LINES: ReadonlyArray<[key: 'what' | 'why' | 'start' | 'mistake' | 'how', label: string]> = [
+const LINES: ReadonlyArray<[key: 'what' | 'why' | 'start' | 'mistake' | 'more' | 'how', label: string]> = [
   ['what', 'What'],
   ['why', 'Why'],
   ['start', 'Start'],
   ['mistake', 'Avoid'],
+  ['more', 'More'],
   ['how', 'Screen'],
 ];
 

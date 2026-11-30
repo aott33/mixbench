@@ -13,6 +13,8 @@ function richState() {
   c0.preamp.gainDb = 30;
   c0.fader = 0.6;
   c0.hpf = { on: true, freq: 90, slope: 24 };
+  c0.gate = { ...c0.gate, scHpfOn: true, scHpfFreq: 400, scLpfOn: true, scLpfFreq: 5000 };
+  c0.comp = { ...c0.comp, scHpfOn: true, scHpfFreq: 200, mix: 45 };
   st.mix.channels[5]!.source = 'pink';
   st.mix.channels[5]!.fader = 0.5;
   st.mix.main.fader = 0.4;
@@ -36,6 +38,8 @@ describe('snapshot / restore', () => {
     expect(c0.preamp.gainDb).toBe(30);
     expect(c0.fader).toBe(0.6);
     expect(c0.hpf).toEqual({ on: true, freq: 90, slope: 24 });
+    expect(c0.gate).toMatchObject({ scHpfOn: true, scHpfFreq: 400, scLpfOn: true, scLpfFreq: 5000 });
+    expect(c0.comp).toMatchObject({ scHpfOn: true, scHpfFreq: 200, mix: 45 });
     // The stem is not loaded yet: the channel keeps the file name so the last-song cache can attach it.
     expect(c0.source).toBe('stem');
     expect(c0.stemId).toBe('01_Kick.wav');

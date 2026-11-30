@@ -13,11 +13,11 @@ function richState() {
   c0.stereo = false;
   c0.preamp = { gainDb: 32, trimDb: -3, pad: true, polarity: true };
   c0.hpf = { on: true, freq: 60, slope: 18 };
-  c0.gate = { on: true, thresholdDb: -30, depthDb: 50, attackMs: 0.2, holdMs: 250, releaseMs: 300 };
+  c0.gate = { on: true, thresholdDb: -30, depthDb: 50, attackMs: 0.2, holdMs: 250, releaseMs: 300, scHpfOn: true, scHpfFreq: 250, scLpfOn: true, scLpfFreq: 6000 };
   c0.peq.on = false;
   c0.peq.bands[0] = { freq: 80, gainDb: 3, q: 1.2, type: 'hpf' };
   c0.peq.bands[1] = { freq: 400, gainDb: -4, q: 3, type: 'bell' };
-  c0.comp = { on: true, thresholdDb: -6, ratio: 100, attackMs: 5, releaseMs: 120, makeupDb: 4, knee: 'hard', detector: 'rms' };
+  c0.comp = { on: true, thresholdDb: -6, ratio: 100, attackMs: 5, releaseMs: 120, makeupDb: 4, knee: 'hard', detector: 'rms', scHpfOn: true, scHpfFreq: 150, mix: 60 };
   c0.mute = true;
   c0.fader = 0.6;
   c0.pan = -0.3;
@@ -102,8 +102,8 @@ describe('importMix round trip', () => {
     const c0 = file.mix.channels[0]! as unknown as Record<string, Record<string, unknown>>;
     c0['preamp'] = { gainDb: 999, trimDb: -99, pad: 'yes', polarity: 1 };
     c0['hpf'] = { on: true, freq: 5, slope: 17 };
-    c0['gate'] = { thresholdDb: 40, depthDb: -5, attackMs: 0, holdMs: 1e9, releaseMs: 'fast' };
-    c0['comp'] = { thresholdDb: -100, ratio: 'inf', attackMs: 0.001, releaseMs: 5, makeupDb: 30, knee: 'medium', detector: 'avg' };
+    c0['gate'] = { thresholdDb: 40, depthDb: -5, attackMs: 0, holdMs: 1e9, releaseMs: 'fast', scHpfOn: 'yes', scHpfFreq: 1, scLpfOn: 1, scLpfFreq: 1e6 };
+    c0['comp'] = { thresholdDb: -100, ratio: 'inf', attackMs: 0.001, releaseMs: 5, makeupDb: 30, knee: 'medium', detector: 'avg', scHpfOn: 'on', scHpfFreq: 99999, mix: -20 };
     c0['peq'] = { on: 'no', bands: [{ freq: 1, gainDb: 40, q: -1, type: 'lpf' }, { type: 'shelf' }, null, { type: 'lpf', freq: 99999 }] };
     (c0 as Record<string, unknown>)['fader'] = 2;
     (c0 as Record<string, unknown>)['pan'] = -9;
@@ -115,8 +115,8 @@ describe('importMix round trip', () => {
     const def = defaultChannel(0);
     expect(c.preamp).toEqual({ gainDb: 60, trimDb: -24, pad: def.preamp.pad, polarity: def.preamp.polarity });
     expect(c.hpf).toEqual({ on: true, freq: 20, slope: 18 });
-    expect(c.gate).toEqual({ on: def.gate.on, thresholdDb: 18, depthDb: 0, attackMs: 0.05, holdMs: 5000, releaseMs: def.gate.releaseMs });
-    expect(c.comp).toEqual({ on: def.comp.on, thresholdDb: -46, ratio: 100, attackMs: 0.03, releaseMs: 50, makeupDb: 18, knee: def.comp.knee, detector: def.comp.detector });
+    expect(c.gate).toEqual({ on: def.gate.on, thresholdDb: 18, depthDb: 0, attackMs: 0.05, holdMs: 5000, releaseMs: def.gate.releaseMs, scHpfOn: false, scHpfFreq: 20, scLpfOn: false, scLpfFreq: 20000 });
+    expect(c.comp).toEqual({ on: def.comp.on, thresholdDb: -46, ratio: 100, attackMs: 0.03, releaseMs: 50, makeupDb: 18, knee: def.comp.knee, detector: def.comp.detector, scHpfOn: false, scHpfFreq: 2000, mix: 0 });
     expect(c.peq.on).toBe(def.peq.on);
     expect(c.peq.bands[0]).toEqual({ freq: 20, gainDb: 15, q: 0.3, type: def.peq.bands[0].type }); // LF cannot be lpf
     expect(c.peq.bands[1]!.type).toBe('bell'); // LM is bell only
@@ -153,6 +153,42 @@ describe('importMix round trip', () => {
     // Channels the file does not mention are reset to defaults.
     expect(res.state.mix.channels[5]).toEqual(defaultChannel(5));
     expect(res.state.mix.main).toEqual({ fader: 0.6, mute: false });
+  });
+
+  it('reads a file saved before side-chain filters and Mix existed: they come in off, Mix 100 %', () => {
+    const json = {
+      app: 'mixbench',
+      kind: 'mix',
+      version: 1,
+      mix: {
+        channels: [
+          {
+            gate: { on: true, thresholdDb: -20, depthDb: 30, attackMs: 1, holdMs: 50, releaseMs: 100 },
+            comp: { on: true, thresholdDb: -4, ratio: 4, attackMs: 5, releaseMs: 150, makeupDb: 3, knee: 'hard', detector: 'peak' },
+          },
+        ],
+        main: { fader: 0.75, mute: false },
+      },
+      stems: {},
+    };
+    const res = importMix(json, defaultAppState());
+    const c0 = res.state.mix.channels[0]!;
+    const def = defaultChannel(0);
+    expect(c0.gate).toEqual({ on: true, thresholdDb: -20, depthDb: 30, attackMs: 1, holdMs: 50, releaseMs: 100, scHpfOn: false, scHpfFreq: def.gate.scHpfFreq, scLpfOn: false, scLpfFreq: def.gate.scLpfFreq });
+    expect(c0.comp.scHpfOn).toBe(false);
+    expect(c0.comp.scHpfFreq).toBe(def.comp.scHpfFreq);
+    expect(c0.comp.mix).toBe(100);
+    expect(res.warnings).toEqual([]);
+  });
+
+  it('round-trips side-chain filters and Mix through export and import', () => {
+    const st = defaultAppState();
+    const c = st.mix.channels[3]!;
+    c.gate = { ...c.gate, scHpfOn: true, scHpfFreq: 300, scLpfOn: true, scLpfFreq: 4000 };
+    c.comp = { ...c.comp, scHpfOn: true, scHpfFreq: 180, mix: 35 };
+    const back = importMix(JSON.parse(JSON.stringify(exportMix(st))), defaultAppState()).state.mix.channels[3]!;
+    expect(back.gate).toEqual(c.gate);
+    expect(back.comp).toEqual(c.comp);
   });
 
   it('copes with an old file that has no version, no stems and a stem channel without a name', () => {

@@ -20,6 +20,21 @@ describe('diffPaths', () => {
 });
 
 describe('Store history', () => {
+  it('undoes and redoes the side-chain In keys and Mix', () => {
+    const { store, clock } = makeStore();
+    store.update((d) => (d.mix.channels[0]!.gate.scHpfOn = true), { coalesce: false });
+    clock.t += COALESCE_MS * 2;
+    store.update((d) => (d.mix.channels[0]!.comp.mix = 40));
+    expect(store.undo()).toBe(true);
+    expect(store.get().mix.channels[0]!.comp.mix).toBe(100);
+    expect(store.get().mix.channels[0]!.gate.scHpfOn).toBe(true);
+    expect(store.undo()).toBe(true);
+    expect(store.get().mix.channels[0]!.gate.scHpfOn).toBe(false);
+    expect(store.redo()).toBe(true);
+    expect(store.redo()).toBe(true);
+    expect(store.get().mix.channels[0]!.comp.mix).toBe(40);
+  });
+
   it('records mix changes and undoes/redoes them', () => {
     const { store } = makeStore();
     expect(store.canUndo).toBe(false);

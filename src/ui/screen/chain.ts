@@ -1,5 +1,5 @@
 // Signal-chain column of the processing screen: one touchable block per page with a mini live view.
-import type { AppState, ChannelState, ScreenTab, SourceKind } from '../../state/model';
+import type { AppState, ChannelState, CompState, ScreenTab, SourceKind } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
 import type { UiContext } from '../context';
@@ -46,6 +46,12 @@ export function chainBlockForTab(tab: ScreenTab): ChainBlockId | null {
     case 'library':
       return null;
   }
+}
+
+/** Comp block summary: detector, plus the parallel Mix when it is below 100 %. */
+export function compChainText(comp: Readonly<CompState>): string {
+  const det = comp.detector === 'rms' ? 'RMS' : 'Peak';
+  return comp.mix < 100 ? `${det} Mix ${Math.round(comp.mix)}%` : det;
 }
 
 /** Short source word for the source block's label ("Local 17" style). */
@@ -395,7 +401,7 @@ export function createChain(ctx: UiContext): Chain {
     if (!c) return;
     const chChanged = ch?.id !== c.id;
     ch = c;
-    const key = JSON.stringify([c.id, c.name, c.color, c.source, c.preamp, c.hpf, c.gate.on, c.peq.on, c.comp.on, c.comp.detector]);
+    const key = JSON.stringify([c.id, c.name, c.color, c.source, c.preamp, c.hpf, c.gate.on, c.peq.on, c.comp.on, c.comp.detector, c.comp.mix]);
     if (key !== textKey) {
       textKey = key;
       const name = b('name');
@@ -409,7 +415,7 @@ export function createChain(ctx: UiContext): Chain {
       src.btn.querySelector('[data-flag="pol"]')!.classList.toggle('is-on', c.preamp.polarity);
       src.btn.setAttribute('aria-label', `Preamp page (Q): ${sourceWord(c.source)}${c.stemId ? ` ${c.stemId}` : ''}`);
       b('hpf').val!.textContent = `${fmtFreq(c.hpf.freq)}${freqUnit(c.hpf.freq)}`;
-      b('comp').val!.textContent = c.comp.detector === 'rms' ? 'RMS' : 'Peak';
+      b('comp').val!.textContent = compChainText(c.comp);
       b('gate').val!.textContent = c.gate.on ? 'In' : 'Out';
       b('peq').val!.textContent = c.peq.on ? 'In' : 'Out';
       b('pan').val!.textContent = 'MainLR';

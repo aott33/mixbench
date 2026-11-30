@@ -167,6 +167,18 @@ describe('scenes file', () => {
     expect(res.scenes[0]!.savedAt).toBe(a.savedAt);
     expect(scenesFileName(new Date(2026, 10, 30))).toBe('mixbench-scenes-2026-11-30.json');
   });
+  it('carries the side-chain filters and Mix through a scene and back', () => {
+    const st = defaultAppState();
+    st.mix.channels[2]!.gate = { ...st.mix.channels[2]!.gate, scHpfOn: true, scHpfFreq: 220 };
+    st.mix.channels[2]!.comp = { ...st.mix.channels[2]!.comp, scHpfOn: true, scHpfFreq: 140, mix: 30 };
+    const scene = addScene([], exportMix(st, { now: NOW }), 'SC', NOW)!;
+    const res = importScenes(JSON.parse(JSON.stringify(exportScenes([scene], NOW))) as unknown, MAX_SCENES, NOW);
+    const back = importMix(res.scenes[0]!.mix, defaultAppState(), []).state.mix.channels[2]!;
+    expect(back.gate).toEqual(st.mix.channels[2]!.gate);
+    expect(back.comp).toEqual(st.mix.channels[2]!.comp);
+    expect(sceneDiffers(st, res.scenes[0]!)).toBe(false);
+  });
+
   it('rejects foreign files and skips bad entries with warnings', () => {
     expect(() => importScenes(null)).toThrow(/not a Mixbench scenes file/);
     expect(() => importScenes({ app: 'otherdaw', kind: 'scenes' })).toThrow(/not a Mixbench scenes file/);

@@ -1,4 +1,4 @@
-// Gate tab: transfer graph, open LED, GR bar and parameters. Levels are console meter units.
+// Gate tab: transfer graph, open LED, GR bar, parameters and side-chain filters. Levels are console meter units.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
@@ -102,7 +102,9 @@ export function createGateTab(tc: TabContext): TabView {
     g.restore();
   });
 
-  const sb = block(root, 'Status', { width: 104 });
+  // Width in screen.css (.gate-status) so narrow windows can trim it.
+  const sb = block(root, 'Status');
+  sb.el.classList.add('gate-status');
   const led = el('div', 'led', sb.el);
   led.textContent = 'Open';
   const grWrap = el('div', 'meter-wrap blk-fill', sb.el);
@@ -129,16 +131,28 @@ export function createGateTab(tc: TabContext): TabView {
     }
   });
 
-  const pb = block(root, '', { width: 236 });
+  // Width in screen.css (.gate-params) so narrow windows can trim it.
+  const pb = block(root, '');
+  pb.el.classList.add('gate-params');
   addLibraryKey(pb.head, ctx, 'gate');
   addResetButton(pb, ctx, channel, 'gate');
   w.toggle(P.gateOn(channel), pb.head);
-  const grid = el('div', 'params-grid cols-2', pb.el);
+  const grid = el('div', 'params-grid gate-grid', pb.el);
   w.box(P.gateThreshold(channel), grid);
   w.box(P.gateDepth(channel), grid);
   w.box(P.gateAttack(channel), grid);
   w.box(P.gateHold(channel), grid);
   w.box(P.gateRelease(channel), grid);
+  el('div', '', grid);
+  // Side-chain filters: shape what the detector hears; the audio path is untouched.
+  const scHpfRow = el('div', 'sc-row', grid);
+  scHpfRow.dataset['testid'] = 'gate-sc-hpf';
+  w.box(P.gateScHpfFreq(channel), scHpfRow);
+  w.toggle(P.gateScHpfOn(channel), scHpfRow, 'sc-in');
+  const scLpfRow = el('div', 'sc-row', grid);
+  scLpfRow.dataset['testid'] = 'gate-sc-lpf';
+  w.box(P.gateScLpfFreq(channel), scLpfRow);
+  w.toggle(P.gateScLpfOn(channel), scLpfRow, 'sc-in');
 
   let lastOpen: boolean | null = null;
   let lastCap = '';

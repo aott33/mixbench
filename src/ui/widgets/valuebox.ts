@@ -471,6 +471,8 @@ export interface ToggleDesc {
   segments?: readonly [string, string];
   /** Show the label as a caption above a segmented control. */
   caption?: boolean;
+  /** Accessible name when the visible label alone is ambiguous (several "In" keys on one page). */
+  ariaLabel?: string;
   get(state: Readonly<AppState>): boolean;
   set(draft: AppState, on: boolean): void;
 }
@@ -518,6 +520,7 @@ export class ToggleButton {
       b.textContent = desc.label;
       b.dataset['param'] = desc.id;
       b.setAttribute('aria-pressed', 'false');
+      if (desc.ariaLabel) b.setAttribute('aria-label', desc.ariaLabel);
       b.addEventListener('click', () => this.setOn(!this.desc.get(this.ctx.store.get())));
       this.button = b;
       this.el = b;

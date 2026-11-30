@@ -1,6 +1,6 @@
 // Parameter descriptors for the selected channel. Thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { AppState, BandType, ChannelState, HpfSlope } from '../../state/model';
-import { HPF_SLOPES } from '../../state/model';
+import { COMP_SC_HPF, GATE_SC_HPF, GATE_SC_LPF, HPF_SLOPES } from '../../state/model';
 import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
 import type { ChoiceDesc, ParamDesc, ToggleDesc } from '../widgets/valuebox';
 
@@ -324,6 +324,64 @@ export function gateRelease(i: number): ParamDesc {
   };
 }
 
+/** Side-chain filter In keys. The ids end in ".on" so a lit key is green like the block In keys. */
+export function gateScHpfOn(i: number): ToggleDesc {
+  return {
+    id: 'gate.scHpf.on',
+    label: 'In',
+    ariaLabel: 'Gate side-chain HPF in',
+    get: (s) => ch(s, i).gate.scHpfOn,
+    set: (d, v) => {
+      ch(d, i).gate.scHpfOn = v;
+    },
+  };
+}
+export function gateScHpfFreq(i: number): ParamDesc {
+  return {
+    id: 'gate.scHpf.freq',
+    label: 'SC HPF',
+    unit: freqUnit,
+    min: GATE_SC_HPF.min,
+    max: GATE_SC_HPF.max,
+    default: GATE_SC_HPF.def,
+    scale: 'log',
+    step: 0.03,
+    format: fmtFreq,
+    get: (s) => ch(s, i).gate.scHpfFreq,
+    set: (d, v) => {
+      ch(d, i).gate.scHpfFreq = v;
+    },
+  };
+}
+export function gateScLpfOn(i: number): ToggleDesc {
+  return {
+    id: 'gate.scLpf.on',
+    label: 'In',
+    ariaLabel: 'Gate side-chain LPF in',
+    get: (s) => ch(s, i).gate.scLpfOn,
+    set: (d, v) => {
+      ch(d, i).gate.scLpfOn = v;
+    },
+  };
+}
+export function gateScLpfFreq(i: number): ParamDesc {
+  return {
+    id: 'gate.scLpf.freq',
+    label: 'SC LPF',
+    unit: freqUnit,
+    min: GATE_SC_LPF.min,
+    max: GATE_SC_LPF.max,
+    default: GATE_SC_LPF.def,
+    scale: 'log',
+    step: 0.03,
+    format: fmtFreq,
+    get: (s) => ch(s, i).gate.scLpfFreq,
+    set: (d, v) => {
+      ch(d, i).gate.scLpfFreq = v;
+    },
+  };
+}
+
 // ---- PEQ --------------------------------------------------------------------
 
 export function peqOn(i: number): ToggleDesc {
@@ -524,6 +582,54 @@ export function compMakeup(i: number): ParamDesc {
     get: (s) => ch(s, i).comp.makeupDb,
     set: (d, v) => {
       ch(d, i).comp.makeupDb = v;
+    },
+  };
+}
+/** Side-chain HPF on the compressor's detector. */
+export function compScHpfOn(i: number): ToggleDesc {
+  return {
+    id: 'comp.scHpf.on',
+    label: 'In',
+    ariaLabel: 'Comp side-chain HPF in',
+    get: (s) => ch(s, i).comp.scHpfOn,
+    set: (d, v) => {
+      ch(d, i).comp.scHpfOn = v;
+    },
+  };
+}
+export function compScHpfFreq(i: number): ParamDesc {
+  return {
+    id: 'comp.scHpf.freq',
+    label: 'SC HPF',
+    unit: freqUnit,
+    min: COMP_SC_HPF.min,
+    max: COMP_SC_HPF.max,
+    default: COMP_SC_HPF.def,
+    scale: 'log',
+    step: 0.03,
+    format: fmtFreq,
+    get: (s) => ch(s, i).comp.scHpfFreq,
+    set: (d, v) => {
+      ch(d, i).comp.scHpfFreq = v;
+    },
+  };
+}
+/** Parallel path: wet share in percent. 100 = normal compression, 0 = dry. */
+export function compMix(i: number): ParamDesc {
+  return {
+    id: 'comp.mix',
+    label: 'Mix',
+    unit: '%',
+    min: 0,
+    max: 100,
+    default: 100,
+    scale: 'lin',
+    step: 5,
+    fineStep: 1,
+    format: (v) => v.toFixed(0),
+    get: (s) => ch(s, i).comp.mix,
+    set: (d, v) => {
+      ch(d, i).comp.mix = Math.round(v);
     },
   };
 }
