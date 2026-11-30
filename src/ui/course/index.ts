@@ -58,6 +58,7 @@ import {
   blindRevealText,
   failText,
   hintDelayMs,
+  liveLimitS,
   MISSED_TEXT,
   pickBlindScenario,
   startRun,
@@ -67,6 +68,7 @@ import {
   type RunState,
   type StepContext,
   type StepFinish,
+  withRunLimit,
 } from '../../course/steps';
 import { emitLessonEvent, onLessonEvent } from '../../course/signals';
 import { libraryStore } from '../../library/store';
@@ -342,8 +344,9 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
     if (a.type === 'fire') {
       const step = steps[a.step];
       if (!step) return;
-      const eff = step.enter?.({ state: store.get(), engine, history: history(), rnd: Math.random }) ?? null;
+      const eff = step.enter?.({ state: store.get(), engine, history: history(), rnd: Math.random, positionS: engine.position() }) ?? null;
       runData[step.id] = eff?.data;
+      if (run && eff?.limitS !== undefined) run = withRunLimit(run, eff.limitS);
       stepCue = eff?.cue ?? null;
       if (eff?.scenario) {
         startScenario(store, eff.scenario.setup ? { state: eff.scenario.state, setup: eff.scenario.setup } : { state: eff.scenario.state }, opts);
@@ -591,7 +594,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
       renderIfChanged(); // tick the step, unlock Next
     }
     const done = isDone(progress, l.id);
-    const timedLive = !!run && run.phase === 'live' && l.steps?.[run.index]?.limitS !== undefined;
+    const timedLive = !!run && run.phase === 'live' && liveLimitS(run, l.steps?.[run.index]) !== undefined;
     const line = statusLine(res, { hintAgeMs: t - hintSince, delayMs: hintDelayMs(timedLive, HINT_AFTER_MS), blind: l.blind });
     view.setStatus(done, done ? '' : line, res.step);
   }

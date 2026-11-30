@@ -12,6 +12,8 @@ import type { LibraryEntry } from '../library/model';
 import { HAND_ON_LIMIT_S, type LessonStep, type StepContext, type StepInfo } from './steps';
 import { quickFixSteps } from './quickfixes';
 import { findLeadVocal } from './targets';
+// Level 5 lessons live in their own module (it imports this one; its lessons only call hoisted functions here).
+import { LEVEL5_LESSONS } from './level5';
 
 export interface LevelDef {
   level: number;
@@ -25,7 +27,8 @@ export const LEVELS: readonly LevelDef[] = [
   { level: 2, title: 'Beginner', summary: 'Gain staging, meters, HPF, gain vs fader.' },
   { level: 3, title: 'Intermediate', summary: 'EQ and compression: boomy lows, harsh vocals, a vocal that gets lost.' },
   { level: 4, title: 'Advanced', summary: 'Vocal clarity, the gate, a ringing room, a problem song, quick fixes.' },
-  { level: 5, title: 'Master', summary: 'Later: a full Sunday run-through, scenes, libraries, training others.' },
+  // Level 5 (src/course/level5.ts)
+  { level: 5, title: 'Master', summary: 'A Sunday run-through: layers, libraries, scenes, a timed service, training the next tech.' },
 ];
 
 /** Read-only view of what lives outside the store: scenes and the user's library entries. */
@@ -520,6 +523,8 @@ const LEVEL4: readonly Lesson[] = [clearVocal, snareGate, ringingRoom, problemSo
 export const LESSONS: readonly Lesson[] = [
   findYourWay, fadersAndMute, listenToOne, readTheMeters, getASong, setGain, gainTheBand, hpfOnVocals, gainVsFader, boomyRoom, brightVocal, edgyNotes, vocalLost, quietIntro,
   ...LEVEL4,
+  // Level 5: Master
+  ...LEVEL5_LESSONS,
 ];
 
 export function lessonsOf(level: number): Lesson[] {
