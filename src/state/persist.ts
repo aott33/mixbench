@@ -68,8 +68,9 @@ export interface AutosaveOptions {
   write?: (doc: SavedMix) => boolean;
   setInterval?: (fn: () => void, ms: number) => unknown;
   clearInterval?: (id: unknown) => void;
-  /** Document to listen on for pagehide / visibilitychange; null in tests. */
+  /** Document (visibilitychange) and window (pagehide) to listen on; null in tests. */
   doc?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'> | null;
+  win?: Pick<Window, 'addEventListener' | 'removeEventListener'> | null;
 }
 
 export interface Autosave {
@@ -93,6 +94,7 @@ export function installAutosave(store: StoreLike, exportOpts: ExportOptions, opt
   const setI = opts.setInterval ?? ((fn, ms) => setInterval(fn, ms));
   const clearI = opts.clearInterval ?? ((id) => clearInterval(id as ReturnType<typeof setInterval>));
   const doc = opts.doc === undefined ? (typeof document === 'undefined' ? null : document) : opts.doc;
+  const win = opts.win === undefined ? (typeof window === 'undefined' ? null : window) : opts.win;
   let dirty = false;
   const unsub = store.subscribe((st, prev) => {
     if (dirty) return;
@@ -114,14 +116,14 @@ export function installAutosave(store: StoreLike, exportOpts: ExportOptions, opt
   };
   const onPageHide = (): void => void flush();
   doc?.addEventListener('visibilitychange', onHide);
-  doc?.addEventListener('pagehide', onPageHide);
+  win?.addEventListener('pagehide', onPageHide);
   return {
     flush,
     stop() {
       unsub();
       clearI(timer);
       doc?.removeEventListener('visibilitychange', onHide);
-      doc?.removeEventListener('pagehide', onPageHide);
+      win?.removeEventListener('pagehide', onPageHide);
     },
   };
 }

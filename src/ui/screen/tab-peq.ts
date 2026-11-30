@@ -9,6 +9,7 @@ import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, meterColours, plo
 import { createLearnKey } from '../learn/learn';
 import { addExpandButton, addResetButton, channelOf, el, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import * as P from './params';
+import { addLibraryKey } from '../library/library';
 import type { ParamDesc, ValueBox } from '../widgets/valuebox';
 import { RTA_BAND_COUNT, RTA_BANDS_HZ, rtaAggregate, rtaBandEdges, rtaBinRanges, rtaLoudest, RtaPeakHold } from './rta';
 
@@ -514,6 +515,7 @@ export function createPeqTab(tc: TabContext): TabView {
   const inBtn = w.toggle(P.peqOn(channel), side, 'tg-round');
   inBtn.el.dataset['testid'] = 'peq-in';
   const resetHost = el('div', 'peq-reset', side);
+  addLibraryKey(resetHost, ctx, 'peq');
   addResetButton({ el: resetHost, head: resetHost, title: resetHost }, ctx, channel, 'peq');
 
   function updateBars(state: Readonly<AppState>): void {

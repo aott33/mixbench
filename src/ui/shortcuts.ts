@@ -15,6 +15,8 @@ export const SHORTCUTS: ReadonlyArray<[keys: string[], what: string]> = [
   [['F'], 'Expand the PEQ or Comp graph'],
   [['Esc'], 'Disarm Copy / Paste / Reset, collapse the graph'],
   [['Ctrl+Z', 'Ctrl+Shift+Z'], 'Undo, redo'],
+  [['Ctrl+S'], 'Store the current scene (a new one if none)'],
+  [['N'], 'Recall the next scene'],
   [['Arrows', 'Shift+Arrows'], 'Nudge the focused value, fine'],
   [['Double-click'], 'Reset a knob or fader; type a value'],
   [['Alt-click'], 'Reset a value'],

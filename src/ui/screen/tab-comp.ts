@@ -6,6 +6,7 @@ import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valTo
 import { addLearnKey, addExpandButton, addResetButton, block, channelOf, el, History, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
 import * as P from './params';
+import { addLibraryKey } from '../library/library';
 
 const LO = -60;
 const HI = 20;
@@ -179,6 +180,7 @@ export function createCompTab(tc: TabContext): TabView {
   });
 
   const pb = block(root, '', { width: 330 });
+  addLibraryKey(pb.head, ctx, 'comp');
   addResetButton(pb, ctx, channel, 'comp');
   w.toggle(P.compOn(channel), pb.head);
   const grid = el('div', 'params-grid cols-3', pb.el);

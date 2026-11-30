@@ -9,6 +9,7 @@ import type { ParamDesc, ToggleDesc } from '../widgets/valuebox';
 import { createKnob, formatPan, type Knob } from '../widgets/knob';
 import { createButton, type Button } from '../widgets/button';
 import * as P from '../screen/params';
+import { libraryKindFor, openLibrary } from '../library/library';
 
 type Band = 0 | 1 | 2 | 3;
 const BANDS: readonly Band[] = [0, 1, 2, 3];
@@ -186,6 +187,18 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
     if (learn) r.appendChild(createLearnKey(learn, { className: 'is-corner cp-learn' }));
     return r;
   };
+
+  // Library key, at the top of the knobs as on the desk. Opens the library for the page shown.
+  const rLib = row('cp-lib');
+  const libKey = createButton('Library', {
+    variant: 'plain',
+    onClick: () => {
+      const st = store.get();
+      openLibrary(ctx, libraryKindFor(st.ui.tab, st.ui.screen));
+    },
+  });
+  libKey.el.dataset['testid'] = 'lib-key';
+  rLib.appendChild(libKey.el);
 
   // Gain.
   let sel = store.get().ui.selected;
