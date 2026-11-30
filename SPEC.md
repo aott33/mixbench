@@ -32,7 +32,7 @@ src/
     screen/            Touchscreen: chain column, Preamp, HPF, Gate, PEQ, Comp pages
     chanpanel/         Knob panels beside the screen
     widgets/           Knob, fader, meter, value box, rotary, button
-    screenkeys/, softkeys/, meters/, scenes/, library/, songs/, course/, learn/
+    screenkeys/, softkeys/, meters/, scenes/, setup/, library/, songs/, course/, learn/
   main.ts
 ```
 
@@ -132,6 +132,15 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 - 48 input channels, mono or stereo per stem.
 - Transport: play, pause, stop, loop, position scrubber. All sources start on the same `AudioContext.currentTime` for sample-accurate sync.
 - Built-in test signals (pink noise, 1 kHz sine, sweep) so the app is usable with no stems.
+
+## Layers (Setup screen)
+
+- `MixState.layers`: 6 layers x 24 strip slots, each a 0-based channel id or null (`src/state/layers.ts`). Part of the mix, so it goes through mix files, scenes, autosave and undo. A channel may sit on several layers or strips. Factory layout A = 1-24, B = 25-48, C-F empty.
+- The Setup screen key opens Setup > Layers (`src/ui/setup/`): layer keys A-F (they also switch the surface), a 3 x 8 grid of strips, and a channel list (1-48 or None) for the touched strip. Reset layer (the desk preset's layers if it defines any, else the factory slots), Copy layer and Paste layer (clipboard kept for the session). Every change is one undo step (`src/state/layeredit.ts`); the surface redraws from the store.
+- Import is tolerant: no `layers` (older files) gives the factory layout; in a damaged table unreadable slots become empty and missing layers get factory slots, with a warning.
+- Slot encoding stays numeric. A future strip type (an FX return) would widen `LayerSlot` with an object such as `{ kind: 'fxret', n }` and teach `isLayerSlot` / `sanitizeLayers` about it; numbers and null keep their meaning, so old saves still load.
+- Desk presets may carry `layers` (1-based channel numbers); the shipped presets do not, and applying one leaves the layers alone.
+- A practice scenario does not block layer edits; like any other practice edit, Stop gives the layers from before the start back.
 
 ## Libraries and scenes
 

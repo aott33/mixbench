@@ -1,6 +1,6 @@
 // Selected-channel touchscreen: title bar, chain column and the active page.
 import { onFrame } from '../frames';
-import type { AppState, ScreenTab } from '../../state/model';
+import type { AppState, ScreenPage, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
 import { blurValueBox, getFocusedValueBox, valueBoxOf } from '../widgets/valuebox';
 import { el, type TabContext, type TabView } from './common';
@@ -12,6 +12,7 @@ import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
 import { createMetersPage } from '../meters/meters';
 import { createScenesPage, sceneTitle, type ScenesController } from '../scenes/scenes';
+import { createSetupPage } from '../setup/setup';
 import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
@@ -24,6 +25,9 @@ export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }>
   { id: 'peq', label: 'PEQ', key: 'r' },
   { id: 'comp', label: 'Comp', key: 't' },
 ];
+
+/** Title bar page name for the screens other than Processing. */
+const SCREEN_TITLES: Partial<Record<ScreenPage, string>> = { meters: 'Meters', scenes: 'Scenes', setup: 'Setup' };
 
 export function pageLabel(tab: ScreenTab): string {
   return PAGES.find((p) => p.id === tab)?.label ?? tab;
@@ -97,7 +101,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
   function updateHeader(state: Readonly<AppState>): void {
     const c = state.mix.channels[state.ui.selected];
     if (!c) return;
-    const page = state.ui.screen === 'meters' ? 'Meters' : state.ui.screen === 'scenes' ? 'Scenes' : pageLabel(state.ui.tab);
+    const page = SCREEN_TITLES[state.ui.screen] ?? pageLabel(state.ui.tab);
     const key = `${c.id}|${c.name}|${c.color}|${c.source}|${c.stemId ?? ''}|${c.stereo}|${page}`;
     if (key === headerKey) return;
     headerKey = key;
@@ -170,6 +174,11 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     root.appendChild(scenesPage.el);
   }
 
+  // ---- Setup screen (screen key): Layers view -----------------------------------
+  const setupPage = createSetupPage(ctx);
+  setupPage.el.hidden = true;
+  root.appendChild(setupPage.el);
+
   let view: TabView | null = null;
   let curTab: ScreenTab | null = null;
   let curSel = -1;
@@ -227,17 +236,23 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       shownScreen = state.ui.screen;
       const meters = state.ui.screen === 'meters';
       const scenes = state.ui.screen === 'scenes' && scenesPage !== null;
-      body.hidden = meters || scenes;
+      const setup = state.ui.screen === 'setup';
+      body.hidden = meters || scenes || setup;
       metersPage.el.hidden = !meters;
+      setupPage.el.hidden = !setup;
+      if (setup) setupPage.focus();
+      else setupPage.blur();
       if (scenesPage) {
         scenesPage.el.hidden = !scenes;
         if (scenes) scenesPage.focus();
       }
       root.classList.toggle('is-meters', meters);
       root.classList.toggle('is-scenes', scenes);
+      root.classList.toggle('is-setup', setup);
     }
     if (state.ui.screen === 'meters') metersPage.update(state);
     if (state.ui.screen === 'scenes') scenesPage?.update(state);
+    if (state.ui.screen === 'setup') setupPage.update(state);
     if (state.ui.tab !== curTab || state.ui.selected !== curSel) build(state);
     else view?.update(state);
   }

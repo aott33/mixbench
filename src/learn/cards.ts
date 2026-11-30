@@ -12,7 +12,8 @@ export type LearnCardId =
   | 'pafl'
   | 'mainlr'
   | 'meters'
-  | 'layers';
+  | 'layers'
+  | 'setup-layers';
 
 export interface LearnCard {
   id: LearnCardId;
@@ -130,6 +131,15 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     why: 'The desk has fewer strips than channels. Layers let you reach all 48.',
     start: 'Keep the band on layer A and use the others for spare channels. Press 1 to 8 to Sel a strip.',
     mistake: 'Hunting for a channel on the wrong layer. Edge tabs point to muted or PAFL strips scrolled off screen.',
+  },
+  {
+    id: 'setup-layers',
+    title: 'Layer setup',
+    how: 'Pick a layer key, touch a strip, then choose a channel or None. Reset layer puts the layer back.',
+    what: 'Sets which channel each of the 24 strips shows on layers A to F. One channel can sit on more than one layer.',
+    why: 'Grouping the channels you touch most onto one layer saves paging during the service.',
+    start: 'Band and vocals on layer A in stage order. Put the lead vocal and pastor mic where your hand rests.',
+    mistake: 'Moving a strip and losing track of a channel. The strip number shows the channel number it holds.',
   },
 ];
 

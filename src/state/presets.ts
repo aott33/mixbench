@@ -1,5 +1,6 @@
-// Desk presets: channel names, colours and mute groups. Never touches sources, faders or processing.
+// Desk presets: channel names, colours, mute groups and (optionally) layers. Never touches sources, faders or processing.
 import type { AppState, MixState } from './model';
+import { defaultLayer, NUM_LAYERS, STRIPS_PER_LAYER, type LayerIndex, type LayerSlots, type Layers } from './layers';
 import { defaultChannel } from './model';
 import type { DeskPreset } from '../presets/worship24';
 import { WORSHIP_24 } from '../presets/worship24';
@@ -27,6 +28,34 @@ export function presetMuteGroups(preset: DeskPreset, numChannels: number): MuteG
 }
 
 /**
+ * Slots of one layer as the preset sets it (0-based ids), or the factory slots
+ * when the preset does not define that layer. Out-of-range numbers are empty.
+ */
+export function presetLayer(preset: DeskPreset | null, layer: LayerIndex, numChannels: number): LayerSlots {
+  const def = defaultLayer(layer, numChannels);
+  const src = preset?.layers?.[layer];
+  if (!src) return def;
+  const slots: LayerSlots = [];
+  for (let s = 0; s < STRIPS_PER_LAYER; s++) {
+    const n = src[s];
+    if (n === undefined) slots.push(def[s] ?? null);
+    else slots.push(n !== null && Number.isInteger(n) && n >= 1 && n <= numChannels ? n - 1 : null);
+  }
+  return slots;
+}
+
+/** Every layer of a preset (factory layout where it defines none). */
+export function presetLayers(preset: DeskPreset | null, numChannels: number): Layers {
+  return Array.from({ length: NUM_LAYERS }, (_, l) => presetLayer(preset, l, numChannels));
+}
+
+/** The preset the desk currently shows (by channel names), or null. */
+export function currentPreset(mix: Readonly<MixState>): DeskPreset | null {
+  const id = currentPresetId(mix);
+  return DESK_PRESETS.find((p) => p.id === id) ?? null;
+}
+
+/**
  * Apply a preset to the draft: names and colours for the preset's channels,
  * factory names and colours for every other channel, the preset's mute groups
  * (off). Sources, stems, faders, mutes, PAFL and processing are left alone.
@@ -41,6 +70,8 @@ export function applyPreset(draft: AppState, preset: DeskPreset): void {
     ch.color = p?.color ?? def.color;
   }
   draft.mix.muteGroups = presetMuteGroups(preset, draft.mix.channels.length);
+  // Only a preset that defines layers changes them; the others leave the user's layers alone.
+  if (preset.layers) draft.mix.layers = presetLayers(preset, draft.mix.channels.length);
 }
 
 /** True when every channel of the preset still carries its preset name (blank: every channel has its factory name). */

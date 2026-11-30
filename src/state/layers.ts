@@ -1,11 +1,18 @@
 // Fader layers: 6 layers (A-F) of 24 strip slots, each an input channel id or null. Pure.
+//
+// Slot encoding: a 0-based input channel id, or null for an empty strip. A channel may sit on
+// more than one layer, or twice on one layer, as on the desk. To add another strip type later
+// (an FX return, say), widen LayerSlot with an object such as { kind: 'fxret', n } and teach
+// isLayerSlot / sanitizeLayers about it: numbers and null stay valid, so old saves still load.
 
 export const NUM_LAYERS = 6;
 export const STRIPS_PER_LAYER = 24;
 export const LAYER_NAMES: readonly string[] = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+/** One strip slot: an input channel id (0-based) or null (empty). */
+export type LayerSlot = number | null;
 /** One layer: STRIPS_PER_LAYER entries, each a channel id (0-based) or null. */
-export type LayerSlots = Array<number | null>;
+export type LayerSlots = LayerSlot[];
 export type Layers = LayerSlots[];
 
 /** Index of a layer, 0 (A) to NUM_LAYERS - 1 (F). */
@@ -17,15 +24,68 @@ export type LayerIndex = number;
  */
 export function defaultLayers(numChannels: number): Layers {
   const layers: Layers = [];
+  for (let l = 0; l < NUM_LAYERS; l++) layers.push(defaultLayer(l, numChannels));
+  return layers;
+}
+
+/** Factory slots of one layer (see defaultLayers). */
+export function defaultLayer(layer: LayerIndex, numChannels: number): LayerSlots {
+  const slots: LayerSlots = [];
+  for (let s = 0; s < STRIPS_PER_LAYER; s++) {
+    const id = layer * STRIPS_PER_LAYER + s;
+    slots.push(layer < 2 && id < numChannels ? id : null);
+  }
+  return slots;
+}
+
+/** True for a slot value this build understands: null or a channel id below numChannels. */
+export function isLayerSlot(v: unknown, numChannels: number): v is LayerSlot {
+  return v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < numChannels);
+}
+
+/**
+ * Put a channel (or null to empty it) in one slot. Returns false and leaves the
+ * table alone when the layer, slot or channel is out of range.
+ */
+export function assignSlot(layers: Layers, layer: LayerIndex, slot: number, channel: LayerSlot, numChannels: number): boolean {
+  const slots = layers[layer];
+  if (!slots || !Number.isInteger(slot) || slot < 0 || slot >= STRIPS_PER_LAYER) return false;
+  if (!isLayerSlot(channel, numChannels)) return false;
+  slots[slot] = channel;
+  return true;
+}
+
+/**
+ * Read a layers table from a file, keeping what is usable: a missing layer gets
+ * its factory slots, a short layer is padded with empty slots, a long one is cut,
+ * and a slot this build cannot read becomes empty. Returns null when the value
+ * is not a table at all (the caller uses the factory layout). `fixed` is true
+ * when anything had to change.
+ */
+export function sanitizeLayers(v: unknown, numChannels: number): { layers: Layers; fixed: boolean } | null {
+  if (!Array.isArray(v)) return null;
+  let fixed = v.length !== NUM_LAYERS;
+  const layers: Layers = [];
   for (let l = 0; l < NUM_LAYERS; l++) {
+    const raw: unknown = v[l];
+    if (!Array.isArray(raw)) {
+      if (raw !== undefined) fixed = true;
+      layers.push(defaultLayer(l, numChannels));
+      continue;
+    }
+    if (raw.length !== STRIPS_PER_LAYER) fixed = true;
     const slots: LayerSlots = [];
     for (let s = 0; s < STRIPS_PER_LAYER; s++) {
-      const id = l * STRIPS_PER_LAYER + s;
-      slots.push(l < 2 && id < numChannels ? id : null);
+      const x: unknown = raw[s];
+      if (isLayerSlot(x, numChannels)) slots.push(x);
+      else {
+        if (x !== undefined) fixed = true;
+        slots.push(null);
+      }
     }
     layers.push(slots);
   }
-  return layers;
+  return { layers, fixed };
 }
 
 export function layerName(layer: LayerIndex): string {
@@ -93,7 +153,7 @@ export function isValidLayers(v: unknown, numChannels: number): v is Layers {
     (slots) =>
       Array.isArray(slots) &&
       slots.length === STRIPS_PER_LAYER &&
-      slots.every((s) => s === null || (Number.isInteger(s) && s >= 0 && s < numChannels)),
+      slots.every((s) => isLayerSlot(s, numChannels)),
   );
 }
 
