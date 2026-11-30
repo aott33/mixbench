@@ -28,7 +28,7 @@ Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or en
 - [PRD.md](PRD.md): what and why
 - [SPEC.md](SPEC.md): how it is built
 
-![Mixbench compressor tab](docs/screenshot.png)
+![Mixbench with a song playing: VOX 1 on the PEQ page, RTA on](docs/screenshot.png)
 
 ## How to get songs
 
@@ -46,6 +46,8 @@ Audio stays on your computer. Nothing is uploaded.
 - Transport with loop and scrubber. Test signals when you have no stems.
 - The mix and the last song come back on the next visit.
 - Learn: "?" cards on every block, and a course of short lessons the app checks as you work (levels 1 and 2 so far).
+
+![The Learn panel beside the screen: a Level 2 lesson on the vocal HPF](docs/learn.png)
 
 Not yet: practice scenarios, course levels 3 to 5.
 
@@ -80,3 +82,5 @@ npm run build      # static site in dist/
 ```
 
 Pushes to `main` deploy to GitHub Pages.
+
+README images: start a dev server on port 5180 (`npx vite --port 5180 --bypass-lock`), then run `node scripts/readme-shots.mjs`. It generates a short test song while it runs (no audio files are stored) and rewrites `docs/screenshot.png` and `docs/learn.png`.
