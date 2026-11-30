@@ -96,11 +96,11 @@ export function mixFileName(date: Date = new Date()): string {
 
 type Rec = Record<string, unknown>;
 
-function isRec(v: unknown): v is Rec {
+export function isRec(v: unknown): v is Rec {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function num(v: unknown, fallback: number, min: number, max: number): number {
+export function num(v: unknown, fallback: number, min: number, max: number): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
@@ -114,17 +114,17 @@ function oneOf<T extends string | number>(v: unknown, options: readonly T[], fal
   return (options as readonly unknown[]).includes(v) ? (v as T) : fallback;
 }
 
-function str(v: unknown, fallback: string, maxLen: number): string {
+export function str(v: unknown, fallback: string, maxLen: number): string {
   if (typeof v !== 'string') return fallback;
   const t = v.trim().slice(0, maxLen);
   return t || fallback;
 }
 
-const COLOR_RE = /^#[0-9a-f]{6}$|^#[0-9a-f]{3}$|^#[0-9a-f]{8}$/i;
+export const COLOR_RE = /^#[0-9a-f]{6}$|^#[0-9a-f]{3}$|^#[0-9a-f]{8}$/i;
 
 const SOURCES: readonly SourceKind[] = ['none', 'stem', 'pink', 'sine', 'sweep'];
 
-function importPreamp(v: unknown, def: PreampState): PreampState {
+export function importPreamp(v: unknown, def: PreampState): PreampState {
   const r = isRec(v) ? v : {};
   return {
     gainDb: num(r['gainDb'], def.gainDb, 0, 60),
@@ -134,7 +134,7 @@ function importPreamp(v: unknown, def: PreampState): PreampState {
   };
 }
 
-function importHpf(v: unknown, def: HpfState): HpfState {
+export function importHpf(v: unknown, def: HpfState): HpfState {
   const r = isRec(v) ? v : {};
   const slopeRaw = num(r['slope'], def.slope, 12, 24);
   // Snap to the nearest console slope.
@@ -154,7 +154,7 @@ function importHpf(v: unknown, def: HpfState): HpfState {
   };
 }
 
-function importGate(v: unknown, def: GateState): GateState {
+export function importGate(v: unknown, def: GateState): GateState {
   const r = isRec(v) ? v : {};
   return {
     on: bool(r['on'], def.on),
@@ -182,7 +182,7 @@ function importBand(v: unknown, def: PeqBand, b: number): PeqBand {
   };
 }
 
-function importPeq(v: unknown, def: PeqState): PeqState {
+export function importPeq(v: unknown, def: PeqState): PeqState {
   const r = isRec(v) ? v : {};
   const bands = Array.isArray(r['bands']) ? r['bands'] : [];
   return {
@@ -196,7 +196,7 @@ function importPeq(v: unknown, def: PeqState): PeqState {
   };
 }
 
-function importComp(v: unknown, def: CompState): CompState {
+export function importComp(v: unknown, def: CompState): CompState {
   const r = isRec(v) ? v : {};
   // Ratio: Infinity is not valid JSON; files may carry null or a string. >= 100 means inf.
   let ratio = num(r['ratio'], def.ratio, 1, 100);
