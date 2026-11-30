@@ -259,7 +259,7 @@ class Drawing {
     return dot;
   }
 
-  /** Knob centred on (x, y); its value reads at the readout offset from the knob's box. */
+  /** Knob centred on (x, y); its value line starts ('l') or ends ('r') at readout [x, top]. */
   knob(k: ParamKnob, x: number, y: number, d: number, readout: [number, number, 'l' | 'r']): ParamKnob {
     this.layer.appendChild(k.knob.el);
     this.knobs.push({ knob: k.knob, x, y, d, readout });
@@ -300,16 +300,18 @@ class Drawing {
       const d = Math.round(k.d * sx);
       k.knob.setSize(d);
       const st = k.knob.el.style;
+      const left = k.x * sx - d / 2;
+      const top = k.y * sy - d / 2;
       st.width = `${d}px`;
       st.height = `${d}px`;
-      st.left = `${k.x * sx - d / 2}px`;
-      st.top = `${k.y * sy - d / 2}px`;
+      st.left = `${left}px`;
+      st.top = `${top}px`;
       const ro = k.knob.el.querySelector<HTMLElement>('.knob-readout');
       if (ro) {
         const [rx, ry, side] = k.readout;
-        ro.style.top = `${ry * sx}px`;
-        if (side === 'l') ro.style.left = `${rx * sx}px`;
-        else ro.style.right = `${rx * sx}px`;
+        ro.style.top = `${ry * sy - top}px`;
+        if (side === 'l') ro.style.left = `${rx * sx - left}px`;
+        else ro.style.right = `${left + d - rx * sx}px`;
       }
     }
   }
@@ -396,31 +398,31 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
 
   let sel = store.get().ui.selected;
   const K = LEFT.knobs;
-  // Readout offsets from the knob's box: value line under the sub-label.
-  const ro = (): [number, number, 'l'] => [44, 33, 'l'];
+  // Value line under the sub-label, starting where the labels start.
+  const ro = ([cx, cy]: readonly [number, number]): [number, number, 'l'] => [cx + 25, cy + 14, 'l'];
   // Whole dB, as the desk prints them: the value line is short and the GR lamp sits on it.
   const wholeDb = (v: number): string => P.fmtDbSigned(v, 0);
 
-  const gain = d.knob(paramKnob(ctx, P.preampGain(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gain', 'preamp') }), ...K.gain, PANEL_KNOB_PX, ro());
+  const gain = d.knob(paramKnob(ctx, P.preampGain(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gain', 'preamp') }), ...K.gain, PANEL_KNOB_PX, ro(K.gain));
   labelRight(d, K.gain, 'Preamp', 'Gain');
   d.text('cap', 'Pk', 22, 58, 'middle');
   const gainPk = d.led(22, 65, 'Peak: input reached -3 dBFS');
 
   const hpfIn = paramKey(ctx, P.hpfOn(sel), { ariaLabel: 'HPF in', onTouch: touch('hpf', 'hpf') });
   captionedKey(d, hpfIn.button, 'In', ...LEFT.keys.hpf);
-  const hpf = d.knob(paramKnob(ctx, P.hpfFreq(sel), { size: PANEL_KNOB_PX, onTouch: touch('hpf', 'hpf') }), ...K.hpf, PANEL_KNOB_PX, ro());
+  const hpf = d.knob(paramKnob(ctx, P.hpfFreq(sel), { size: PANEL_KNOB_PX, onTouch: touch('hpf', 'hpf') }), ...K.hpf, PANEL_KNOB_PX, ro(K.hpf));
   labelRight(d, K.hpf, 'HPF', 'Freq');
 
   const gateIn = paramKey(ctx, P.gateOn(sel), { ariaLabel: 'Gate in', onTouch: touch('gate', 'gate') });
   captionedKey(d, gateIn.button, 'In', ...LEFT.keys.gate);
-  const gate = d.knob(paramKnob(ctx, P.gateThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gate', 'gate') }), ...K.gate, PANEL_KNOB_PX, ro());
+  const gate = d.knob(paramKnob(ctx, P.gateThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gate', 'gate') }), ...K.gate, PANEL_KNOB_PX, ro(K.gate));
   labelRight(d, K.gate, 'Gate', 'Thres');
   const gateLed = d.led(154, 189.5, 'Gate open (green) or closed (red)');
   d.text('gr', 'GR', 159, 193);
 
   const compIn = paramKey(ctx, P.compOn(sel), { ariaLabel: 'Compressor in', onTouch: touch('comp', 'comp') });
   captionedKey(d, compIn.button, 'In', ...LEFT.keys.comp);
-  const comp = d.knob(paramKnob(ctx, P.compThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('comp', 'comp') }), ...K.comp, PANEL_KNOB_PX, ro());
+  const comp = d.knob(paramKnob(ctx, P.compThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('comp', 'comp') }), ...K.comp, PANEL_KNOB_PX, ro(K.comp));
   labelRight(d, K.comp, 'Comp', 'Thres');
   const compLed = d.led(166, 251.5, 'Compressor gain reduction');
   d.text('gr', 'GR', 171, 255);
@@ -433,7 +435,7 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const panR = d.led(139, 279, 'Panned right');
   d.text('cap', 'L', 104, 293, 'middle');
   d.text('cap', 'R', 158, 293, 'middle');
-  const pan = d.knob(paramKnob(ctx, panDesc(sel), { size: PAN_KNOB_PX, onTouch: () => aim('pan') }), ...K.pan, PAN_KNOB_PX, [38, 40, 'l']);
+  const pan = d.knob(paramKnob(ctx, panDesc(sel), { size: PAN_KNOB_PX, onTouch: () => aim('pan') }), ...K.pan, PAN_KNOB_PX, [152, 325, 'l']);
   d.text('name', 'Pan', 131, 334, 'middle');
 
   const knobs = [gain, hpf, gate, comp, pan];
@@ -546,15 +548,16 @@ export function mountEqPanel(host: HTMLElement, ctx: UiContext): void {
   let band: Band = 1; // LM: the band most often reached for first
   const touch = (): void => followTab(ctx, 'peq');
   const K = RIGHT.knobs;
-  const ro: [number, number, 'r'] = [46, 20, 'r'];
+  // Value line under the name, ending where the name ends.
+  const ro = ([cx, cy]: readonly [number, number]): [number, number, 'r'] => [cx - 27, cy + 1, 'r'];
 
   const peqIn = paramKey(ctx, P.peqOn(sel), { ariaLabel: 'PEQ in', onTouch: touch });
   captionedKey(d, peqIn.button, 'In', 40, 98);
-  const width = d.knob(paramKnob(ctx, P.peqQ(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.width, PANEL_KNOB_PX, ro);
+  const width = d.knob(paramKnob(ctx, P.peqQ(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.width, PANEL_KNOB_PX, ro(K.width));
   labelLeft(d, K.width, 'Width');
-  const freq = d.knob(paramKnob(ctx, P.peqFreq(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.freq, PANEL_KNOB_PX, ro);
+  const freq = d.knob(paramKnob(ctx, P.peqFreq(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.freq, PANEL_KNOB_PX, ro(K.freq));
   labelLeft(d, K.freq, 'Freq');
-  const gain = d.knob(paramKnob(ctx, P.peqGain(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.gain, PANEL_KNOB_PX, ro);
+  const gain = d.knob(paramKnob(ctx, P.peqGain(sel, band), { size: PANEL_KNOB_PX, onTouch: touch }), ...K.gain, PANEL_KNOB_PX, ro(K.gain));
   labelLeft(d, K.gain, 'Gain');
   d.text('cap', 'Pk', 56, 258, 'middle');
   const gainPk = d.led(56, 265, 'Peak: PEQ output reached -3 dBFS');
