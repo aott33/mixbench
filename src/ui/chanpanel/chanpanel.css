@@ -5,7 +5,7 @@
   --kr-key-w: 28px;    /* In key slot: the key fills it */
   --kr-lamp-w: 28px;   /* lamp slot: dot + 2-letter label */
   --kr-gap: 4px;       /* slot to knob */
-  --kr-row-h: 59px;    /* label 10 + knob 38 (PANEL_KNOB_PX) + value 11 */
+  --kr-row-h: 60px;    /* label 10 + knob 38 (PANEL_KNOB_PX) + value line 12 */
   --kr-lib-h: var(--ctl-h-row);
   --kr-inset: 12px;
   --kr-pad-y: 8px;
@@ -152,5 +152,6 @@
   .kpanel { --kr-pad-y: 4px; --kr-lib-h: var(--ctl-h-strip); }
 }
 @media (max-height: 740px) {
-  .kpanel { --kr-pad-y: 0px; }
+  .kpanel { --kr-pad-y: 0px; --kr-lib-h: var(--ctl-h-sm); }
+  .kr-learn { bottom: 1px; }
 }
