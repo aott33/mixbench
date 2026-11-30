@@ -1,7 +1,7 @@
 // First-run card.
 import type { UiContext } from './context';
 import { addTestSignal } from './testsignal';
-import { openSongsDialog } from './songs';
+import { lastFolder, openSongsDialog, reopenLabel, reopenLastFolder } from './songs';
 
 export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
   const hasSource = ctx.store.get().mix.channels.some((c) => c.source !== 'none');
@@ -36,6 +36,20 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
     addTestSignal(ctx, 'sine', { quiet: true });
     addTestSignal(ctx, 'sweep', { quiet: true });
     if (first >= 0) ctx.store.update((d) => (d.ui.selected = first), { history: false });
+  });
+  // A remembered stems folder (Chrome, Edge) gets its own key once its handle is read.
+  void lastFolder?.ready().then((name) => {
+    const actions = overlay.querySelector('.welcome-actions');
+    if (!name || !actions || !overlay.isConnected) return;
+    const b = document.createElement('button');
+    b.className = 'welcome-btn';
+    b.dataset['testid'] = 'welcome-reopen-folder';
+    b.textContent = reopenLabel(name);
+    b.addEventListener('click', () => {
+      close();
+      void reopenLastFolder(ctx);
+    });
+    actions.insertBefore(b, actions.querySelector('[data-action=test]'));
   });
   overlay.querySelector('.welcome-close')?.addEventListener('click', close);
   overlay.addEventListener('click', (e) => {

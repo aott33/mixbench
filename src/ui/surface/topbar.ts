@@ -18,6 +18,8 @@ import { openMuteGroupEditor } from '../softkeys/softkeys';
 import { STRIP_METERS_LABEL } from '../stripmeters';
 import { mountNowLoaded, mountSongsButton } from '../songs';
 import { isZipFile } from '../../songs/zip';
+import { droppedFolderHandle } from '../../songs/folder';
+import { rememberDroppedFolder } from '../songs/folder';
 import { openShortcuts } from '../shortcuts';
 import { isCourseOpen, onCourseOpen, toggleCoursePanel } from '../course';
 import { blockedReason } from '../../scenarios/controller';
@@ -293,12 +295,13 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   importInput.accept = '.json,application/json';
   importInput.hidden = true;
   importInput.dataset['testid'] = 'import-file';
-  const loadFiles = async (files: File[]): Promise<void> => {
+  const loadFiles = async (files: File[]): Promise<number> => {
     try {
       await ensureStarted();
-      await ctx.loadFiles(files);
+      return (await ctx.loadFiles(files))?.loaded ?? 0;
     } catch (err) {
       toast(`Load failed: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+      return 0;
     }
   };
   fileInput.addEventListener('change', () => {
@@ -671,9 +674,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     document.body.classList.remove('is-dragging');
     const dt = ev.dataTransfer;
     if (!dt) return;
+    // Both reads must start inside the event: the item list is cleared after it.
+    const folder = droppedFolderHandle(dt);
+    const read = filesFromDataTransfer(dt);
     void (async () => {
-      const files = await filesFromDataTransfer(dt);
-      await loadFiles(files);
+      const files = await read;
+      rememberDroppedFolder(await folder, await loadFiles(files));
     })();
   });
 

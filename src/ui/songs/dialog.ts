@@ -9,6 +9,7 @@ import { downloadSong, fetchPack, loadSongIntoDesk, SongLoadError, type Download
 import { formatBytes, formatDuration, isHttpUrl, songBytes, type Song, type SongPack } from '../../songs/manifest';
 import { nowLoaded, onNowLoadedChange } from '../../songs/nowloaded';
 import { chooseZipGroup } from './chooser';
+import { lastFolder, pickFolder, reopenLabel, reopenLastFolder } from './folder';
 import { el, key, openModal } from './modal';
 import { unzipProgressText } from './unzip';
 
@@ -185,7 +186,7 @@ export function openSongsDialog(ctx: UiContext): void {
   filesInput.hidden = true;
   filesInput.dataset['testid'] = 'songs-files';
   // One picker for zips and audio files. Browsers can't pick files and folders
-  // in one dialog, so folders come in by drag and drop.
+  // in one dialog, so folders come in by the folder picker (Chrome, Edge) or drag and drop.
   filesInput.addEventListener('change', () => {
     const files = Array.from(filesInput.files ?? []);
     filesInput.value = '';
@@ -196,7 +197,45 @@ export function openSongsDialog(ctx: UiContext): void {
     key('Load song…', { accent: true, testid: 'songs-load-files', onClick: () => filesInput.click() }),
     filesInput,
   );
-  local.append(localRow, el('p', 'songs-note', 'Pick a zip or audio files. For a folder, drag it onto the page. Audio stays on your computer.'));
+  if (lastFolder) {
+    localRow.append(
+      key('Load folder…', {
+        testid: 'songs-load-folder',
+        onClick: () => {
+          modal.close();
+          void pickFolder(ctx);
+        },
+      }),
+    );
+  }
+  // "Reopen <folder>" while a folder is remembered; the click starts the permission prompt.
+  const reopenKey = key('', {
+    testid: 'songs-reopen-folder',
+    className: 'songs-reopen',
+    onClick: () => {
+      modal.close();
+      void reopenLastFolder(ctx);
+    },
+  });
+  const renderReopen = (): void => {
+    const name = lastFolder?.name() ?? null;
+    reopenKey.hidden = !name;
+    reopenKey.textContent = name ? reopenLabel(name) : '';
+  };
+  renderReopen();
+  if (lastFolder) localRow.append(reopenKey);
+  const offFolder = lastFolder?.onChange(renderReopen);
+  void lastFolder?.ready();
+  local.append(
+    localRow,
+    el(
+      'p',
+      'songs-note',
+      lastFolder
+        ? 'Pick a zip, audio files or a folder, or drag them onto the page. Audio stays on your computer.'
+        : 'Pick a zip or audio files. For a folder, drag it onto the page. Audio stays on your computer.',
+    ),
+  );
 
   // ---- From a link ----
   const linkSection = el('section', 'songs-section');
@@ -457,6 +496,7 @@ export function openSongsDialog(ctx: UiContext): void {
   modal.onClose(() => {
     offCat();
     offNow();
+    offFolder?.();
     live = null;
   });
   render();

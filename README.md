@@ -48,7 +48,7 @@ Audio stays on your computer. Nothing is uploaded.
 - One reverb: FX send per channel, an FX page (Decay, Pre-delay, HPF, LPF) and an FX return strip beside Main LR.
 - Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
 - Transport with loop and scrubber. Test signals when you have no stems.
-- The mix and the last song come back on the next visit.
+- The mix and the last song come back on the next visit. In Chrome and Edge, Reopen loads the last stems folder again in one click.
 - Learn: "?" cards on every block, and a course of short lessons the app checks as you work, five levels from first steps to a full Sunday run-through.
 - Practice: 7 problem mixes to fix (boomy room, edgy vocal, a vocal that gets lost and more), with a room simulation and hints. The problem is added to your own song while you practise and taken away when you stop.
 

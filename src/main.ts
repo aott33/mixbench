@@ -30,7 +30,7 @@ import { clearStemChannels, placeSongStems, type LoadFilesOptions } from './song
 import { expandZipFiles } from './ui/songs/unzip';
 import { mountSongs } from './ui/songs';
 import { mountCourse } from './ui/course';
-import { openSongsDialog } from './ui/songs';
+import { lastFolder, openSongsDialog, reopenLabel, reopenLastFolder } from './ui/songs';
 import { cachedMatches, forgetLastSong, loadLastSong, rememberLastSong } from './songs/lastsong';
 import { createScenesController, installSceneKeys, type SceneIo } from './ui/scenes/scenes';
 
@@ -251,18 +251,24 @@ for (const [msg, o] of startupToasts) toast(msg, o);
 
 // The restored mix wants stems: the last song's files, when kept, go back on their channels.
 const LOAD_STEMS_MSG = (names: string[]): string => `Load these stems to hear them: ${names.join(', ')}`;
+/** "Load song", or "Reopen <folder>" while a stems folder is remembered (Chrome, Edge). */
+async function loadStemsAction(): Promise<{ label: string; onClick: () => void }> {
+  const folder = await lastFolder?.ready();
+  if (folder) return { label: reopenLabel(folder), onClick: () => void reopenLastFolder(ctx) };
+  return { label: 'Load song', onClick: () => openSongsDialog(ctx) };
+}
 async function restoreLastSong(wanted: string[]): Promise<void> {
   const files = await loadLastSong();
   const have = cachedMatches(wanted, files.map((f) => f.name));
   if (have.length === 0) {
-    toast(LOAD_STEMS_MSG(wanted), { variant: 'info', duration: null, action: { label: 'Load song', onClick: () => openSongsDialog(ctx) } });
+    toast(LOAD_STEMS_MSG(wanted), { variant: 'info', duration: null, action: await loadStemsAction() });
     return;
   }
   const res = await ctx.loadFiles(files, { remember: false, quiet: true });
   const n = res?.loaded ?? 0;
   if (n > 0) toast(`Restored ${n} stem${n === 1 ? '' : 's'} from last time.`, { variant: 'success' });
   const still = wanted.filter((w) => !loadedList().some((s) => s.fileName.toLowerCase() === w.toLowerCase()));
-  if (still.length > 0) toast(LOAD_STEMS_MSG(still), { variant: 'info', duration: null, action: { label: 'Load song', onClick: () => openSongsDialog(ctx) } });
+  if (still.length > 0) toast(LOAD_STEMS_MSG(still), { variant: 'info', duration: null, action: await loadStemsAction() });
 }
 if (restoredStems.length > 0) void restoreLastSong(restoredStems);
 
