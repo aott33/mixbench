@@ -24,10 +24,10 @@
      One look for every key, button, select, segment and small text field. A
      row sets --ctl-h from the height tokens below, so every control in that
      row is the same height whatever module it comes from. */
-  --ctl-h-bar: 28px;    /* top bar: transport, select, Load / Export / More, view switch */
+  --ctl-h-bar: 28px;    /* top bar */
   --ctl-h-key: 28px;    /* screen keys under the touchscreen */
   --ctl-h-scr: 26px;    /* touchscreen pages: In, Pad / Pol, RTA, band types, Reset, dialogs */
-  --ctl-h-row: 24px;    /* surface key row: Copy / Paste / Reset, soft keys, meter switch; Main LR keys */
+  --ctl-h-row: 24px;    /* surface key row (Copy / Paste / Reset, soft keys), Main LR title */
   --ctl-h-strip: 22px;  /* strip keys (Mute / Sel / PAFL), EQ-panel band keys, master keys */
   --ctl-h-sm: 20px;     /* small In keys beside the knobs */
   --ctl-h: var(--ctl-h-strip);

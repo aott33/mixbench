@@ -1,6 +1,4 @@
-// Autosave and restore of the working mix. The mix goes through exportMix /
-// importMix so the saved form is the versioned, validated mix file plus the few
-// ui fields worth keeping. Pure helpers here; the timer is injected for tests.
+// Autosave and restore of the working mix, stored as a validated mix file plus a few ui fields.
 import { defaultChannel, VIEW_MODES, type AppState, type MixState, type ScreenTab, type ViewMode } from './model';
 import { defaultLayers } from './layers';
 import { exportMix, importMix, type ExportOptions, type ImportResult, type LoadedStem, type MixFile } from './serialize';

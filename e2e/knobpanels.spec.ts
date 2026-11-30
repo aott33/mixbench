@@ -1,8 +1,4 @@
-// The two knob panels beside the screen follow the desk's layout: on the left the
-// knobs step down and to the right (Preamp, HPF, Gate, Comp) with their In keys to the
-// left and labels to the right; on the right Width, Freq and Gain step down and to the
-// left with labels to the left and the band keys in a column at the right. Lit In keys
-// are green, the selected band amber, and nothing overlaps at either window size.
+// The knob panels beside the screen follow the desk's layout; lit In keys are green, the selected band amber, nothing overlaps.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 type Foh = { store: { get(): { ui: { tab: string }; mix: { channels: { pan: number; peq: { on: boolean } }[] } } } };

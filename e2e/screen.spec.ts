@@ -1,5 +1,4 @@
-// Processing screen laid out like the desk: title bar, chain column, PEQ page
-// with RTA, screen keys (Processing / Meters), and the Main LR meter column.
+// Processing screen: title bar, chain column, PEQ page with RTA, screen keys, Main LR meter column.
 import { expect, test, type Page } from '@playwright/test';
 
 type Foh = {
@@ -46,7 +45,7 @@ test('title bar, chain blocks and page keys', async ({ page }) => {
   // Insert and Pan are display-only.
   await expect(page.locator('.chain-insert')).toHaveAttribute('aria-disabled', 'true');
   await expect(page.locator('.chain-pan')).toContainText('MainLR');
-  // Keyboard still works; there is no Library page for now (Y does nothing).
+  // Keyboard still works; Y is not a page key.
   await page.keyboard.press('w');
   expect((await ui(page)).tab).toBe('hpf');
   await page.keyboard.press('y');
@@ -141,7 +140,7 @@ test('screen keys: Meters page, disabled keys, and Q returns to Processing', asy
   await expect(page.getByTestId('chain')).toBeVisible();
 });
 
-test('Main LR meter column: labels, PAFL lamp follows the solo and shows the PAFL bus, Talk disabled', async ({ page }) => {
+test('Main LR meter column: labels, PAFL lamp follows the solo, Talk disabled', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page);
   const col = page.getByTestId('main-meter');

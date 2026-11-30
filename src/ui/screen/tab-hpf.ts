@@ -1,4 +1,4 @@
-// HPF tab: In, Freq, the 12/18/24 slope switch and the response graph (curve from the engine, so it matches the audio).
+// HPF tab: In, Freq, slope and the response graph.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, cssVar, drawFreqDbGrid, freqToX, gridStyle, plotArea, valToY, xToFreq } from './graph';
@@ -128,8 +128,6 @@ export function createHpfTab(tc: TabContext): TabView {
   const freqBoxEl = w.box(P.hpfFreq(channel), grid);
   freqBoxEl.el.style.gridColumn = '1 / -1';
   w.choice(P.hpfSlopeChoice(channel), grid).el.style.gridColumn = '1 / -1';
-  const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'Vocals: raise the cutoff until the voice thins, then back off (80 to 150 Hz).';
 
   function recompute(state: Readonly<AppState>): void {
     const c = channelOf(state, channel);

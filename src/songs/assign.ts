@@ -1,9 +1,4 @@
-// Put a song's stems on the desk. Pure; unit tested.
-//
-// A song pack can say where each stem belongs: `channel` pins it to a desk
-// channel (1-based), `name` is a channel-name hint ("Kick", "VOX 1") that goes
-// through the same matching as a dropped file called Kick.wav. main.ts calls
-// placeSongStems from ctx.loadFiles when the caller passes hints.
+// Put a song's stems on the desk: `channel` pins a stem to a desk channel, `name` is matched like a dropped file's name. Pure.
 import type { AppState } from '../state/model';
 import { assignStemsToDesk, guessName } from '../state/assign';
 import type { StemInfo } from '../audio/types';

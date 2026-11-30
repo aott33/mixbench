@@ -1,6 +1,4 @@
-// One requestAnimationFrame loop for every live view (meters, graphs, LEDs, transport
-// position). It runs the callbacks at about 30 fps: on a 60 Hz display every other
-// frame is skipped, which halves the main-thread time spent drawing while audio plays.
+// One requestAnimationFrame loop for every live view, run at about 30 fps to halve drawing time while audio plays.
 
 export type FrameFn = (now: number) => void;
 

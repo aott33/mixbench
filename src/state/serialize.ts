@@ -1,5 +1,4 @@
-// Export / import a mix as JSON (settings only, stems by file name). Import validates, clamps
-// and fills missing fields from defaults so older and newer files both load. Pure.
+// Export / import a mix as JSON (settings only, stems by file name). Import validates, clamps and fills defaults. Pure.
 import {
   defaultChannel,
   HPF_SLOPES,

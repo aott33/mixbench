@@ -1,5 +1,4 @@
-// Crisp Canvas 2D helpers for the screen: DPR-aware canvas, axis mapping,
-// grid drawing and a vertical zone meter. No audio here.
+// Canvas 2D helpers for the screen: DPR-aware canvas, axis mapping, grids and a zone meter.
 import { clamp } from '../../audio/dsp/math';
 import { METER_MAX, METER_MIN, METER_TICKS, PK_DBFS, toMeter, ZONE_RED, ZONE_YELLOW } from '../meterscale';
 

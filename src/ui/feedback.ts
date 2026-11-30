@@ -1,5 +1,4 @@
-// Bug and feature links: open GitHub's issue form with basic details filled in.
-// No personal data: app version, browser, window size and the current view only.
+// Bug and feature links: GitHub's issue form with version, browser, window size and view filled in. No personal data.
 import type { AppState } from '../state/model';
 
 export const REPO_URL = 'https://github.com/aott33/mixbench';

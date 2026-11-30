@@ -262,11 +262,6 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.blk-hint {
-  font-size: 12px;
-  color: var(--text-dim);
-  line-height: 1.35;
-}
 /* Quiet text key (Reset) in a block head: same height as the In key beside it. */
 .blk-reset { flex: none; padding: 0 8px; border-color: transparent; background: transparent; box-shadow: none; }
 .blk-reset:hover { color: var(--text); border-color: var(--line); background: var(--panel-2); }
@@ -711,7 +706,6 @@
 .screen.is-expanded .scr-body { padding: 6px; }
 .screen.is-expanded .screen-body > .blk:not(.blk-grow) { display: none; }
 .screen.is-expanded .screen-body > .blk-grow { border-color: transparent; padding: 0 2px 2px; }
-.screen.is-expanded .blk-head .blk-hint { display: none; }
 .screen.is-expanded .peq-bottom { display: none; }
 
 .peq-legend, .comp-summary { display: none; }
@@ -771,7 +765,6 @@
   .vb-compact { min-height: 30px; padding: 3px 7px 6px; }
   .vb-compact .vb-value { font-size: 13px; }
   .tg-tall { height: 44px; }
-  .blk-hint { line-height: 1.25; }
   .peq-top { min-height: 80px; }
   .peq-bottom { gap: 6px; }
   .peq-band { gap: 3px; }

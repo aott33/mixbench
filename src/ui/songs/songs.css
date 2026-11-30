@@ -1,5 +1,4 @@
-/* Songs dialog, zip folder chooser and the "Now loaded" line. Tokens from ui/styles.css.
-   Fits 1366x768: the card is at most 86vh tall and its body scrolls. */
+/* Songs dialog, zip folder chooser and the "Now loaded" line. The card is at most 86vh tall; its body scrolls. */
 .songs-overlay {
   position: fixed;
   inset: 0;

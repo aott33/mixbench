@@ -16,7 +16,7 @@ describe('WORSHIP_24 preset data', () => {
 });
 
 describe('applyPreset', () => {
-  it('sets names and colours (1-based -> ids), creates the mute groups off, keeps everything else', () => {
+  it('sets names, colours and mute groups (off), keeps everything else', () => {
     const st = defaultAppState();
     st.mix.channels[0]!.source = 'stem';
     st.mix.channels[0]!.stemId = 'kick.wav';

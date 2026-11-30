@@ -1,5 +1,4 @@
-// Top bar: transport, scrubber, now-loaded line, PAFL chip, Songs, view mode, bell and More.
-// Every gesture here makes sure the AudioContext is started.
+// Top bar: transport, scrubber, now-loaded line, PAFL chip, Songs, Learn, view mode, bell, More. Gestures here start the AudioContext.
 import { openFeedback } from '../feedback';
 import './surface.css';
 import './topbar.css';
@@ -298,12 +297,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   bar.append(fileInput, importInput);
 
-  // ---- Songs: the one way to get audio in ----
+  // ---- Songs ----
   const songsGroup = group();
   const songsBtn = mountSongsButton(songsGroup, ctx, 'tb-btn tb-songs');
   songsBtn.el.addEventListener('click', () => void ensureStarted());
 
-  // ---- Learn: the course panel (lessons checked by the app) ----
+  // ---- Learn ----
   const learnBtn = createButton('Learn', {
     className: 'tb-btn tb-learn',
     toggle: true,
@@ -525,7 +524,7 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
     });
     if (forgetLastSong) {
       const forgetItem = menuItem('Forget last song', '', () => {
-        void forgetLastSong().then(() => toast('Last song forgotten. Stems stay loaded until you reload.', { duration: 4000, id: 'last-song' }));
+        void forgetLastSong().then(() => toast('Last song forgotten. Stems stay until you reload.', { duration: 4000, id: 'last-song' }));
       });
       forgetItem.dataset['testid'] = 'forget-last-song';
     }
@@ -560,7 +559,6 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   heading('Surface');
   const groupsItem = menuItem('Edit mute groups…', '', () => openMuteGroupEditor(ctx));
   groupsItem.dataset['testid'] = 'edit-mute-groups';
-  // Two-option item: "Strip meters" with Bars / Desk, the current one ticked.
   const metersRow = document.createElement('div');
   metersRow.className = 'tb-menu-row';
   metersRow.setAttribute('role', 'group');

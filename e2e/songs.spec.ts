@@ -1,5 +1,4 @@
-// Songs: a song pack served through page.route (no committed audio), loaded
-// onto the desk; offline copies; CORS wording; cancel; local zip drops.
+// Songs: a song pack served through page.route, offline copies, CORS wording, cancel, local zip drops.
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { zipSync } from 'fflate';
 

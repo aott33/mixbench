@@ -1,5 +1,4 @@
-// Learn cards: one short card per processing block or surface control.
-// Content as data. Each line is one sentence, at most 120 characters. Console terms are glossed once.
+// Learn cards: one per processing block or surface control. Lines are at most LEARN_LINE_MAX characters.
 
 export type LearnCardId =
   | 'preamp'
@@ -30,7 +29,7 @@ export interface LearnCard {
   mistake: string;
 }
 
-/** Longest allowed line, in characters (checked by tests/unit/learn.test.ts). */
+/** Longest allowed line, in characters. */
 export const LEARN_LINE_MAX = 120;
 
 export const LEARN_CARDS: readonly LearnCard[] = [
@@ -47,7 +46,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     title: 'HPF',
     how: 'Drag the graph left or right to move the cutoff. Scroll a value to nudge it, Shift for fine steps.',
     what: 'HPF (high-pass filter) removes sound below its cutoff, 20 Hz to 2 kHz, at 12, 18 or 24 dB per octave.',
-    why: 'It cuts rumble, handling noise and mud that the speakers cannot use and that eat headroom.',
+    why: 'It cuts rumble, handling noise and mud that eat headroom.',
     start: 'Vocals and guitars 80 to 120 Hz. Snare and toms 60 to 100 Hz. Kick and bass 30 to 40 Hz, or off.',
     mistake: 'Setting it too high. Raise the cutoff until the sound thins, then back off a little.',
   },
@@ -103,7 +102,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
   {
     id: 'pafl',
     title: 'PAFL',
-    what: 'PAFL (pre or after fader listen, solo in headphones) lets you hear one channel without changing the Main LR mix.',
+    what: 'PAFL (pre or after fader listen) solos one channel in the headphones without changing the Main LR mix.',
     why: 'You can check a source, find a noise or set Gain without the congregation hearing it.',
     start: 'Press PAFL on a channel and adjust it, then PFL Clear. Add lets several channels be soloed together.',
     mistake: 'Forgetting it is on, then hearing one channel and not the mix. Look for the PAFL lamp.',

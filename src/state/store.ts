@@ -1,5 +1,4 @@
-// Single source of truth with undo history. Changes to state.mix are history steps; drags and
-// wheel nudges on the same parameter within COALESCE_MS merge into one, as do gestures.
+// Single source of truth with undo history. Mix changes are steps; nudges on one parameter within COALESCE_MS merge.
 import { defaultAppState, type AppState, type MixState } from './model';
 
 export type Listener = (state: Readonly<AppState>, prev: Readonly<AppState>) => void;

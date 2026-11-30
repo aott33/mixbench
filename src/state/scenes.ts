@@ -1,7 +1,4 @@
-// Scenes: whole-desk snapshots (a mix file each) in a named, ordered list, with
-// the id of the scene the desk was last set from. Pure list operations and the
-// export / import file format; the SceneList class adds persistence and change
-// events. Recall itself (store update, undo step) is the UI's job.
+// Scenes: whole-desk snapshots in an ordered list with a current pointer. Pure list ops and file format; SceneList adds persistence.
 import { defaultAppState, type AppState } from './model';
 import { exportMix, importMix, MIX_FILE_APP, type MixFile } from './serialize';
 import { diffPaths } from './store';

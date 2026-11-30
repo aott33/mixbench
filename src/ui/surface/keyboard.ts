@@ -1,4 +1,4 @@
-// Global keyboard shortcuts (SPEC "Accessibility and input"). Arrow keys belong to the rotary and faders.
+// Global keyboard shortcuts. Arrow keys belong to the rotary and faders.
 import type { UiContext } from '../context';
 import type { AppState, ScreenTab } from '../../state/model';
 import { canExpandGraph, nextViewMode } from '../viewmode';
@@ -12,7 +12,6 @@ const TAB_KEYS: Record<string, ScreenTab> = {
   e: 'gate',
   r: 'peq',
   t: 'comp',
-  // 'library' (Y) comes back with channel libraries in M3.
 };
 
 function isTextTarget(t: EventTarget | null): boolean {

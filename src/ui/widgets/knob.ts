@@ -1,5 +1,4 @@
-// Rotary knob on a small canvas: drag, wheel, arrow keys, double-click / Alt-click reset.
-// User changes quantise to `step` (Shift: step/10); set() from state does not.
+// Rotary knob on a small canvas: drag, wheel, arrow keys, double-click / Alt-click reset. User changes quantise to `step`.
 import './controls.css';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
 import { wheelDir, type WheelAcc } from './wheel';

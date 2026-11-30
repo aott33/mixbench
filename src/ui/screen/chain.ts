@@ -314,7 +314,6 @@ export function createChain(ctx: UiContext): Chain {
     g.lineWidth = 1.5;
     g.strokeStyle = ch.peq.on ? curveCol : dim;
     g.stroke();
-    // Band squares
     ch.peq.bands.forEach((band, i) => {
       const x = freqToX(band.freq, 0, w);
       const y = valToY(band.type === 'hpf' || band.type === 'lpf' ? 0 : band.gainDb, -15, 15, 2, h - 2);
@@ -426,7 +425,6 @@ export function createChain(ctx: UiContext): Chain {
         blk.btn.setAttribute('aria-selected', String(on));
       }
     }
-    // Curves
     const ek = JSON.stringify(c.peq);
     if (ek !== eqKey || chChanged) {
       eqKey = ek;

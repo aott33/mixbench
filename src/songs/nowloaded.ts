@@ -1,5 +1,4 @@
-// Which song is on the desk right now, for the attribution line in the Songs
-// dialog and the top bar ("Now loaded: Title by Artist (licence)").
+// The song on the desk, for the attribution line in the Songs dialog and the top bar.
 import type { Song } from './manifest';
 
 export interface NowLoaded {

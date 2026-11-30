@@ -1,5 +1,4 @@
-// User library entries: one list for all kinds, kept in localStorage and
-// validated on read. Factory entries come from factory.ts and are never stored.
+// User library entries: one list for all kinds in localStorage, validated on read. Factory entries are never stored.
 import { KEYS, readJson, writeJson } from '../state/storage';
 import { FACTORY_ENTRIES } from './factory';
 import { validateEntries } from './library';

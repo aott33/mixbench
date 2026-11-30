@@ -1,5 +1,4 @@
-// Mixbench is a desktop tool. Below this window size the desk does not fit, so a
-// notice covers the page; it goes away as soon as the window is large enough.
+// Below this window size the desk does not fit: a notice covers the page until the window is large enough.
 export const MIN_WIDTH = 1100;
 export const MIN_HEIGHT = 640;
 
@@ -15,7 +14,7 @@ export function mountSmallScreenNotice(): void {
   el.innerHTML = `
     <div class="smallscreen-card">
       <h1>Mixbench needs a bigger screen</h1>
-      <p>Open it in Chrome on a desktop or laptop, with the window at least ${MIN_WIDTH} × ${MIN_HEIGHT} pixels.</p>
+      <p>Use Chrome on a desktop or laptop with a window of at least ${MIN_WIDTH} × ${MIN_HEIGHT}.</p>
       <p class="smallscreen-now"></p>
       <button type="button" class="smallscreen-anyway">Continue anyway</button>
     </div>`;

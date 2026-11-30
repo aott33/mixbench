@@ -1,5 +1,4 @@
-// Dev-only harness: renders real ChannelStrip graphs (biquads + worklets) in an
-// OfflineAudioContext and reports measured levels. Driven by e2e/offline-dsp.spec.ts.
+// Harness for e2e/offline-dsp.spec.ts: renders real ChannelStrip graphs in an OfflineAudioContext and reports levels.
 import { ChannelStrip } from '../src/audio/channel';
 import { loadWorklets } from '../src/audio/worklets/index';
 import { sine } from '../src/audio/testsignals';

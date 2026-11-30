@@ -1,6 +1,4 @@
-// Final polish guards at 1366x768: no native tooltips anywhere (the ? keys carry the
-// detail), one header pattern for every dialog, pop-up and panel, the PEQ knob panel's
-// band key column, and nothing overlapping in the Main LR meter column.
+// Polish guards at 1366x768: no native tooltips, one header pattern for every dialog and panel, no overlaps.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */

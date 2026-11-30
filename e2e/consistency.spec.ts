@@ -1,5 +1,4 @@
-// Visual consistency: controls in a row share one height and centre line, short
-// labels are not cut, toasts sit top-centre under the top bar.
+// Visual consistency: controls in a row share one height and centre line, labels are not cut, toasts sit under the top bar.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -207,7 +206,8 @@ test('screen key labels fit their keys at 1100x720', async ({ page }) => {
   for (const mode of ['balanced', 'process'] as const) {
     await setUi(page, mode, 'peq');
     await page.waitForTimeout(50);
-    const reports = await page.evaluate(measureRows, [['.screenkeys', '.skey']]);
+    const screenRow: Array<[string, string]> = [['.screenkeys', '.skey']];
+    const reports = await page.evaluate(measureRows, screenRow);
     expect(reports.map((r) => r.row), mode).toContain('.screenkeys');
     for (const r of reports) expect(r.truncated, `${mode} truncated labels`).toEqual([]);
     const cut = await page.evaluate(() =>

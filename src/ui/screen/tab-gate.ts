@@ -139,8 +139,6 @@ export function createGateTab(tc: TabContext): TabView {
   w.box(P.gateAttack(channel), grid);
   w.box(P.gateHold(channel), grid);
   w.box(P.gateRelease(channel), grid);
-  const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'Below Threshold the signal drops by Depth. Hold keeps the gate open after the signal falls.';
 
   let lastOpen: boolean | null = null;
   let lastCap = '';

@@ -1,5 +1,4 @@
-// Channel and block libraries: the Library key opens the kind for the page shown,
-// store / recall / rename / delete, optional recall items, export and import.
+// Channel and block libraries: Library key, store / recall / rename / delete, recall items, export and import.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -85,7 +84,7 @@ test('Library key opens the library for the page shown; Lib keys open their bloc
   }
 });
 
-test('store a channel entry from ch 1, recall onto ch 2 (preamp unchanged), undo; preamp and name on request', async ({ page }) => {
+test('store a channel entry, recall onto another channel, undo; preamp and name on request', async ({ page }) => {
   await open(page);
   await dialIn(page);
   await page.getByTestId('lib-key').click();

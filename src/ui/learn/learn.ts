@@ -1,4 +1,4 @@
-// Learn popover: a small "?" key opens a short card anchored to it. Esc, an outside click or the close key closes it.
+// Learn popover: a "?" key opens a short card anchored to it.
 import './learn.css';
 import { getLearnCard, type LearnCardId } from '../../learn/cards';
 

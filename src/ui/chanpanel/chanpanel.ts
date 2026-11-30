@@ -1,9 +1,4 @@
-// Selected-channel knob panels beside the screen, laid out as on the desk: the knobs
-// step down a grey bar (left panel left to right, PEQ panel right to left), labels beside
-// them, In keys on the outer side. Positions are one table in laptop units (left panel
-// 190 x 340, right 200 x 340) over an inline SVG that draws the bar, lines and outline;
-// both scale with the region. Knobs bind to the descriptors in ui/screen/params.ts and
-// bring up the matching screen tab.
+// Selected-channel knob panels beside the screen, laid out as on the desk over a scaled SVG (design units: left 190 x 340, right 200 x 340).
 import { createLearnKey, setLearnKeyCard } from '../learn/learn';
 import type { LearnCardId } from '../../learn/cards';
 import './chanpanel.css';
@@ -49,11 +44,7 @@ export function panDesc(i: number): ParamDesc {
   };
 }
 
-/**
- * Tab the screen should show when a knob is touched. The HPF tab is only
- * selected when the screen actually offers one (its tab strip is checked at
- * call time), otherwise the preamp tab, which also carries the HPF.
- */
+/** Tab the screen shows when a knob is touched. */
 export function tabForKnob(group: 'gain' | 'hpf' | 'gate' | 'comp' | 'peq', screenHasHpfTab: boolean): ScreenTab {
   switch (group) {
     case 'gain':

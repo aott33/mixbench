@@ -1,5 +1,4 @@
-// Scenes: the Scenes screen key, store / recall / rename / delete / move,
-// Current and Next in the title bar, Ctrl+S and N, export and import, reload.
+// Scenes: screen key, store / recall / rename / delete / move, title bar, Ctrl+S and N, export and import, reload.
 import { expect, test, type Page } from '@playwright/test';
 
 type Foh = {
@@ -22,7 +21,7 @@ async function open(page: Page): Promise<void> {
   await expect(page.locator('.welcome')).toHaveCount(0);
 }
 
-test('Scenes key opens the page; store, change, recall, undo, rename, delete, move; title bar shows Current and Next', async ({ page }) => {
+test('Scenes page: store, recall, undo, rename, delete, move; title bar shows Current and Next', async ({ page }) => {
   await open(page);
   // The title bar shows nothing while there are no scenes (no file either: test signals).
   await expect(page.locator('.scr-scenes')).toHaveText('');

@@ -1,5 +1,4 @@
-// Strip numbers sit on the strips (so they scroll and line up with them); there is
-// no overview row above them.
+// Strip numbers sit on the strips, so they scroll and line up with them.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -90,7 +89,7 @@ for (const size of [{ width: 1366, height: 768 }, { width: 2000, height: 1000 }]
   });
 }
 
-test('no overview bar: the strips start right under the key row (1920 fits, 1366 overflows); unassigned slots keep their number', async ({ page }) => {
+test('strips start right under the key row (1920 fits, 1366 overflows); unassigned slots keep their number', async ({ page }) => {
   await openWith24(page, { width: 1920, height: 1080 });
   expect((await page.evaluate(visibleNumbers)).fits).toBe(true);
   await expect(page.locator('.minimap')).toHaveCount(0);

@@ -1,5 +1,4 @@
-// Console-accuracy surface behaviours: PAFL one-at-a-time rule, Additive mode,
-// layer keys, and the selected-channel knob panels beside the screen.
+// PAFL one-at-a-time rule, Additive mode, layer keys, and the knob panels beside the screen.
 import { expect, test, type Page } from '@playwright/test';
 
 type Ch = { pafl: boolean; mute: boolean; pan: number; preamp: { gainDb: number }; hpf: { on: boolean; freq: number }; comp: { thresholdDb: number }; peq: { bands: { freq: number; gainDb: number }[] } };

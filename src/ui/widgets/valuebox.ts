@@ -1,5 +1,4 @@
-// Parameter value box (click to focus for the rotary, wheel or drag to change, double-click to type),
-// plus toggle and segmented-choice widgets. Every change goes through store.update().
+// Parameter value box (focus for the rotary, wheel or drag to change, double-click to type), toggle and segmented-choice widgets.
 import type { AppState } from '../../state/model';
 import type { UiContext } from '../context';
 import { clamp, invLogScale, logScale } from '../../audio/dsp/math';
@@ -92,8 +91,6 @@ export function dragPixelsForRange(d: Pick<ParamDesc, 'min' | 'max' | 'step' | '
   return clamp(Math.round(steps * 8), 240, 480);
 }
 const FINE_FACTOR = 0.1;
-/** Shared tooltip text. */
-export const RESET_HINT = 'Double-click to type a value, Alt-click to reset';
 export { wheelSteps, type WheelAcc } from './wheel';
 
 function defaultParse(text: string): number | null {

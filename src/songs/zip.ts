@@ -1,11 +1,5 @@
-// Stems out of a .zip (a multitrack download such as a Cambridge MT song)
-// without unzipping first, for local files and downloaded bytes alike.
-//
-// The archive is read in place: the central directory at the end of the file
-// lists the entries, then each wanted entry is inflated on its own from a
-// Blob slice with fflate's streaming Inflate, a megabyte at a time, so peak
-// memory is about one stem, not the whole archive (Cambridge zips run to 1 GB).
-// fflate is imported on demand so the main bundle does not carry it.
+// Stems out of a .zip without unzipping it first. Entries are inflated one at a time from Blob slices, so peak memory is
+// about one stem, not the whole archive (Cambridge zips run to 1 GB). fflate is imported on demand.
 import { isAudioUrl } from './manifest';
 
 export class ZipError extends Error {

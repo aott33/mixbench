@@ -1,5 +1,4 @@
-// Course panel view: levels, the current lesson, its live check, Learn card links.
-// Pure DOM; the controller in index.ts feeds it a model.
+// Course panel view. Pure DOM; the controller in index.ts feeds it a model.
 import './course.css';
 import type { Lesson, LevelDef } from '../../course/levels';
 import { getLearnCard, type LearnCardId } from '../learn/learn';
@@ -124,7 +123,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   missingBox.dataset['testid'] = 'course-missing';
   const missingText = el('span', 'course-missing-text');
   const songsKey = key('Songs', 'course-key', () => h.onSongs(), { testid: 'course-songs' });
-  const testKey = key('Use test signals', 'course-key', () => h.onTestSignals(), { testid: 'course-test-signals' });
+  const testKey = key('Test signals', 'course-key', () => h.onTestSignals(), { testid: 'course-test-signals' });
   missingBox.append(missingText, songsKey, testKey);
 
   const status = el('div', 'course-status');
@@ -195,8 +194,8 @@ export function createPanel(h: PanelHandlers): PanelView {
       skipNote.hidden = m.skipped === 0;
       skipNote.textContent =
         m.skipped === 1
-          ? '1 earlier lesson is not done yet. It builds up to this one, but you can carry on.'
-          : `${m.skipped} earlier lessons are not done yet. They build up to this one, but you can carry on.`;
+          ? '1 earlier lesson is not done yet. You can carry on.'
+          : `${m.skipped} earlier lessons are not done yet. You can carry on.`;
       live.hidden = lessonBox.hidden;
       reset.hidden = lessonBox.hidden;
       locked.hidden = m.unlocked && !!m.lesson;

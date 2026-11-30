@@ -1,5 +1,4 @@
-// Pure data types for the mix. Dynamics thresholds are console meter units (0 = -18 dBFS);
-// the engine converts to dBFS (CONSOLE_ZERO_DBFS in audio/dsp/math.ts).
+// Mix data types. Dynamics thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { MuteGroup } from './mutegroups';
 import { defaultLayers, type Layers } from './layers';
 
@@ -85,7 +84,7 @@ export interface MainState {
   mute: boolean;
 }
 
-/** Screen tabs in signal order (keys Q W E R T Y). */
+/** Screen pages in signal order (keys Q W E R T). 'library' is kept for old saved mixes. */
 export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'library';
 
 /**

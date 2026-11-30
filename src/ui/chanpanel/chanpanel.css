@@ -1,6 +1,4 @@
-/* Selected-channel knob panels beside the screen. Tokens from ui/styles.css.
-   The drawing (.kp) is laid out in laptop design units by chanpanel.ts and scaled
-   with the region: --s is the scale, so every size here is a design size times it. */
+/* Knob panels beside the screen. chanpanel.ts lays the drawing out in design units; --s is the scale. */
 
 .region-chan, .region-eq { position: relative; }
 

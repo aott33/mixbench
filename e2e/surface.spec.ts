@@ -1,6 +1,4 @@
-// Surface with 48 inputs: 24 strips per layer scroll sideways when they don't
-// fit, the selection brings strips into view, edge tabs point to muted / PAFL
-// strips scrolled out of view, layer keys A-F, and the page itself never scrolls.
+// Surface: 24 strips per layer scroll sideways, the selection scrolls into view, edge tabs, layer keys, no page scroll.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -76,7 +74,7 @@ test('1366x768: 24 strips scroll sideways; page never scrolls', async ({ page })
   // Strip 24 is rendered with channel 24's name even while out of view.
   await expect(page.locator('.strip[data-strip="23"] .strip-num')).toHaveText('24');
 
-  // The old overview bar is gone; nothing is muted, so no edge tab shows either.
+  // No overview bar; nothing is muted, so no edge tab shows either.
   await expect(page.locator('.minimap')).toHaveCount(0);
   await expect(page.getByTestId('edge-alert-left')).toBeHidden();
   await expect(page.getByTestId('edge-alert-right')).toBeHidden();
@@ -107,7 +105,7 @@ test('1366x768: 24 strips scroll sideways; page never scrolls', async ({ page })
   expect(f0.source).toBe('stem');
 });
 
-test('selecting a channel scrolls its strip into view; off-layer selection does not switch layers', async ({ page }) => {
+test('selection scrolls its strip into view; off-layer selection keeps the layer', async ({ page }) => {
   await openWith24(page);
   await page.evaluate(() => (window as unknown as { __foh: Foh }).__foh.store.update((d) => (d.ui.selected = 22)));
   await expect.poll(async () => (await page.evaluate(stripsMetrics)).scrollLeft, { timeout: 3000 }).toBeGreaterThan(200);
@@ -190,7 +188,7 @@ test('1920x1080: all 24 strips fit without scrolling in balanced and mix view', 
   await expect(page.locator('.minimap')).toHaveCount(0);
 });
 
-test('edge tabs: muted strip off screen right shows a red tab that scrolls to it; PAFL off screen left shows a yellow tab', async ({ page }) => {
+test('edge tabs: red for a muted strip off screen, yellow for PAFL; a click scrolls to it', async ({ page }) => {
   await openWith24(page);
   const left = page.getByTestId('edge-alert-left');
   const right = page.getByTestId('edge-alert-right');

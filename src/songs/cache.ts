@@ -1,8 +1,4 @@
-// Offline copies of downloaded stems, in Cache Storage keyed by stem URL.
-// Cache Storage is unavailable in some private windows and on plain http
-// (not localhost); then nothing is cached and the dialog says so.
-// The pure helpers (cacheKey, sumBytes) are unit tested; the browser parts are
-// covered by the Playwright spec in Chromium.
+// Offline copies of downloaded stems in Cache Storage, keyed by stem URL. Without Cache Storage nothing is cached and the dialog says so.
 import type { Song } from './manifest';
 
 export const SONG_CACHE_NAME = 'mixbench-songs-v1';

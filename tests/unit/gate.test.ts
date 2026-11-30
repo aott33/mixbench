@@ -129,7 +129,7 @@ describe('GateKernel', () => {
     expect(k.grDb).toBe(0);
   });
 
-  it('channel HPF first-order stage (18 dB/oct design): 6 dB/oct, -3 dB at the cutoff, exact bypass when off', () => {
+  it('first-order HPF stage: 6 dB/oct, -3 dB at the cutoff, exact bypass when off', () => {
     const k = new GateKernel(FS, 1);
     k.setParams({ ...base, on: false, hpf1Hz: 400 });
     const level = (f: number): number => {

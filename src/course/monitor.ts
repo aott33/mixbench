@@ -1,5 +1,4 @@
-// Rolling meter history for the course checks: input peaks per channel, sampled
-// about 10 times a second, the last 15 s kept, in console units (0 = -18 dBFS).
+// Rolling meter history for the course checks: input peaks per channel, ~10 Hz, last 15 s, console units.
 import type { MeterSnapshot } from '../audio/types';
 import { PK_DBFS, toMeter } from '../ui/meterscale';
 import { MIN_DB } from '../audio/dsp/math';

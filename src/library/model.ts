@@ -1,5 +1,4 @@
-// Library entry types. A whole-channel entry carries the processing chain plus the
-// optional recall items (Preamp, Name, Colour); block entries carry one block.
+// Library entry types: a whole-channel entry carries the chain plus optional recall items; block entries carry one block.
 import type { CompState, GateState, HpfState, PeqState, PreampState } from '../state/model';
 
 export type LibraryKind = 'channel' | 'gate' | 'peq' | 'comp';

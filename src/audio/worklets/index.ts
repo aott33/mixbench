@@ -1,5 +1,4 @@
-// Loads the three AudioWorklet modules into a context. Vite bundles each `?worker&url` entry
-// (including its ../dsp imports) into a standalone module and gives us its URL.
+// Loads the three AudioWorklet modules into a context; Vite bundles each `?worker&url` entry into its own module.
 import compressorUrl from './compressor.worklet.ts?worker&url';
 import gateUrl from './gate.worklet.ts?worker&url';
 import meterUrl from './meter.worklet.ts?worker&url';

@@ -76,7 +76,7 @@
 .tb-songs.cbtn { padding: 0 14px; background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; }
 .tb-songs.cbtn:hover { background: #55d3cd; color: var(--lit-sel-fg); border-color: transparent; }
 
-/* Now loaded: small and dim beside the scrubber, the full text in the tooltip. */
+/* Now loaded: small and dim beside the scrubber. */
 .tb-now { flex: 0 1 auto; min-width: 0; max-width: 240px; }
 .tb-now:empty { display: none; }
 

@@ -1,6 +1,4 @@
-// Library pop-up: Factory and User lists for one kind (Channel, Gate, PEQ, Comp) with
-// Recall, Store new, Overwrite, Rename, Delete, and Export / Import of the user library.
-// Opened by the Library key beside the knobs (kind follows the page shown) or a block's Lib key.
+// Library pop-up: Factory and User entries for one kind, with Recall, Store new, Overwrite, Rename, Delete, Export and Import.
 import './library.css';
 import type { UiContext } from '../context';
 import type { ScreenPage, ScreenTab } from '../../state/model';

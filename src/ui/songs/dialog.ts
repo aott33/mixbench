@@ -1,5 +1,4 @@
-// The Songs dialog: load from this computer, song packs from links (with offline copies),
-// test signals and how to get songs. Downloads keep running while the dialog is closed.
+// Songs dialog: local files, song packs from links (with offline copies), test signals, how to get songs.
 import type { UiContext } from '../context';
 import { addTestSignal, TEST_SIGNAL_LABEL, type TestKind } from '../testsignal';
 import { toast } from '../toast';
@@ -13,8 +12,8 @@ import { chooseZipGroup } from './chooser';
 import { el, key, openModal } from './modal';
 import { unzipProgressText } from './unzip';
 
-export const CACHE_OFF_NOTE = 'Offline copies are off in this browser (private window or storage blocked); songs download again each time.';
-export const LINK_PLACEHOLDER = 'https://… song pack (.json), zip of stems or audio file';
+export const CACHE_OFF_NOTE = 'Offline copies are off in this browser; songs download again each time.';
+export const LINK_PLACEHOLDER = 'https://… song pack, zip or audio file';
 export const NOT_A_LINK_MSG = 'That is not a web link. Paste an http(s) address.';
 
 interface PackState {
@@ -197,7 +196,7 @@ export function openSongsDialog(ctx: UiContext): void {
     key('Load song…', { accent: true, testid: 'songs-load-files', onClick: () => filesInput.click() }),
     filesInput,
   );
-  local.append(localRow, el('p', 'songs-note', 'Pick a zip or the audio files. To load a folder, drag it onto the page. Audio stays on your computer.'));
+  local.append(localRow, el('p', 'songs-note', 'Pick a zip or audio files. For a folder, drag it onto the page. Audio stays on your computer.'));
 
   // ---- From a link ----
   const linkSection = el('section', 'songs-section');

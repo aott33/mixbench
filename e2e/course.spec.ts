@@ -94,7 +94,7 @@ test('Learn opens the panel; lesson 1 is done by clicking Sel and the layer keys
   await expect(page.getByTestId('course-level-2')).toHaveClass(/is-ahead/);
   await page.getByTestId('course-level-2').click();
   await expect(page.getByTestId('course-lesson-title')).toHaveText('1. Get a practice song');
-  await expect(page.getByTestId('course-skip')).toHaveText('3 earlier lessons are not done yet. They build up to this one, but you can carry on.');
+  await expect(page.getByTestId('course-skip')).toHaveText('3 earlier lessons are not done yet. You can carry on.');
   await page.getByTestId('course-step-l2-hpf').click();
   await expect(page.getByTestId('course-lesson-title')).toHaveText('4. HPF on vocals');
   await page.getByTestId('course-level-1').click();

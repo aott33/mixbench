@@ -1,6 +1,4 @@
-// Song pack manifest: a static JSON file that lists songs and the URLs of their
-// stems (PRD backlog: built-in song library, zero backend). Pure: parsing and
-// validation only; no fetch here (see loader.ts). Unit tested.
+// Song pack manifest: a static JSON file listing songs and their stem URLs. Parsing and validation only; fetching is in loader.ts.
 //
 // {
 //   "app": "mixbench", "kind": "songpack", "version": 1, "title": "Pack title",

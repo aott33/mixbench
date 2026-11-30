@@ -1,7 +1,5 @@
-/* Course panel. Under 1760 px it floats over the right end of the middle row (EQ knobs,
-   Main meter, the end of the screen key row), so the screen keeps its width; from 1760 px
-   it is a column of its own.
-   Hidden in mix view, where the middle row is one line tall. Tokens from ui/styles.css. */
+/* Course panel. Under 1760 px it floats over the right end of the middle row so the screen keeps its width;
+   from 1760 px it is a column of its own. Hidden in mix view. Tokens from ui/styles.css. */
 
 .region-course { display: none; }
 .app.course-open .region-middle { position: relative; }

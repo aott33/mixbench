@@ -1,5 +1,4 @@
-// Course controller: owns the panel, the lesson in progress, its events and meter
-// history, and the saved progress. The top bar's Learn key and the L key toggle it.
+// Course controller: the panel, the lesson in progress, its events and meter history, saved progress.
 import type { UiContext } from '../context';
 import type { AppState } from '../../state/model';
 import { diffEvents, type LessonEvent } from '../../course/events';
@@ -255,7 +254,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext): CourseApi {
       toast(`Exported ${name}`, { variant: 'success' });
     },
     onResetProgress: () => {
-      toast('Reset course progress? Every lesson goes back to Not yet.', {
+      toast('Reset course progress?', {
         duration: null,
         id: 'course-reset',
         action: {

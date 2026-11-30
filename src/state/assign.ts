@@ -1,5 +1,4 @@
-// Place loaded stems on channels: by matching name on a labelled desk (Kick -> "Kick"),
-// else in filename order. Pure.
+// Place loaded stems on channels: by name on a labelled desk (Kick -> "Kick"), else in filename order. Pure.
 import type { AppState } from './model';
 import { defaultChannel, NUM_CHANNELS } from './model';
 import type { StemInfo } from '../audio/types';

@@ -104,7 +104,7 @@ describe('store / overwrite / rename / delete', () => {
 describe('recallEntry', () => {
   const entryFrom = (): ChannelEntry => storeEntry([], 'channel', 'v', dialledIn(0), { id: 'v' }).entry as ChannelEntry;
 
-  it('whole channel: sets HPF, gate, PEQ, comp and pan; leaves preamp, name, colour, source, fader, mute alone by default', () => {
+  it('whole channel: sets HPF, gate, PEQ, comp and pan; leaves the rest alone by default', () => {
     const st = defaultAppState();
     const dst = st.mix.channels[2]!;
     dst.name = 'Keys';

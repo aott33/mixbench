@@ -64,7 +64,6 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
 
   const render = (st: Readonly<AppState>): void => {
     const groups = st.mix.muteGroups;
-    // Grow / shrink the key list to match the groups.
     while (groupKeys.length < groups.length) {
       const i = groupKeys.length;
       const b = createButton(groups[i]?.name ?? '', {
@@ -99,11 +98,6 @@ export function mountSoftkeys(host: HTMLElement, ctx: UiContext): void {
 
 // ---- Mute-group editor -------------------------------------------------------------
 
-/**
- * Small dialog: one card per group (name field, remove key, a checkbox per
- * channel by number and name), "Add group" up to MAX_MUTE_GROUPS. Edits go
- * straight to the store (each one an undo step).
- */
 /** Channels the editor lists by default: has a source, is on Layer A, or is already in the group. */
 function listed(st: Readonly<AppState>, id: number, members: readonly number[]): boolean {
   return st.mix.channels[id]?.source !== 'none' || (st.mix.layers[0] ?? []).includes(id) || members.includes(id);
@@ -137,7 +131,7 @@ export function openMuteGroupEditor(ctx: UiContext): void {
     onClick: () => {
       store.update(
         (d) => {
-          if (addMuteGroup(d.mix.muteGroups) < 0) toast(`Mixbench keeps ${MAX_MUTE_GROUPS} mute groups at most.`, { variant: 'error' });
+          if (addMuteGroup(d.mix.muteGroups) < 0) toast(`At most ${MAX_MUTE_GROUPS} mute groups.`, { variant: 'error' });
         },
         { coalesce: false },
       );
