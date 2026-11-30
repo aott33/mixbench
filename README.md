@@ -16,6 +16,9 @@
 
 <p align="center"><a href="https://aott33.github.io/mixbench/"><b>https://aott33.github.io/mixbench/</b></a></p>
 
+
+<p align="center"><b>Desktop only:</b> Chrome on a computer, window at least 1100 × 640. Phones and small tablets are not supported.</p>
+
 ---
 
 Mixbench is a free practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practice gain staging, HPF, EQ, gating and compression with the workflow of an SQ-series console.

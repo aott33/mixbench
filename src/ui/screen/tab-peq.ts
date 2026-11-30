@@ -1,5 +1,6 @@
 // PEQ page: graph (per-band fills, summed EQ curve, HPF fill, band markers, RTA, level meter), four band columns, RTA and In keys.
 // Width is shown in octaves; the model stores Q.
+import { hpfResponse } from '../../audio/dsp/hpf';
 import type { AppState, BandType, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { SPECTRUM_BINS } from '../../audio/types';
@@ -114,7 +115,9 @@ export function createPeqTab(tc: TabContext): TabView {
       hpfKey = hk;
       hpfOn = c.hpf.on;
       try {
-        ctx.engine.getHpfResponse(channel, freqs, hpfDb);
+        if (c.hpf.on) ctx.engine.getHpfResponse(channel, freqs, hpfDb);
+        // Out: still draw where the cutoff sits, as an outline, so turning it is visible.
+        else hpfResponse(true, c.hpf.freq, c.hpf.slope, freqs, hpfDb);
       } catch {
         hpfDb.fill(0);
       }
@@ -235,6 +238,16 @@ export function createPeqTab(tc: TabContext): TabView {
       g.globalAlpha = 0.6;
       g.fill();
       g.restore();
+    } else {
+      g.beginPath();
+      tracePath(g, hpfDb, p);
+      g.setLineDash([4, 4]);
+      g.lineWidth = 1.5;
+      g.strokeStyle = hpfCol;
+      g.globalAlpha = 0.6;
+      g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha = 1;
     }
 
     // Summed PEQ curve (without the HPF).
