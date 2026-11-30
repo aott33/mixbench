@@ -1,10 +1,11 @@
-/* Surface (fader strips, banks, master) and topbar. Uses tokens from ui/styles.css. */
+/* Surface (layer keys, strips, master) and top bar. Tokens from ui/styles.css. */
 
 /* ---- key row, then layer keys + strips ---- */
 .surface {
   --strip-gap: 4px;
   --strip-pad: 5px;
   --strip-min: 64px;
+  --layer-w: 56px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -36,6 +37,8 @@
   flex: none;
 }
 .arm-key.cbtn { min-width: 50px; padding: 0 8px; }
+/* Copy sits over the layer keys: same width, same left edge. */
+.arm-key-copy.cbtn { width: var(--layer-w); min-width: 0; padding: 0; }
 /* Reset is destructive: red tint while unlit, solid red when armed. */
 .arm-key-reset.cbtn { color: color-mix(in srgb, var(--lit-mute) 70%, var(--text)); border-color: rgba(229, 72, 77, 0.45); }
 .arm-key-reset.cbtn:hover { border-color: var(--lit-mute); }
@@ -63,7 +66,7 @@
   flex-direction: column;
   gap: 6px;
   flex: none;
-  width: 56px;
+  width: var(--layer-w);
   min-height: 0;
 }
 .layer-keys {
@@ -210,10 +213,8 @@
 }
 .strip.is-unassigned .strip-placeholder { display: flex; }
 
-/* Strip top: the number cell over the scribble strip (an LCD cell filled with
-   the channel colour, dark text, monospace). Tops in a group of four run into
-   one continuous panel: each spills over the strip padding and the gap, and
-   only the group's outer corners are rounded. */
+/* Strip top: number cell over the scribble strip. Tops in a group of four run into one panel:
+   each spills over the strip padding and the gap, and only the group's outer corners are rounded. */
 .strip-top {
   display: flex;
   flex-direction: column;
@@ -310,6 +311,8 @@
 @container (max-width: 60px) {
   .strip-head { padding: 0 2px; }
   .strip-name { font-size: 10px; letter-spacing: -0.02em; padding: 0 1px; }
+  /* The PAFL key's print does not fit beside its lamp: the lamp alone shows the state. */
+  .mode-process .strip-pafl-label { display: none; }
 }
 
 /* Keys stacked in console order: Mute (wide rectangle), Sel (oval, lights
@@ -631,10 +634,7 @@ body.is-dragging .drop-overlay { display: grid; }
 /* ---- view-mode segmented control (topbar): base look in ui/styles.css ---- */
 .tb-seg { flex: none; }
 
-/* The topbar must fit at the 1100 px minimum width: drop the scene placeholder
-   and the brand subtitle on narrow windows. */
-/* Up to 1400 px the bar must also hold the PAFL chip: every control tightens by
-   the same amount through the tokens, so the row stays uniform. */
+/* Up to 1400 px the bar must also hold the PAFL chip: controls tighten through the tokens and the scene placeholder goes. */
 @media (max-width: 1400px) {
   .topbar { gap: 6px; --ctl-pad-x: 8px; }
   .tb-time { min-width: 100px; }
@@ -662,7 +662,7 @@ body.is-dragging .drop-overlay { display: grid; }
 .mode-process .strip-keys .cbtn { letter-spacing: 0; }
 .mode-process .strip-pafl::before { width: 12px; height: 12px; }
 .mode-process .strip-leds { flex-direction: row; gap: 8px; padding-left: 4px; }
-.mode-process .strip-led-label { display: none; } /* lamps only; labels are in the tooltips */
+.mode-process .strip-led-label { display: none; }
 .mode-process .strip .fader { --fader-cap-h: 22px; }
 .mode-process .strip .fader-track { width: 22px; }
 .mode-process .strip .fader-readout { height: 14px; line-height: 14px; font-size: 11px; margin-top: 0; }

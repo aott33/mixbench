@@ -8,12 +8,7 @@ export interface MeterProcessorOptions {
   channels?: 1 | 2;
 }
 
-/**
- * Meter messages per second. A tap that has read nothing but silence for QUIET_POSTS
- * messages stops posting until signal returns: the main thread then handles no
- * messages for empty slots or a stopped transport. The hold on the main thread
- * is 1.5 s, so 2 s of silent messages let it run out first.
- */
+/** Meter messages per second. After QUIET_POSTS silent messages a tap stops posting until signal returns (2 s, so the main thread's 1.5 s hold runs out first). */
 const METER_HZ = 20;
 const QUIET_POSTS = 2 * METER_HZ;
 

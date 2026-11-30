@@ -1,5 +1,4 @@
-// Parameter descriptors for the selected channel. Ranges follow the console and SPEC.md.
-// Gate/comp thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
+// Parameter descriptors for the selected channel. Thresholds are console meter units (0 = -18 dBFS); the engine converts to dBFS.
 import type { AppState, BandType, ChannelState, HpfSlope } from '../../state/model';
 import { HPF_SLOPES } from '../../state/model';
 import { octavesToQ, qToOctaves, WIDTH_OCT_MAX, WIDTH_OCT_MIN } from '../../audio/dsp/math';
@@ -406,22 +405,6 @@ export function peqQ(i: number, b: 0 | 1 | 2 | 3, color?: string): ParamDesc {
       ch(d, i).peq.bands[b].q = octavesToQ(v);
     },
     ...(color ? { color } : {}),
-  };
-}
-/** Alias with the console's name. */
-export const peqWidth = peqQ;
-
-/** Legacy two-way shelf/bell switch; only valid for LF (0) and HF (3). on = shelf. */
-export function peqShelf(i: number, b: 0 | 3): ToggleDesc {
-  return {
-    id: `peq.${b}.type`,
-    label: `${BAND_NAMES[b]} Type`,
-    segments: ['Bell', 'Shelf'],
-    caption: true,
-    get: (s) => ch(s, i).peq.bands[b].type === 'shelf',
-    set: (d, v) => {
-      ch(d, i).peq.bands[b].type = v ? 'shelf' : 'bell';
-    },
   };
 }
 /** Band type: LF is Shelf | Bell | HPF, HF is Shelf | Bell | LPF. */

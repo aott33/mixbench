@@ -1,5 +1,4 @@
-// Layout: the page never scrolls, view modes resize the regions, V cycles them,
-// and the PEQ/Comp graph can expand to fill the screen region.
+// Layout: the page never scrolls, view modes resize the regions, the PEQ / Comp graph can expand.
 import { expect, test, type Page } from '@playwright/test';
 
 type ViewMode = 'balanced' | 'mix' | 'process';

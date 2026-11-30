@@ -76,7 +76,7 @@ describe('console ranges', () => {
     expect(state.mix.channels[0]!.hpf.slope).toBe(24);
     expect(P.hpfSlope(0).get(state)).toBe(24);
   });
-  it('gate threshold -72..+18, comp threshold -46..+18, attack 30 us..300 ms, release 50 ms..2 s', () => {
+  it('gate and comp ranges follow the console', () => {
     expect([P.gateThreshold(0).min, P.gateThreshold(0).max]).toEqual([-72, 18]);
     expect([P.compThreshold(0).min, P.compThreshold(0).max]).toEqual([-46, 18]);
     expect([P.compAttack(0).min, P.compAttack(0).max]).toEqual([0.03, 300]);

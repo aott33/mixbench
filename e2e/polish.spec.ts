@@ -1,6 +1,4 @@
-// Final polish guards at 1366x768: no native tooltips anywhere (the ? keys carry the
-// detail), one header pattern for every dialog, pop-up and panel, symmetric insets in
-// the PEQ knob panel, and nothing overlapping in the Main LR meter column.
+// Polish guards at 1366x768: no native tooltips, one header pattern for every dialog and panel, no overlaps.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -81,8 +79,8 @@ test('no native tooltips on any page, dialog, pop-up or panel', async ({ page })
   await page.getByTestId('learn-open').click();
   await expect(page.getByTestId('course-close')).toBeVisible();
   expect(await tooltipCount(page), 'Learn panel').toBe(0);
-  // The Gain row's ? key: the floating panel covers the PEQ page's own.
-  await page.getByTestId('learn-preamp').first().click();
+  // The knob panel's ? key: the floating panel covers the PEQ page's own.
+  await page.getByTestId('chan-panel').locator('.learn-key').click();
   await expect(page.getByTestId('learn-card')).toBeVisible();
   expect(await tooltipCount(page), 'Learn card').toBe(0);
   await page.keyboard.press('Escape');
@@ -172,46 +170,38 @@ test('every dialog, pop-up and panel header shares one pattern', async ({ page }
 
   await page.getByTestId('learn-open').click();
   await checkHeader(page, '[data-testid="course"]');
-  await page.getByTestId('learn-preamp').first().click();
+  await page.getByTestId('chan-panel').locator('.learn-key').click();
   await checkHeader(page, '[data-testid="learn-card"]');
   await page.keyboard.press('Escape');
   // The panel stays open: the EQ panel and Main LR column underneath keep their layout.
   await expect(page.getByTestId('course-close')).toBeVisible();
 });
 
-test('PEQ knob panel: equal left and right insets, band keys one width at the right inset', async ({ page }) => {
+test('PEQ knob panel: band keys one width in a column at the right, inside the panel', async ({ page }) => {
   await open(page);
   await page.locator('.welcome-close').click();
   await loadStems(page);
   await page.keyboard.press('r');
   const panel = page.locator('.eqpanel');
   const p = await box(panel);
-  const inset = (await box(panel.locator('.ep-head'))).x - p.x;
-  expect(inset, 'left inset').toBeGreaterThanOrEqual(10);
-  for (const sel of ['.ep-head', '.ep-body']) {
-    const b = await box(panel.locator(sel));
-    expect(Math.abs(b.x - p.x - inset), `${sel} left inset`).toBeLessThanOrEqual(1);
-    expect(Math.abs(p.right - b.right - inset), `${sel} right inset`).toBeLessThanOrEqual(1);
-  }
   const keys = panel.locator('.ep-band');
   await expect(keys).toHaveCount(4);
+  await expect(keys.first()).toHaveAttribute('aria-label', 'HF band');
   const widths: number[] = [];
+  const knobs = [];
+  for (let i = 0; i < 3; i++) knobs.push(await box(panel.locator('.knob canvas').nth(i)));
   for (let i = 0; i < 4; i++) {
     const b = await box(keys.nth(i));
     widths.push(b.width);
-    expect(Math.abs(p.right - b.right - inset), `band key ${i} right inset`).toBeLessThanOrEqual(1);
+    expect(b.right, `band key ${i} inside the panel`).toBeLessThanOrEqual(p.right);
+    // Clear of every knob it shares a row with.
+    for (const k of knobs) if (k.y < b.bottom && b.y < k.bottom) expect(b.x, `band key ${i} clear of the knobs`).toBeGreaterThanOrEqual(k.right + 6);
   }
   expect(Math.max(...widths) - Math.min(...widths), 'band key widths').toBeLessThanOrEqual(1);
-  // Knobs are centred in what is left, with a clear gap to the keys.
-  const knobs = await box(panel.locator('.ep-knobs'));
-  const firstKey = await box(keys.first());
-  expect(firstKey.x - knobs.right).toBeGreaterThanOrEqual(6);
-  // The ? key sits inside the same inset and clear of the border.
-  const learn = await box(panel.locator('.ep-learn'));
-  expect(Math.abs(p.right - learn.right - inset), 'learn key right inset').toBeLessThanOrEqual(1);
+  // The ? key sits in the bottom-left corner, clear of the border.
+  const learn = await box(panel.locator('.kp-learn'));
+  expect(learn.x - p.x, 'learn key left inset').toBeGreaterThanOrEqual(3);
   expect(p.bottom - learn.bottom, 'learn key above the bottom border').toBeGreaterThanOrEqual(4);
-  const body = await box(panel.locator('.ep-body'));
-  expect(learn.y, 'learn key below the keys').toBeGreaterThanOrEqual(body.bottom);
 });
 
 test('Main LR meter column: title, meter, lamp and Talk key never overlap or clip', async ({ page }) => {

@@ -24,7 +24,6 @@ import { mountMainMeter } from './ui/meters/mainmeter';
 import { mountWelcome } from './ui/welcome';
 import { loadViewMode, saveViewMode, VIEW_MODES, viewModeClass } from './ui/viewmode';
 import { loadStripMeters, saveStripMeters } from './ui/stripmeters';
-// songs hook: zip expansion, song placement hints, Songs dialog (src/songs, src/ui/songs)
 import { clearStemChannels, placeSongStems, type LoadFilesOptions } from './songs/assign';
 import { expandZipFiles } from './ui/songs/unzip';
 import { mountSongs } from './ui/songs';
@@ -76,7 +75,7 @@ const ctx: UiContext = {
   store,
   engine,
   async loadFiles(files: File[], opts: LoadFilesOptions = {}) {
-    // songs hook: a .zip (a multitrack download) is unpacked into its audio files first.
+    // A .zip is unpacked into its audio files first.
     files = await expandZipFiles(files);
     const audio = sortFiles(files.filter(isAudioFile));
     if (audio.length === 0) {
@@ -115,7 +114,7 @@ const ctx: UiContext = {
       const prevDuration = store.get().transport.duration;
       store.update(
         (d) => {
-          if (opts.replace) replaced = clearStemChannels(d); // songs hook: a song replaces the loaded stems
+          if (opts.replace) replaced = clearStemChannels(d); // a song replaces the loaded stems
           // Stems a mix import is waiting for go to their channel; the rest go
           // to the channel whose name fits the file (Kick -> "Kick"), then to
           // empty channels; on a blank desk that is plain filename order.
@@ -132,7 +131,6 @@ const ctx: UiContext = {
             } else rest.push(s);
           }
           if (rest.length > 0) {
-            // songs hook: pack stems carry channel / name hints
             const placed = opts.hints ? placeSongStems(d, rest, opts.hints) : { pinned: 0, ...assignStemsToDesk(d, rest) };
             const first = placed.channels[0];
             if (first !== undefined && d.mix.channels[d.ui.selected]?.source === 'none') d.ui.selected = first;
@@ -147,7 +145,7 @@ const ctx: UiContext = {
     }
     for (const s of stems) loadedStems.set(s.id, s);
     for (const id of replaced) {
-      // songs hook: drop the buffers of the song that was replaced
+      // Drop the buffers of the replaced song.
       if (!newIds.has(id)) engine.removeStem(id);
       loadedStems.delete(id);
     }
@@ -243,7 +241,7 @@ mountHints(ctx);
 mountWelcome(root, ctx);
 mountSmallScreenNotice();
 mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
-mountCourse(root, ctx); // Learn panel: course levels and lessons (window.__mixbenchCourse for tests)
+mountCourse(root, ctx);
 
 for (const [msg, o] of startupToasts) toast(msg, o);
 
@@ -264,5 +262,5 @@ async function restoreLastSong(wanted: string[]): Promise<void> {
 }
 if (restoredStems.length > 0) void restoreLastSong(restoredStems);
 
-// Handy for debugging and e2e tests.
+// For debugging and e2e tests.
 (window as unknown as { __foh: unknown }).__foh = { store, engine, autosave, scenes };

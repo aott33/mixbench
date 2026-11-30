@@ -1,5 +1,4 @@
-// Visual consistency: controls in a row share one height and centre line, short
-// labels are not cut, toasts sit top-centre under the top bar.
+// Visual consistency: controls in a row share one height and centre line, labels are not cut, toasts sit under the top bar.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -152,12 +151,29 @@ for (const size of SIZES) {
     }
   });
 
+  test(`Copy key matches the layer keys at ${size.width}x${size.height}`, async ({ page }) => {
+    await openWithBand(page, size);
+    for (const mode of ['balanced', 'process'] as const) {
+      await setUi(page, mode, 'peq');
+      await page.waitForTimeout(50);
+      const r = await page.evaluate(() => {
+        const copy = document.querySelector<HTMLElement>('.arm-key-copy')!.getBoundingClientRect();
+        const layer = document.querySelector<HTMLElement>('.layer-key')!.getBoundingClientRect();
+        return { dw: Math.abs(copy.width - layer.width), dl: Math.abs(copy.left - layer.left) };
+      });
+      expect(r.dw, `${mode}: width`).toBeLessThanOrEqual(1);
+      expect(r.dl, `${mode}: left edge`).toBeLessThanOrEqual(1);
+    }
+  });
+
   test(`short labels are not cut with an ellipsis at ${size.width}x${size.height}`, async ({ page }) => {
     await openWithBand(page, size);
-    for (const tab of ['peq', 'comp', 'preamp', 'gate', 'hpf']) {
-      await setUi(page, 'balanced', tab);
-      await page.waitForTimeout(50);
-      expect(await page.evaluate(truncatedLabels), `balanced/${tab}`).toEqual([]);
+    for (const mode of ['balanced', 'process'] as const) {
+      for (const tab of ['peq', 'comp', 'preamp', 'gate', 'hpf']) {
+        await setUi(page, mode, tab);
+        await page.waitForTimeout(50);
+        expect(await page.evaluate(truncatedLabels), `${mode}/${tab}`).toEqual([]);
+      }
     }
   });
 
@@ -184,6 +200,24 @@ for (const size of SIZES) {
     await expect(page.getByTestId('toast').filter({ hasText: 'Inputs start quiet' })).toHaveCount(0);
   });
 }
+
+test('screen key labels fit their keys at 1100x720', async ({ page }) => {
+  await openWithBand(page, { width: 1100, height: 720 });
+  for (const mode of ['balanced', 'process'] as const) {
+    await setUi(page, mode, 'peq');
+    await page.waitForTimeout(50);
+    const screenRow: Array<[string, string]> = [['.screenkeys', '.skey']];
+    const reports = await page.evaluate(measureRows, screenRow);
+    expect(reports.map((r) => r.row), mode).toContain('.screenkeys');
+    for (const r of reports) expect(r.truncated, `${mode} truncated labels`).toEqual([]);
+    const cut = await page.evaluate(() =>
+      Array.from(document.querySelectorAll<HTMLElement>('.skey'))
+        .filter((e) => e.scrollWidth > e.clientWidth)
+        .map((e) => e.textContent),
+    );
+    expect(cut, mode).toEqual([]);
+  }
+});
 
 test('the top bar keys read the shared control tokens', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });

@@ -1,5 +1,4 @@
-// Course content: levels and lessons as data, with pure check functions over the
-// store state, the rolling meter history and the lesson's events.
+// Course content: levels and lessons as data, with pure check functions.
 import type { AppState, ChannelState } from '../state/model';
 import { faderPosToDb, clamp } from '../audio/dsp/math';
 import { paflChannels } from '../state/pafl';
@@ -154,7 +153,7 @@ const listenToOne: Lesson = {
   id: 'l1-pafl',
   level: 1,
   title: 'Listen to one channel',
-  intro: 'PAFL (solo in headphones) sends one channel to the headphones.\nThe mix carries on; only you hear the change.\nPFL Clear drops every PAFL key.',
+  intro: 'PAFL (solo) sends one channel to the headphones.\nThe mix carries on; only you hear the change.\nPFL Clear drops every PAFL key.',
   task: 'Press PAFL on {ch}, listen, then press PFL Clear.',
   needsSong: false,
   learnCards: ['pafl'],
@@ -195,7 +194,7 @@ const getASong: Lesson = {
   id: 'l2-get-song',
   level: 2,
   title: 'Get a practice song',
-  intro: `Practise on a real band recording: [download "Nowhere"](${PRACTICE_SONG_URL}) (33 MB, free for education).\nOpen Songs, press Load song and pick the zip. No need to unzip.\nEach track lands on its channel: Kick, Snare, Bass, VOX 1.`,
+  intro: `Practise on a real band recording: [download "Nowhere"](${PRACTICE_SONG_URL}) (33 MB, free for education).\nOpen Songs, press Load song and pick the zip. No need to unzip.\nEach track lands on its channel (Kick, Snare, VOX 1).`,
   task: 'Download the zip, load it with Songs, then press Play.',
   needsSong: true,
   learnCards: ['layers'],

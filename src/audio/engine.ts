@@ -1,5 +1,4 @@
-// Web Audio engine: 48 channel slots, Main LR, PAFL bus, transport and meters.
-// Subscribes to the store and applies state by diffing; the UI never touches AudioNodes.
+// Web Audio engine: 48 channel slots, Main LR, PAFL bus, transport and meters. Applies store state by diffing.
 import type { Store } from '../state/store';
 import type { AppState, ChannelState, PeqBand, SourceKind } from '../state/model';
 import { NUM_CHANNELS } from '../state/model';

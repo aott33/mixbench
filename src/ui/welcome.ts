@@ -16,7 +16,7 @@ export function mountWelcome(root: HTMLElement, ctx: UiContext): void {
         <button type="button" class="cbtn cbtn-plain phead-key welcome-close" aria-label="Close">×</button>
       </div>
       <div class="welcome-body">
-        <p>Practice gain, HPF, EQ, gate and compression on real multitrack audio. It never leaves your computer.</p>
+        <p>Practise gain, HPF, EQ, gate and compression on your own multitracks. Audio stays on your computer.</p>
         <div class="welcome-actions">
           <button class="welcome-btn primary" data-action="songs">Open a song</button>
           <button class="welcome-btn" data-action="test">Try test signals</button>

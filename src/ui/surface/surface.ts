@@ -1,6 +1,4 @@
-// Fader surface: layer keys, 24 strips of the current layer (scroll sideways; edge tabs point to muted /
-// PAFL strips scrolled out of view) and Main LR.
-// Reads the store, writes via store.update(); meters from ctx.engine.meters per rAF.
+// Fader surface: layer keys, 24 strips of the current layer (scrolling; edge tabs point to muted / PAFL strips out of view) and Main LR.
 import { createLearnKey } from '../learn/learn';
 import './surface.css';
 import { onFrame } from '../frames';
@@ -156,6 +154,7 @@ class Strip {
       variant: 'pafl',
       toggle: true,
       className: 'strip-pafl',
+      ariaLabel: 'PAFL', // the printed label hides in narrow process-view strips (lamp only)
       onClick: () => {
         const id = this.chId;
         if (id < 0) return;
@@ -164,6 +163,10 @@ class Strip {
         });
       },
     });
+    const paflLabel = document.createElement('span');
+    paflLabel.className = 'strip-pafl-label';
+    paflLabel.textContent = 'PAFL';
+    this.pafl.el.replaceChildren(paflLabel);
     keys.append(this.mute.el, this.sel.el, this.pafl.el);
 
     // Pk / signal LED pair, as beside the console's fader.
@@ -171,7 +174,6 @@ class Strip {
     this.pkLed = led(leds, 'Pk', 'Peak: input reached -3 dBFS');
     this.sigLed = led(leds, 'Sig', 'Signal present');
 
-    // Meter + fader.
     const body = div('strip-body', this.el);
     const meters = div('strip-meters', body);
     this.meterIn = new Meter({ channels: 1, ariaLabel: 'Input meter' });
@@ -186,7 +188,6 @@ class Strip {
     });
     body.appendChild(this.fader.el);
 
-    // Placeholder for a slot with no channel on this layer.
     const empty = div('strip-placeholder', this.el);
     empty.textContent = 'Unassigned';
   }
@@ -342,8 +343,7 @@ const oneHold = new Float64Array(1);
 export function mountSurface(regions: { surface: HTMLElement; master: HTMLElement }, ctx: UiContext): void {
   const { store } = ctx;
 
-  // ---- surface: a key row on top (Copy / Paste / Reset, soft keys, meter style),
-  //      then layer keys (left) + strips ----
+  // ---- surface: key row (Copy / Paste / Reset, soft keys), then layer keys + strips ----
   regions.surface.innerHTML = '';
   const root = div('surface', regions.surface);
   const topRow = div('surface-row', root);
@@ -428,7 +428,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     }
     if (armed === 'paste') {
       if (!clipboard) {
-        toast('Nothing copied yet. Arm Copy and press Sel on a channel first.', { variant: 'error', id: 'clipboard' });
+        toast('Nothing copied yet. Press Copy, then Sel on a channel.', { variant: 'error', id: 'clipboard' });
         return;
       }
       const clip = clipboard;
@@ -456,10 +456,9 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
     done();
   };
 
-  // Soft keys: PFL Clear, mute groups, TAP / REC.
   const softHost = div('surface-softkeys', topRow);
   mountSoftkeys(softHost, ctx);
-  // One key for the strip controls (fader, Mute, PAFL), beside the Copy row.
+  // One ? key for the strip controls, beside the Copy row.
   const stripLearn = createLearnKey('fader', { className: 'strip-learn' });
   topRow.insertBefore(stripLearn, softHost);
 
@@ -471,7 +470,7 @@ export function mountSurface(regions: { surface: HTMLElement; master: HTMLElemen
   const layerButtons: Button[] = [];
   for (let l = 0; l < NUM_LAYERS; l++) {
     const b = createButton(layerName(l), {
-      variant: 'sel', // the chosen layer lights teal, as any selection does
+      variant: 'sel',
       toggle: true,
       sub: '',
       className: 'layer-key',

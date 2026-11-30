@@ -1,5 +1,4 @@
-// Contract between the audio engine, worklets and UI.
-// UI may read MeterSnapshot and call EngineApi methods, but never touches AudioNodes.
+// Contract between the audio engine, worklets and UI. The UI never touches AudioNodes.
 import type { CompState, GateState } from '../state/model';
 
 // ---- Worklet protocol -------------------------------------------------------

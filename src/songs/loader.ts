@@ -1,8 +1,4 @@
-// Fetch song packs and download stems: progress in bytes (per stem and total),
-// a few downloads at a time, cancel with an AbortSignal, one retry on network
-// or server errors, offline copies in Cache Storage (cache.ts). Decoding and
-// channel assignment stay with main.ts (ctx.loadFiles with placement hints), so
-// the engine is untouched: downloaded bytes are wrapped in File objects.
+// Fetch song packs and download stems (progress, concurrency, cancel, one retry, offline copies). Downloaded bytes become Files for ctx.loadFiles.
 import type { UiContext } from '../ui/context';
 import type { LoadFilesOptions, StemHint } from './assign';
 import { cachedResponse, putCached } from './cache';

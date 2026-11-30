@@ -9,7 +9,7 @@ export function chooseZipGroup(groups: ZipGroup[], zipName: string): Promise<Zip
     let answered = false;
     const modal = openModal({ title: 'Which folder to load?', testid: 'zip-chooser', className: 'songs-chooser', sticky: true });
     const intro = el('p', 'songs-intro');
-    intro.textContent = `${zipName} has audio in ${groups.length} folders. Pick the song to load, or load everything.`;
+    intro.textContent = `${zipName} has audio in ${groups.length} folders. Pick one, or load everything.`;
     modal.body.appendChild(intro);
     const list = el('div', 'songs-groups');
     list.setAttribute('role', 'list');

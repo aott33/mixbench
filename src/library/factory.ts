@@ -1,6 +1,4 @@
-// Factory library entries: conventional starting points, named by what they are for.
-// Thresholds are console meter units (0 = -18 dBFS) and assume gain-staged inputs
-// peaking around 0 to +6, so the comps sit at 3 to 6 dB of gain reduction.
+// Factory library entries. Thresholds are console meter units and assume inputs peaking around 0 to +6, so the comps sit at 3 to 6 dB of GR.
 import { octavesToQ } from '../audio/dsp/math';
 import { defaultChannel, type BandType, type CompState, type GateState, type HpfState, type PeqBand, type PeqState } from '../state/model';
 import type { ChannelLibData, LibraryEntry } from './model';

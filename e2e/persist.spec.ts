@@ -1,5 +1,4 @@
-// Autosave and restore: the mix survives a reload, the last song's files come
-// back from Cache Storage, a corrupt save is ignored, New mix keeps the stems.
+// Autosave and restore: the mix and the last song survive a reload, a corrupt save is ignored, New mix keeps the stems.
 import { expect, test, type Page } from '@playwright/test';
 
 /** Tiny generated 16-bit mono WAV (sine) so no audio files are committed. */
@@ -70,7 +69,7 @@ test('autosave writes within a few seconds without leaving the page', async ({ p
     .toBe(0.11);
 });
 
-test('stems come back from the last-song cache and play after a reload; Forget last song drops them', async ({ page }) => {
+test('stems come back from the last-song cache after a reload; Forget last song drops them', async ({ page }) => {
   await page.goto('/');
   await page.locator('.welcome-close').click();
   await loadThree(page);

@@ -1,5 +1,4 @@
-// Mute groups, like the console's soft-key mute groups (e.g. VOX, BAND, FX).
-// Pure; the engine ORs a channel's own mute with any active group it belongs to.
+// Mute groups (soft keys). Pure; the engine ORs a channel's own mute with any active group it belongs to.
 
 export interface MuteGroup {
   name: string;
@@ -29,7 +28,7 @@ export function effectiveMute(mix: HasMuteGroups, channel: number, ownMute: bool
   return ownMute || isGroupMuted(mix, channel);
 }
 
-/** Names of the active groups muting this channel (for the strip tooltip). */
+/** Names of the active groups muting this channel (for assistive tech). */
 export function groupsMuting(mix: HasMuteGroups, channel: number): string[] {
   const out: string[] = [];
   for (const g of mix.muteGroups ?? []) if (g.on && g.channels.includes(channel)) out.push(g.name);
@@ -78,7 +77,7 @@ export function setGroupChannel(groups: MuteGroup[], index: number, channel: num
   return true;
 }
 
-/** "VOX: mute 6 channels (16-21). Undoable." for the soft key tooltip. */
+/** "VOX: mute 6 channels (16-21). Undoable.": the soft key's accessible name. */
 export function muteGroupTitle(g: Readonly<MuteGroup>): string {
   const ids = [...g.channels].sort((a, b) => a - b);
   if (ids.length === 0) return `${g.name}: no channels yet (More menu: Edit mute groups)`;

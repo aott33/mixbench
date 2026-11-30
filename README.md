@@ -21,34 +21,33 @@
 
 ---
 
-Mixbench is a free practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practice gain staging, HPF, EQ, gating and compression with the workflow of an SQ-series console.
+Mixbench is a free practice mixer for volunteer church and small-venue sound techs. Load your own multitrack stems and practise gain staging, HPF, EQ, gating and compression with the workflow of an SQ-series console.
 
 Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or endorsed by Allen & Heath.
 
 - [PRD.md](PRD.md): what and why
 - [SPEC.md](SPEC.md): how it is built
-- [CLAUDE.md](CLAUDE.md): rules for AI-assisted development
 
 ![Mixbench compressor tab](docs/screenshot.png)
 
-## What it does
-
-- 48 input channels on 6 layers (A-F, 24 strips each) with faders, pan, mute, PAFL, meters and Main LR. Strips scroll sideways when they do not fit; edge tabs point to muted or PAFL channels scrolled out of view.
-- Selected-channel screen: Preamp (Gain, Trim, Pad, Pol), HPF with graph, Gate, 4-band PEQ with a draggable curve and RTA, Compressor with transfer curve and GR meter.
-- Touch-and-turn rotary edits the focused value. Copy / Paste / Reset, mute groups on soft keys, desk presets, mix export and import, undo.
-- Libraries: the Library key beside the knobs opens the whole-channel library (Preamp, Name and Colour are optional recall items, off by default); on the Gate, PEQ or Comp page it opens that block's library, as does the Lib key in the block head. Factory presets plus your own entries (Recall, Store new, Overwrite, Rename, Delete), kept in this browser and exportable as JSON.
-- Transport: play, stop, loop, scrubber. Test signals (pink noise, 1 kHz sine, sweep) when you have no stems.
-- Scenes: the Scenes screen key lists whole-desk snapshots (Store, Recall, Overwrite, Rename, Delete, reorder, Export / Import). The title bar shows Current and Next; Ctrl+S stores over the current scene, N recalls the next.
-- The mix autosaves in this browser and comes back on the next visit, with the last song's files (kept in Cache Storage, up to 1.5 GB) back on their channels. More > New mix resets the desk; More > Forget last song drops the kept files.
-- Audio stays on your computer. Nothing is uploaded.
-- Learn: "?" keys open a short card on any block; the Learn key (L) opens a course of short lessons the app checks as you work (levels 1 Newcomer and 2 Beginner so far). Progress stays in this browser and can be exported.
-
-Not yet: practice scenarios, course levels 3 to 5. Tested in Chrome.
-
 ## How to get songs
 
-1. Download a free multitrack: the Cambridge Music Technology library (https://cambridge-mt.com/ms/mtk/) has free multitracks. Drop the zip on the page; no need to unzip.
+1. Download a free multitrack from the Cambridge Music Technology library (https://cambridge-mt.com/ms/mtk/). Drop the zip on the page; no need to unzip.
 2. Record your own band: most digital consoles record every input to a USB drive. Copy the folder to your computer and load it.
+
+Audio stays on your computer. Nothing is uploaded.
+
+## What it does
+
+- 48 input channels on 6 layers (A-F) with faders, mute, PAFL, meters and Main LR.
+- Selected-channel screen: Preamp, HPF, Gate, 4-band PEQ with RTA, Compressor with GR meter.
+- Copy / Paste / Reset, mute groups, desk presets, undo.
+- Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
+- Transport with loop and scrubber. Test signals when you have no stems.
+- The mix and the last song come back on the next visit.
+- Learn: "?" cards on every block, and a course of short lessons the app checks as you work (levels 1 and 2 so far).
+
+Not yet: practice scenarios, course levels 3 to 5.
 
 ## Keyboard shortcuts
 
@@ -80,4 +79,4 @@ npm run test:e2e   # Playwright: smoke, live engine, OfflineAudioContext DSP che
 npm run build      # static site in dist/
 ```
 
-Pushes to `main` deploy to GitHub Pages (Settings > Pages > Source: GitHub Actions).
+Pushes to `main` deploy to GitHub Pages.

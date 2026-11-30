@@ -1,5 +1,4 @@
 // Selected-channel touchscreen: title bar, chain column and the active page.
-// The page DOM is rebuilt only when ui.tab or ui.selected changes; meters are read in rAF.
 import { onFrame } from '../frames';
 import type { AppState, ScreenTab } from '../../state/model';
 import type { UiContext } from '../context';
@@ -24,32 +23,10 @@ export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }>
   { id: 'gate', label: 'Gate', key: 'e' },
   { id: 'peq', label: 'PEQ', key: 'r' },
   { id: 'comp', label: 'Comp', key: 't' },
-  // Library (Y) comes back with channel libraries in M3: createLibraryTab below is ready.
 ];
 
 export function pageLabel(tab: ScreenTab): string {
   return PAGES.find((p) => p.id === tab)?.label ?? tab;
-}
-
-function createLibraryTab(): TabView {
-  const root = el('div', 'screen-body');
-  const ph = el('div', 'screen-placeholder', root);
-  const h = el('h3', '', ph);
-  h.textContent = 'Channel library';
-  const p = el('div', 'blk-hint', ph);
-  p.textContent = 'Channel libraries are coming soon.';
-  return {
-    el: root,
-    update() {
-      /* static */
-    },
-    frame() {
-      /* static */
-    },
-    destroy() {
-      root.remove();
-    },
-  };
 }
 
 function isTextInput(target: EventTarget | null): boolean {
@@ -220,8 +197,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       case 'comp':
         view = createCompTab(tc);
         break;
-      case 'library':
-        view = createLibraryTab();
+      case 'library': // not a page: the Library key opens a pop-up
+        view = createPreampTab(tc);
         break;
     }
     view.el.dataset['page'] = curTab;
@@ -272,7 +249,7 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     updateScenes(ctx.store.get());
   });
 
-  // Q/W/E/R/T switch pages (SPEC keyboard map) and bring the processing screen back.
+  // Q W E R T switch pages and bring the processing screen back.
   document.addEventListener('keydown', (e) => {
     if (isTextInput(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
     const t = PAGES.find((x) => x.key === e.key.toLowerCase());

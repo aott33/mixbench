@@ -1,5 +1,4 @@
-// PEQ page: graph (per-band fills, summed EQ curve, HPF fill, band markers, RTA, level meter), four band columns, RTA and In keys.
-// Width is shown in octaves; the model stores Q.
+// PEQ page: graph (band fills, summed curve, HPF, RTA, level meter), four band columns, RTA and In keys.
 import { hpfResponse } from '../../audio/dsp/hpf';
 import type { AppState, BandType, PeqBand } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';

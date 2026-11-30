@@ -1,4 +1,4 @@
-// Learn popover: a small "?" key opens a short card anchored to it. Esc, an outside click or the close key closes it.
+// Learn popover: a "?" key opens a short card anchored to it.
 import './learn.css';
 import { getLearnCard, type LearnCardId } from '../../learn/cards';
 
@@ -152,20 +152,25 @@ export interface LearnKeyOptions {
   className?: string;
 }
 
+/** Point an existing ? key at another card: one key can serve several blocks. */
+export function setLearnKeyCard(key: HTMLButtonElement, id: LearnCardId): void {
+  key.dataset['testid'] = `learn-${id}`;
+  key.dataset['learn'] = id;
+  key.setAttribute('aria-label', `Learn: ${getLearnCard(id).title}`);
+}
+
 /** Small round "?" key that opens the card for `id`. */
 export function createLearnKey(id: LearnCardId, opts: LearnKeyOptions = {}): HTMLButtonElement {
-  const title = getLearnCard(id).title;
   const b = document.createElement('button');
   b.type = 'button';
   b.className = `learn-key${opts.className ? ' ' + opts.className : ''}`;
   b.textContent = '?';
-  b.setAttribute('aria-label', `Learn: ${title}`);
   b.setAttribute('aria-haspopup', 'dialog');
-  b.dataset['testid'] = `learn-${id}`;
-  b.dataset['learn'] = id;
+  setLearnKeyCard(b, id);
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    openLearnCard(id, b);
+    // Read at click time: a key can be re-aimed at another card (see setLearnKeyCard).
+    openLearnCard((b.dataset['learn'] as LearnCardId | undefined) ?? id, b);
   });
   // Keys are global shortcuts (Space plays); keep them from firing while this key has focus.
   b.addEventListener('keydown', (e) => {

@@ -1,5 +1,4 @@
 // Compressor kernel. Pure, DOM-free, allocation-free in process().
-// Used by the AudioWorklet processor and by unit tests directly.
 import type { CompState } from '../../state/model';
 import { Biquad } from './biquad';
 import { MIN_DB, gainComputer, onePoleCoeff } from './math';

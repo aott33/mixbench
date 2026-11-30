@@ -1,5 +1,4 @@
-// Channel and block libraries: store, overwrite, rename, delete, recall, and the
-// JSON file format. Pure; the UI calls these through store.update().
+// Channel and block libraries: store, overwrite, rename, delete, recall, and the JSON file format. Pure.
 import { defaultChannel, type AppState, type ChannelState } from '../state/model';
 import { COLOR_RE, importComp, importGate, importHpf, importPeq, importPreamp, isRec, num, str } from '../state/serialize';
 import {

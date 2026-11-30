@@ -41,8 +41,18 @@ test('an outside click and the close key close the card; the key toggles it', as
 
 test('every surface ? key opens its card and the card stays inside the window', async ({ page }) => {
   await open(page);
+  // The knob panel's one ? key follows the screen's page (Q W E T) or the Pan knob when it is touched.
+  const bring: Record<string, () => Promise<void>> = {
+    preamp: () => page.keyboard.press('q'),
+    hpf: () => page.keyboard.press('w'),
+    gate: () => page.keyboard.press('e'),
+    comp: () => page.keyboard.press('t'),
+    pan: () => page.locator('.region-chan .knob[data-param="pan"]').focus(),
+    meters: () => page.keyboard.press('q'), // the Meters card hangs off the Preamp page
+  };
   const ids = ['preamp', 'hpf', 'gate', 'comp', 'pan', 'layers', 'fader', 'mute', 'pafl', 'mainlr', 'meters'];
   for (const id of ids) {
+    await bring[id]?.();
     const key = page.getByTestId(`learn-${id}`).first();
     await key.click();
     const card = page.getByTestId('learn-card');

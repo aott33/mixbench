@@ -1,5 +1,4 @@
-// Vertical fader. Position 0..1 with the console-style taper from dsp/math.
-// Mouse/pointer drag (Shift = fine), wheel, keyboard, double-click / Alt-click reset.
+// Vertical fader: position 0..1 with the console-style taper from dsp/math; drag, wheel, keyboard, double-click / Alt-click reset.
 import './controls.css';
 import { clamp, dbToFaderPos, faderPosToDb } from '../../audio/dsp/math';
 import { wheelDir, type WheelAcc } from './wheel';

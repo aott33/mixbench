@@ -1,4 +1,4 @@
-/* Screen keys under the touchscreen. Base look and tokens from ui/styles.css. */
+/* Screen keys under the touchscreen. Tokens from ui/styles.css. */
 .screenkeys {
   --ctl-h: var(--ctl-h-key);
   display: flex;
@@ -30,4 +30,9 @@
 
 @media (max-height: 820px) {
   .screenkeys { padding: 4px 6px; gap: 4px; }
+}
+/* Narrow windows: smaller print, and each key keeps at least its label's width. */
+@media (max-width: 1280px) {
+  .screenkeys { --ctl-font-size: 10px; --ctl-tracking: 0; gap: 4px; }
+  .skey { flex-basis: auto; padding: 0 4px; }
 }

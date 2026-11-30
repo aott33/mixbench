@@ -1,5 +1,4 @@
-// Undo / redo shortcuts: Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z and Ctrl+Y redo.
-// Ignored while typing in a text field (the browser's own undo applies there).
+// Undo / redo shortcuts: Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y. Ignored while typing in a text field.
 import type { UiContext } from './context';
 import { toast } from './toast';
 

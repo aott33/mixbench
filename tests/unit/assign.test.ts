@@ -200,7 +200,7 @@ describe('assignStemsToDesk', () => {
     expect(st.transport.duration).toBe(10);
   });
 
-  it('gives the lead singer VOX 1 even when a plain "Vox" file sorts first, and pools the others in order', () => {
+  it('gives the lead singer VOX 1 even when "Vox" sorts first; pools the others', () => {
     const st = worshipDesk();
     assignStemsToDesk(st, [stem('Vox.wav'), stem('Lead Vocal.wav'), stem('BV.wav'), stem('Harmony.wav'), stem('BV3.wav')]);
     expect(stemOn(st, 'VOX 1')).toBe('Lead Vocal.wav');

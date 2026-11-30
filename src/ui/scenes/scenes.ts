@@ -1,6 +1,4 @@
-// Scenes: the controller (store / recall / rename… with toasts and one undo step
-// per recall), the Scenes page in the screen area, the title-bar text and the
-// Ctrl+S / N keys. The list itself lives in state/scenes.ts.
+// Scenes: controller (toasts, one undo step per recall), the Scenes page, title-bar text, Ctrl+S / N. The list is state/scenes.ts.
 import './scenes.css';
 import type { AppState } from '../../state/model';
 import type { ImportResult, MixFile } from '../../state/serialize';

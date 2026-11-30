@@ -1,5 +1,4 @@
-// Small modal helper for the Songs feature: overlay + card, Esc closes, focus is
-// trapped in the card and returned to the opener. Styles in songs.css.
+// Modal helper: overlay + card, Esc closes, focus trapped and returned to the opener.
 import './songs.css';
 
 export interface Modal {

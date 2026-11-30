@@ -1,5 +1,4 @@
-// Download logic with a stubbed fetch: progress, concurrency, retry, cancel,
-// CORS wording, zip links. No Cache Storage in node, so useCache is a no-op.
+// Download logic with a stubbed fetch. No Cache Storage in node, so useCache is a no-op.
 import { zipSync } from 'fflate';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

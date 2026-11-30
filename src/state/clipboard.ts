@@ -1,5 +1,4 @@
-// Copy / Paste / Reset of a channel's processing (preamp, HPF, gate, PEQ, comp, pan).
-// Name, colour, source, fader, mute and PAFL are left alone. Pure.
+// Copy / Paste / Reset of a channel's processing (preamp, HPF, gate, PEQ, comp, pan); nothing else. Pure.
 import type { ArmedKey, ChannelState, CompState, GateState, HpfState, PeqState, PreampState } from './model';
 import { defaultChannel } from './model';
 

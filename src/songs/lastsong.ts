@@ -1,7 +1,4 @@
-// The last song's source files, kept in Cache Storage so the restored mix can
-// hear its stems after a reload. One song at a time; the original bytes, not
-// decoded audio. Cache Storage can be missing (private windows, plain http):
-// every call then does nothing and reports it.
+// The last song's files, kept in Cache Storage so the restored mix plays after a reload. Without Cache Storage every call does nothing.
 import { cacheAvailable, requestPersistence, sumBytes } from './cache';
 
 export const LAST_SONG_CACHE_NAME = 'mixbench-last-song-v1';

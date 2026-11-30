@@ -1,5 +1,4 @@
-// Small JSON key-value store on localStorage. Every access is guarded: private
-// windows, blocked storage and full quota must never break the app.
+// Small JSON key-value store on localStorage; every access is guarded (private windows, blocked storage, full quota).
 export const PREFIX = 'mixbench.';
 
 export function readJson<T>(key: string, fallback: T): T {

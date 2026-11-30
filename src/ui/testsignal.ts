@@ -15,7 +15,7 @@ export const TEST_SIGNAL_LABEL: Record<TestKind, string> = {
 export function addTestSignal(ctx: UiContext, kind: TestKind, opts: { quiet?: boolean } = {}): number {
   const ch = firstEmptyChannel(ctx.store.get());
   if (ch < 0) {
-    toast('No empty channel. Clear a channel or load fewer stems to add a test signal.', { variant: 'error' });
+    toast('No empty channel for a test signal.', { variant: 'error' });
     return -1;
   }
   ctx.assignTestSignal(ch, kind);

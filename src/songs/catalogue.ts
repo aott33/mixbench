@@ -1,7 +1,4 @@
-// Where songs come from: a default hosted pack (none yet) and song-pack links
-// the user adds, remembered in localStorage. The manifests themselves are
-// fetched by loader.ts; this module only keeps the list of sources.
-// No generated or bundled audio: Mixbench ships no songs of its own.
+// Song sources: a default hosted pack (none yet) and links the user adds, remembered in localStorage.
 
 /** Hosted song pack with licence-clean stems. Empty until one exists. */
 export const DEFAULT_PACK_URL = '';

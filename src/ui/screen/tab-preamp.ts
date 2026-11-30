@@ -3,7 +3,6 @@ import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { Canvas2D, drawConsoleMeter, fmtMeter, meterColours } from './graph';
 import { addLearnKey, addResetButton, block, el, metersOf, Widgets, type TabContext, type TabView } from './common';
-import { TARGET_TEXT } from '../meterscale';
 import * as P from './params';
 
 export function createPreampTab(tc: TabContext): TabView {
@@ -19,8 +18,6 @@ export function createPreampTab(tc: TabContext): TabView {
   w.box(P.preampTrim(channel), grid);
   w.toggle(P.preampPad(channel), grid, 'tg-tall');
   w.toggle(P.preampPolarity(channel), grid, 'tg-tall');
-  const hint = el('div', 'blk-hint', pre.el);
-  hint.textContent = TARGET_TEXT;
 
   const inBlk = block(root, 'Input', { width: 118 });
   addLearnKey(inBlk, 'meters');

@@ -193,8 +193,6 @@ export function createCompTab(tc: TabContext): TabView {
   toggles.style.gap = '6px';
   w.toggle(P.compKnee(channel), toggles);
   w.toggle(P.compDetector(channel), toggles);
-  const hint = el('div', 'blk-hint', pb.el);
-  hint.textContent = 'Aim for 3 to 8 dB of gain reduction on loud phrases, then add Gain to make up for it.';
 
   let lastCap = '';
   const view: TabView = {

@@ -1,58 +1,103 @@
-/* Selected-channel knob panels beside the screen. Tokens from ui/styles.css. */
+/* Knob panels beside the screen. chanpanel.ts lays the drawing out in design units; --s is the scale. */
 
-/* ---- left: Gain / HPF / Gate / Comp / Pan ---- */
-.chanpanel {
-  height: 100%;
+.region-chan, .region-eq { position: relative; }
+
+.kp {
+  --s: 1;
+  --kp-frame: rgba(62, 199, 193, 0.55);
+  --kp-sub: #c3c8cf;
+  position: absolute;
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.kp-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.kp-layer { position: absolute; inset: 0; }
+.kp-frame, .kp-line, .kp-bridge { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.kp-frame { stroke: var(--kp-frame); stroke-width: 1.3px; }
+.kp-line { stroke: var(--kp-frame); stroke-width: 1.2px; }
+.kp-bridge { stroke: #858c97; }
+.kp-fill { fill: var(--kp-frame); }
+
+/* Text: one family, sizes from the design (14 / 11 / 17) scaled, never under 11 px. */
+.kp-text { position: absolute; white-space: nowrap; line-height: 1; }
+.kp-name { font-size: max(11px, calc(14px * var(--s))); line-height: calc(15px * var(--s)); font-weight: 700; color: var(--text); }
+.kp-sub, .kp-cap { font-size: max(11px, calc(11px * var(--s))); line-height: calc(12px * var(--s)); font-weight: 600; color: var(--kp-sub); }
+.kp-gr { font-size: max(11px, calc(11px * var(--s))); line-height: calc(12px * var(--s)); font-weight: 700; color: #5fb4e6; }
+.kp-eq { font-size: max(11px, calc(17px * var(--s))); line-height: calc(18px * var(--s)); font-weight: 700; color: var(--text); }
+/* Name underlines run back to the knob (left panel: from the knob; right panel: to it). */
+.kp-ul-l, .kp-ul-r { border-bottom: 1px solid var(--kp-frame); }
+.kp-ul-l { padding: 0 calc(3px * var(--s)) 0 calc(2px * var(--s)); }
+.kp-ul-r { padding: 0 calc(4px * var(--s)) 0 calc(3px * var(--s)); }
+
+/* Knobs: the widget's box is the cap; its readout is the value line beside it. */
+.kp .knob { position: absolute; display: block; gap: 0; }
+.kp .knob-label { display: none; }
+.kp .knob-readout {
+  position: absolute;
+  font-family: var(--font);
+  font-size: max(11px, calc(11px * var(--s)));
+  line-height: calc(12px * var(--s));
+  font-weight: 500;
+  color: var(--text-dim);
+}
+.kp .knob-unit { font-size: inherit; opacity: 1; margin-left: 0.3em; }
+
+/* Keys: the app's dark key with a lamp slot instead of a label; the caption is printed above. */
+.kp-key.cbtn { position: absolute; padding: 0; }
+.kp-key::before {
+  content: '';
+  width: calc(9px * var(--s));
+  height: calc(3px * var(--s));
+  border-radius: 2px;
+  background: #6f757d;
+}
+.kp-key.is-active::before { background: rgba(255, 255, 255, 0.85); }
+/* In keys light green, band select keys amber, as on the desk. */
+.cp-key.cbtn-accent.is-active { background: var(--lit-green); color: var(--lit-green-fg); box-shadow: 0 0 8px var(--lit-green-glow); }
+.ep-band.cbtn-plain.is-active { background: var(--lit-in); color: var(--lit-in-fg); border-color: transparent; box-shadow: 0 0 8px var(--lit-in-glow); }
+
+/* Insert Active: on the desk, not in Mixbench. Its outline is drawn in the SVG. */
+.kp-insert {
+  position: absolute;
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  gap: 2px;
-  padding: 6px 6px;
-  min-height: 0;
-  overflow: hidden;
-}
-.cp-row {
-  display: flex;
-  align-items: center;
   justify-content: center;
-  gap: 6px;
-  flex: none;
-  min-width: 0;
+  gap: calc(3px * var(--s));
+  margin: 0;
+  padding: 0 0 0 calc(5px * var(--s));
+  border: none;
+  background: none;
+  color: var(--kp-sub);
+  font: inherit;
+  font-size: max(11px, calc(11px * var(--s)));
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  cursor: default;
+  opacity: 0.7;
 }
-.cp-row .knob { flex: none; }
-.cp-side {
-  --ctl-h: var(--ctl-h-sm);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  flex: none;
-  width: 40px;
-}
-.cp-key { padding: 0 4px; }
-
-/* LEDs */
-.cp-led-wrap {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 14px;
-}
-.cp-led {
-  width: 9px;
-  height: 9px;
+.kp-insert-led {
+  position: absolute;
+  right: calc(5px * var(--s));
+  top: 50%;
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
+  transform: translateY(-50%);
   border-radius: 50%;
-  background: #24282f;
+  background: #2a2f37;
+  border: 1px solid #14171b;
+}
+
+/* Lamps */
+.cp-led {
+  position: absolute;
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
+  border-radius: 50%;
+  background: #2a2f37;
   border: 1px solid #14171b;
   box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
-  flex: none;
-}
-.cp-led-label {
-  font-size: 11px;
-  line-height: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
 }
 .cp-led-gate.is-open { background: var(--meter-green); box-shadow: 0 0 6px rgba(70, 167, 88, 0.8); border-color: transparent; }
 .cp-led-gate.is-closed { background: var(--mute); box-shadow: 0 0 6px rgba(229, 72, 77, 0.7); border-color: transparent; }
@@ -62,73 +107,13 @@
   opacity: calc(0.35 + 0.65 * var(--lvl, 0));
   box-shadow: 0 0 calc(8px * var(--lvl, 0)) rgba(242, 165, 65, 0.8);
 }
-
-/* ---- right: PEQ In over Width / Freq / Gain stacked, band keys in a column beside them ---- */
-.eqpanel {
-  position: relative;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-  gap: 10px;
-  /* The same inset on every side; the bottom leaves room for the corner ? key. */
-  padding: 8px 12px 30px;
-  min-width: 0;
-  --band: var(--accent);
-}
-.ep-head { --ctl-h: var(--ctl-h-row); display: flex; flex: none; }
-.ep-head .cp-key { flex: 1 1 auto; }
-/* The knobs and keys share the panel's remaining height, up to a desk-like spacing. */
-.ep-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: 440px;
-  display: flex;
-  gap: 8px;
-  align-items: stretch;
-}
-.ep-knobs {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-evenly;
-  gap: 4px;
-}
-.ep-knob { min-width: 0; max-width: 100%; gap: 2px; }
-.ep-knob .knob-readout { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; letter-spacing: -0.01em; }
-.chanpanel .knob-label, .chanpanel .knob-readout, .eqpanel .knob-label { font-size: 11px; }
-/* Band keys: HF at the top, LF at the bottom, spread over the knobs' height. */
-.ep-bands {
-  --ctl-h: 28px;
-  flex: none;
-  width: 46px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-evenly;
-  gap: 4px;
-}
-/* Band keys carry their band colour (as the PEQ page headers) rather than the teal "selected" LED. */
-.ep-band {
-  padding: 0;
-  letter-spacing: 0;
-  border-bottom: 2px solid var(--band);
-}
-.ep-band.is-active { background: var(--band); color: #0e0f12; border-color: transparent; box-shadow: 0 0 8px color-mix(in srgb, var(--band) 50%, transparent); }
-.ep-learn { bottom: 8px; right: 12px; }
-
-/* Short windows: tighten so five rows still fit beside the screen. */
-@media (max-height: 820px) {
-  .chanpanel { padding: 4px 6px; }
-  .cp-side { gap: 3px; }
-  .eqpanel { gap: 6px; padding: 6px 12px 28px; }
+.cp-led.is-pk { background: var(--meter-red); border-color: transparent; box-shadow: 0 0 6px rgba(229, 72, 77, 0.7); }
+.cp-led.is-on {
+  background: var(--accent-2);
+  border-color: transparent;
+  opacity: calc(0.45 + 0.55 * var(--lvl, 1));
+  box-shadow: 0 0 calc(6px * var(--lvl, 1)) rgba(242, 165, 65, 0.7);
 }
 
-/* Process view: the panels are tall; keep the knobs together at the top instead of spread out. */
-.mode-process .chanpanel, .mode-process .eqpanel { justify-content: flex-start; gap: 14px; padding-top: 12px; }
-.mode-process .ep-body { max-height: 360px; }
-
-/* Learn keys sit in the top-right corner of each knob row and take no layout space. */
-.cp-row { position: relative; }
-.cp-learn { bottom: -4px; right: -2px; }
+/* The ? key scales with the drawing. */
+.kp .learn-key { --learn-size: calc(17px * var(--s)); font-size: max(10px, calc(10px * var(--s))); }

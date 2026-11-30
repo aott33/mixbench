@@ -1,5 +1,4 @@
-// Dev-only harness for the live Engine (real AudioContext): stems, transport,
-// meters, mute, PAFL and test signals. Driven by e2e/engine.spec.ts.
+// Harness for e2e/engine.spec.ts: the live Engine with a real AudioContext.
 import { Engine } from '../src/audio/engine';
 import { Store } from '../src/state/store';
 import { sine } from '../src/audio/testsignals';

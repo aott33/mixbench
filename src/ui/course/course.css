@@ -1,7 +1,5 @@
-/* Course panel. Under 1760 px it floats over the right end of the middle row (EQ knobs,
-   Main meter, the end of the screen key row), so the screen keeps its width; from 1760 px
-   it is a column of its own.
-   Hidden in mix view, where the middle row is one line tall. Tokens from ui/styles.css. */
+/* Course panel. Under 1760 px it floats over the right end of the middle row so the screen keeps its width;
+   from 1760 px it is a column of its own. Hidden in mix view. Tokens from ui/styles.css. */
 
 .region-course { display: none; }
 .app.course-open .region-middle { position: relative; }
@@ -28,8 +26,8 @@
   .app.course-open.course-collapsed .region-course { width: 30px; box-shadow: none; }
 }
 @media (min-width: 1760px) {
-  .app.course-open .region-middle { grid-template-columns: 132px minmax(0, 1fr) 84px 170px 400px; }
-  .app.course-open.course-collapsed .region-middle { grid-template-columns: 132px minmax(0, 1fr) 84px 170px 30px; }
+  .app.course-open .region-middle { grid-template-columns: var(--kp-left) minmax(0, 1fr) 84px var(--kp-right) 400px; }
+  .app.course-open.course-collapsed .region-middle { grid-template-columns: var(--kp-left) minmax(0, 1fr) 84px var(--kp-right) 30px; }
 }
 .app.mode-mix .region-course { display: none; }
 .app.mode-mix.course-open .region-middle { grid-template-columns: minmax(0, 1fr); }
@@ -88,7 +86,7 @@
   box-shadow: var(--ctl-shadow);
 }
 .course-level:hover { color: var(--text); border-color: var(--ctl-border-hover); }
-.course-level.is-locked { opacity: 0.45; }
+.course-level.is-ahead { opacity: 0.45; }
 .course-level.is-complete { color: var(--meter-green); }
 .course-level.is-shown { background: var(--lit-sel); color: var(--lit-sel-fg); border-color: transparent; opacity: 1; }
 .course-level:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
@@ -175,3 +173,5 @@
 .course-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .course-link:hover { color: var(--text); }
 .course-link:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+
+.course-skip { margin: 0; padding: 6px 8px; border-left: 3px solid var(--lit-in, var(--accent-2)); background: var(--panel-2); color: var(--text); font-size: 12px; line-height: 1.4; }

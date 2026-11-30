@@ -1,5 +1,4 @@
-// Offline render checks (CLAUDE.md "Verifying audio work"): real ChannelStrip graphs with
-// the gate/compressor/meter worklets rendered in an OfflineAudioContext, numbers asserted.
+// Offline render checks: real ChannelStrip graphs with the worklets, rendered in an OfflineAudioContext.
 import { expect, test } from '@playwright/test';
 
 test('channel strip DSP numbers in OfflineAudioContext', async ({ page }) => {
@@ -10,8 +9,7 @@ test('channel strip DSP numbers in OfflineAudioContext', async ({ page }) => {
   });
 
   await page.goto('/tests/offline.html');
-  // The Vite dev server full-reloads the page when source files change under it
-  // (other work in the tree, dependency optimisation). Retry on that navigation.
+  // Vite reloads the page when files change under it; retry on that navigation.
   let r: Record<string, number> | null = null;
   for (let attempt = 0; attempt < 4 && !r; attempt++) {
     try {

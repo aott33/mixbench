@@ -1,9 +1,6 @@
 /* Widget styles: fader, meter, knob, buttons. Imported by the widget modules. */
 
-/* ---- buttons ----
-   Box, font, hover, pressed, focus and disabled come from the control base in
-   ui/styles.css (@layer controls); the row a key sits in sets its height via
-   --ctl-h. Only the lit colours per variant live here. */
+/* ---- buttons: the base look is in ui/styles.css (@layer controls); only the lit colours per variant live here ---- */
 .cbtn-sel.is-active { background: var(--lit-sel); color: var(--lit-sel-fg); box-shadow: 0 0 8px var(--lit-sel-glow); }
 .cbtn-pafl.is-active { background: var(--lit-pafl); color: var(--lit-pafl-fg); box-shadow: 0 0 8px var(--lit-pafl-glow); }
 .cbtn-mute.is-active { background: var(--lit-mute); color: var(--lit-mute-fg); box-shadow: 0 0 8px var(--lit-mute-glow); }

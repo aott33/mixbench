@@ -1,5 +1,4 @@
 // One input channel: node graph and parameter setters. Signal flow is in SPEC.md.
-// Only the engine and the offline tests touch this class.
 import type { ChannelState, GateState, CompState, HpfState, PeqBand } from '../state/model';
 import { consoleToDbfs, dbToGain, faderPosToGain } from './dsp/math';
 import { BUTTERWORTH_Q_DB, hpfDesign, qToWebAudioDb } from './dsp/hpf';

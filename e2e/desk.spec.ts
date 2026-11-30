@@ -117,7 +117,7 @@ test('stems land on the channels whose names fit; the rest fill empty channels',
   // Selection landed on the first assigned channel.
   expect(st.ui.selected).toBe(0);
 
-  // On a blank desk the old filename-order behaviour remains.
+  // A blank desk keeps filename order.
   await page.getByTestId('more-menu').click();
   await page.getByTestId('preset-blank-48').click();
   await expect(page.getByTestId('toast').filter({ hasText: 'Rename channels to Blank desk?' })).toBeVisible();
@@ -138,7 +138,7 @@ test('stems land on the channels whose names fit; the rest fill empty channels',
   expect((await ch(page, 1)).stemId).toBe('02_Snare.wav');
 });
 
-test('VOX soft key mutes channels 16-21: post-fader meters drop to the floor, strips show the group-muted style, undo restores', async ({ page }) => {
+test('VOX soft key mutes channels 16-21; strips show the group-muted style; undo restores', async ({ page }) => {
   await openWithBand(page);
   await page.evaluate(() =>
     (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
@@ -198,7 +198,7 @@ test('VOX soft key mutes channels 16-21: post-fader meters drop to the floor, st
   expect((await state(page)).mix.channels.some((c) => c.pafl)).toBe(false);
 });
 
-test('Copy + Sel, Paste + Sel copies processing between channels (not name, source or fader); undo; Esc disarms', async ({ page }) => {
+test('Copy and Paste move processing between channels; undo; Esc disarms', async ({ page }) => {
   await openWithBand(page);
   await page.evaluate(() =>
     (window as unknown as { __foh: Foh }).__foh.store.update((d) => {
@@ -356,7 +356,7 @@ test('desk-lights meter style hides the bars, colours the signal LED by level an
   expect((await state(page)).ui.stripMeters).toBe('bars');
 });
 
-test('mute-group editor: add, name, tick channels, remove (each an undo step); desk preset menu shows the current desk', async ({ page }) => {
+test('mute-group editor: add, name, tick, remove (undo steps); preset menu shows the current desk', async ({ page }) => {
   await openEmpty(page);
   await page.getByTestId('more-menu').click();
   await expect(page.getByTestId('preset-worship-24')).toHaveClass(/is-current/);

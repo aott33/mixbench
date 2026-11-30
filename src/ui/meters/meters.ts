@@ -1,5 +1,4 @@
-// Meters screen: a bar meter for every input channel by layer, plus Main L/R.
-// Static layer (names, scale) and a dynamic layer (bars, redrawn every frame, allocation-free).
+// Meters screen: a bar meter for every channel by layer, plus Main L/R, on a static canvas (names, scale) and a live one (bars).
 import './meters.css';
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';

@@ -8,7 +8,7 @@
   --text: #e6e8eb;
   --text-dim: #9aa1ab;
   --accent: #3ec7c1;      /* teal: focus, selection */
-  --accent-2: #f2a541;    /* amber: In / armed keys */
+  --accent-2: #f2a541;    /* amber: armed keys, selected EQ band */
   --mute: #e5484d;
   --pafl: #f2c94c;
   --sel: #3ec7c1;
@@ -24,10 +24,10 @@
      One look for every key, button, select, segment and small text field. A
      row sets --ctl-h from the height tokens below, so every control in that
      row is the same height whatever module it comes from. */
-  --ctl-h-bar: 28px;    /* top bar: transport, select, Load / Export / More, view switch */
+  --ctl-h-bar: 28px;    /* top bar */
   --ctl-h-key: 28px;    /* screen keys under the touchscreen */
   --ctl-h-scr: 26px;    /* touchscreen pages: In, Pad / Pol, RTA, band types, Reset, dialogs */
-  --ctl-h-row: 24px;    /* surface key row: Copy / Paste / Reset, soft keys, meter switch; Main LR keys */
+  --ctl-h-row: 24px;    /* surface key row (Copy / Paste / Reset, soft keys), Main LR title */
   --ctl-h-strip: 22px;  /* strip keys (Mute / Sel / PAFL), EQ-panel band keys, master keys */
   --ctl-h-sm: 20px;     /* small In keys beside the knobs */
   --ctl-h: var(--ctl-h-strip);
@@ -49,7 +49,8 @@
   --focus-ring: 2px solid var(--accent);
   --focus-offset: 1px;
   --sep: 1px solid var(--line);
-  /* Lit (on) states, as the key LEDs on the desk. */
+  /* Lit (on) states, as the key LEDs on the desk: block In keys green, armed keys and
+     the selected EQ band amber. */
   --lit-sel: var(--accent);         --lit-sel-fg: #062523;   --lit-sel-glow: rgba(62, 199, 193, 0.5);
   --lit-in: var(--accent-2);        --lit-in-fg: #1a1206;    --lit-in-glow: rgba(242, 165, 65, 0.45);
   --lit-mute: var(--mute);          --lit-mute-fg: #ffffff;  --lit-mute-glow: rgba(229, 72, 77, 0.5);
@@ -189,6 +190,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .app {
   --gap: 8px;
   --pad: 8px;
+  /* Knob panel columns: designed 190 / 200 wide at laptop size (1366x768) and growing
+     with the window height, capped by its width so the screen keeps its share. */
+  --kp-left: clamp(192px, min(calc(100vh * 0.275 - 15px), calc(100vw * 0.1406)), 288px);
+  --kp-right: clamp(202px, min(calc(100vh * 0.2894 - 16px), calc(100vw * 0.1479)), 302px);
   height: 100vh;
   height: 100dvh;
   min-width: 1100px;
@@ -206,7 +211,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 /* Middle row, as on the console: selected-channel knobs | touchscreen | Main meter | PEQ knobs. */
 .region-middle {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr) 84px 170px;
+  grid-template-columns: var(--kp-left) minmax(0, 1fr) 84px var(--kp-right);
   gap: var(--gap);
   min-height: 0;
 }
@@ -234,9 +239,10 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   .region-topbar { min-height: 42px; }
   .region-screen-foot { min-height: 32px; }
 }
-/* Narrow windows (1100 min): slimmer knob panels so the screen keeps its width. */
+/* Narrow windows (1100 min): smaller knob panels so the screen keeps its width. */
 @media (max-width: 1280px) {
-  .region-middle { grid-template-columns: 118px minmax(0, 1fr) 76px 160px; }
+  .app { --kp-left: 162px; --kp-right: 170px; }
+  .region-middle { grid-template-columns: var(--kp-left) minmax(0, 1fr) 76px var(--kp-right); }
 }
 
 /* ---- panel and dialog header: one pattern for every card, pop-up and panel ----
