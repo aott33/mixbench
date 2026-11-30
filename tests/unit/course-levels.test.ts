@@ -83,6 +83,8 @@ describe('course data', () => {
     expect(lessonTask(L('l1-pafl'), st)).toBe('Press PAFL on VOX 1, listen, then press PFL Clear.');
     expect(lessonTask(L('l1-pafl'), desk())).toContain('PAFL on the channel');
     expect(lessonTask(L('l1-meters'), st, hist([], 15))).not.toContain('{ch}');
+    // Every {ch} is filled, not just the first (Boomy room names the channel twice).
+    for (const l of LESSONS) expect(lessonTask(l, desk([0, 5, 15])), l.id).not.toContain('{ch}');
   });
 
   it('pickHotChannel picks among assigned channels; hotGain lands over Pk', () => {

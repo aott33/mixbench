@@ -150,6 +150,7 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 ```
 
 - Three view modes (Balanced, Mix, Process) split the height between the screen and the faders; the page never scrolls.
+- Learn panel: Course and Practice are tabs in its header. Under 1760 px it floats over the right end of the middle row (38vw, 420 to 520 px); from 1760 px it is a 460 px column. Either way it reaches down over the empty end of the soft key row and stops above the strips. Esc or its collapse key folds it to a 30 px tab.
 - Pressing Sel on a strip makes it the selected channel; the screen title bar shows its name and colour.
 - Value boxes: click to focus, scroll or drag to change, double-click to type, Alt-click to reset. The rotary at the right end of the screen keys edits the focused value (the console's touch-and-turn).
 - Dark theme, own colour palette. Channel colours come from the desk preset.
