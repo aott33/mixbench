@@ -32,9 +32,9 @@ function dialledIn(id: number): ChannelState {
   ch.fader = 0.6;
   ch.preamp = { gainDb: 32, trimDb: -3, pad: true, polarity: true };
   ch.hpf = { on: true, freq: 110, slope: 24 };
-  ch.gate = { on: true, thresholdDb: -30, depthDb: 20, attackMs: 1, holdMs: 200, releaseMs: 300 };
+  ch.gate = { on: true, thresholdDb: -30, depthDb: 20, attackMs: 1, holdMs: 200, releaseMs: 300, scHpfOn: true, scHpfFreq: 250, scLpfOn: true, scLpfFreq: 6000 };
   ch.peq.bands[1] = { freq: 250, gainDb: -4, q: 2, type: 'bell' };
-  ch.comp = { on: true, thresholdDb: -10, ratio: 4, attackMs: 5, releaseMs: 120, makeupDb: 3, knee: 'hard', detector: 'rms' };
+  ch.comp = { on: true, thresholdDb: -10, ratio: 4, attackMs: 5, releaseMs: 120, makeupDb: 3, knee: 'hard', detector: 'rms', scHpfOn: true, scHpfFreq: 150, mix: 60 };
   ch.pan = -0.4;
   return ch;
 }
@@ -164,6 +164,25 @@ describe('recallEntry', () => {
     recallEntry(st, 0, storeEntry([], 'comp', 'c', dialledIn(5)).entry);
     expect(dst.comp.ratio).toBe(4);
     expect(dst.peq.bands[1]!.freq).toBe(400);
+  });
+
+  it('gate and comp entries carry the side-chain filters and Mix', () => {
+    const st = defaultAppState();
+    const dst = st.mix.channels[0]!;
+    const src = dialledIn(5);
+    recallEntry(st, 0, storeEntry([], 'gate', 'g', src).entry);
+    recallEntry(st, 0, storeEntry([], 'comp', 'c', src).entry);
+    expect(dst.gate).toMatchObject({ scHpfOn: true, scHpfFreq: 250, scLpfOn: true, scLpfFreq: 6000 });
+    expect(dst.comp).toMatchObject({ scHpfOn: true, scHpfFreq: 150, mix: 60 });
+  });
+
+  it('old gate and comp entries without the new fields recall with them off and Mix 100 %', () => {
+    const def = defaultChannel(0);
+    const g = validateEntry({ id: 'g', kind: 'gate', name: 'Old', data: { gate: { on: true, thresholdDb: -20 } } });
+    const c = validateEntry({ id: 'c', kind: 'comp', name: 'Old', data: { comp: { on: true, ratio: 4 } } });
+    if (g?.kind !== 'gate' || c?.kind !== 'comp') throw new Error('expected gate and comp entries');
+    expect(g.data.gate).toMatchObject({ scHpfOn: false, scHpfFreq: def.gate.scHpfFreq, scLpfOn: false, scLpfFreq: def.gate.scLpfFreq });
+    expect(c.data.comp).toMatchObject({ scHpfOn: false, scHpfFreq: def.comp.scHpfFreq, mix: 100 });
   });
 
   it('is one undo step through the store, and does not alias the entry', () => {

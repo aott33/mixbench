@@ -66,7 +66,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 |---|-------|--------|
 | M1 | Audio engine, stem loading, 48 channels on layers A-F, faders, mute, pan, meters, Main LR, transport | Done |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor pages with graphs and GR meter | Done |
-| M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups | Done. Assignable layers in the UI added (Setup > Layers). Not built: 8-channel processing overview, side-chain filters and comp parallel path in the UI |
+| M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups | Done. Assignable layers in the UI added (Setup > Layers). Side-chain filters (gate HPF/LPF, comp HPF) and the comp parallel Mix are on the Gate and Comp pages. Not built: 8-channel processing overview |
 | M4 | Practice scenarios, room simulation, hints, Learn cards | Done |
 | M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 to 3 |
 

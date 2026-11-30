@@ -17,14 +17,21 @@ describe('learn cards', () => {
       if (f !== 'title') expect(v.length, `${id}.${f} is ${v.length} chars`).toBeLessThanOrEqual(LEARN_LINE_MAX);
     }
     if (card.how !== undefined) expect(card.how.length, `${id}.how is ${card.how.length} chars`).toBeLessThanOrEqual(LEARN_LINE_MAX);
+    if (card.more !== undefined) expect(card.more.length, `${id}.more is ${card.more.length} chars`).toBeLessThanOrEqual(LEARN_LINE_MAX);
   });
 
   it('follows the style rules: no emoji, no exclamation marks, no em dashes', () => {
     for (const c of LEARN_CARDS) {
-      for (const f of [...FIELDS, 'how'] as const) {
+      for (const f of [...FIELDS, 'how', 'more'] as const) {
         expect(c[f] ?? '', `${c.id}.${f}`).not.toMatch(/[!—–]|\p{Extended_Pictographic}/u);
       }
     }
+  });
+
+  it('gate and comp cards explain the side-chain filter and Mix', () => {
+    expect(getLearnCard('gate').more).toMatch(/SC HPF/);
+    expect(getLearnCard('comp').more).toMatch(/SC HPF/);
+    expect(getLearnCard('comp').more).toMatch(/Mix/);
   });
 
   it('does not use trademarked names', () => {

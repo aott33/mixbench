@@ -418,6 +418,30 @@
 
 /* ---- Toggle buttons (base look in ui/styles.css) ---------------------- */
 .tg { min-width: 48px; }
+/* Side-chain filter rows: value box with its own In key beside it. */
+.sc-row { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.sc-row > .vb { flex: 1; min-width: 0; }
+.sc-row > .tg.sc-in { min-width: 40px; flex: 0 0 40px; height: auto; padding: 0; }
+/* Gate parameters: three per row, then the two side-chain filters side by side. */
+.params-grid.gate-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.params-grid.gate-grid > * { grid-column: span 2; min-width: 0; }
+.params-grid.gate-grid > .vb { min-width: 0; }
+.params-grid.gate-grid > .sc-row { grid-column: span 3; }
+/* Comp parameters: three per row; the last row holds Knee and Detector beside the side-chain HPF. */
+.params-grid.comp-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.params-grid.comp-grid > * { grid-column: span 4; min-width: 0; }
+.params-grid.comp-grid > .vb { min-width: 0; }
+.params-grid.comp-grid > .tg-labelled { grid-column: span 3; }
+.params-grid.comp-grid > .tg-labelled .tg-seg > button { flex: 1; padding: 0 4px; }
+.params-grid.comp-grid > .sc-row { grid-column: span 6; }
+.blk.gate-status { flex: 0 0 104px; width: 104px; }
+.blk.gate-params { flex: 0 0 330px; width: 330px; }
+/* Narrow windows: give the gate's transfer graph back some width. */
+@media (max-width: 1279px) {
+  .blk.gate-status { flex-basis: 84px; width: 84px; }
+  .blk.gate-params { flex-basis: 298px; width: 298px; }
+  .params-grid.gate-grid .vb, .params-grid.comp-grid .vb { padding-left: 6px; padding-right: 6px; }
+}
 /* Pad / Pol / RTA: amber when on (armed). Block In keys (ids ending in .on) light green, as the knob-panel In keys. */
 .tg.is-on { background: var(--lit-in); color: var(--lit-in-fg); box-shadow: 0 0 8px var(--lit-in-glow); }
 .tg[data-param$=".on"].is-on { background: var(--lit-green); color: var(--lit-green-fg); box-shadow: 0 0 8px var(--lit-green-glow); }

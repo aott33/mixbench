@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { GateKernel, type GateParams } from '../../src/audio/dsp/gate';
 import { dbToGain } from '../../src/audio/dsp/math';
+import { compScHpfHz, gateScHpfHz, gateScLpfHz } from '../../src/audio/channel';
+import { defaultChannel } from '../../src/state/model';
 import { FS, concat, peakDb, runBlocks, sine } from './dsp-helpers';
 
 const base: GateParams = {
@@ -10,6 +12,10 @@ const base: GateParams = {
   attackMs: 1,
   holdMs: 20,
   releaseMs: 50,
+  scHpfOn: false,
+  scHpfFreq: 120,
+  scLpfOn: false,
+  scLpfFreq: 8000,
   scHpfHz: 0,
   scLpfHz: 20000,
   hpf1Hz: 0,
@@ -100,6 +106,17 @@ describe('GateKernel', () => {
     expect(k2.open).toBe(false);
     runBlocks(k2, sine(60, dbToGain(-10), 0.5), 1);
     expect(k2.open).toBe(true);
+  });
+
+  it('the engine sends the SC filter cutoffs only while their In keys are on', () => {
+    const g = { ...defaultChannel(0).gate, scHpfFreq: 300, scLpfFreq: 3000 };
+    expect(gateScHpfHz(g)).toBe(0);
+    expect(gateScLpfHz(g)).toBe(20000);
+    expect(gateScHpfHz({ ...g, scHpfOn: true })).toBe(300);
+    expect(gateScLpfHz({ ...g, scLpfOn: true })).toBe(3000);
+    const c = { ...defaultChannel(0).comp, scHpfFreq: 150 };
+    expect(compScHpfHz(c)).toBe(0);
+    expect(compScHpfHz({ ...c, scHpfOn: true })).toBe(150);
   });
 
   it('off => bit-exact passthrough, reported open, GR 0', () => {

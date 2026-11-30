@@ -29,6 +29,11 @@ export interface GateState {
   attackMs: number; // 0.05..300
   holdMs: number; // 10..5000
   releaseMs: number; // 10..1000
+  /** Side-chain filters on the detector only (the audio path is untouched). */
+  scHpfOn: boolean;
+  scHpfFreq: number; // GATE_SC_HPF range, Hz
+  scLpfOn: boolean;
+  scLpfFreq: number; // GATE_SC_LPF range, Hz
 }
 
 export interface PeqBand {
@@ -58,7 +63,17 @@ export interface CompState {
   makeupDb: number; // 0..18, labelled "Gain" on the console
   knee: 'hard' | 'soft';
   detector: Detector;
+  /** Side-chain HPF on the detector only (the audio path is untouched). */
+  scHpfOn: boolean;
+  scHpfFreq: number; // COMP_SC_HPF range, Hz
+  /** Parallel path: wet (compressed) share of the output, 0..100 %. 100 = normal compression. */
+  mix: number;
 }
+
+/** Side-chain filter ranges and defaults (Hz). */
+export const GATE_SC_HPF = { min: 20, max: 5000, def: 120 } as const;
+export const GATE_SC_LPF = { min: 100, max: 20000, def: 8000 } as const;
+export const COMP_SC_HPF = { min: 20, max: 2000, def: 100 } as const;
 
 export type SourceKind = 'none' | 'stem' | 'pink' | 'sine' | 'sweep';
 
@@ -180,7 +195,18 @@ export function defaultChannel(id: number): ChannelState {
     // the tech has to add gain, like on a real stagebox.
     preamp: { gainDb: 0, trimDb: 0, pad: false, polarity: false },
     hpf: { on: false, freq: 80, slope: 12 },
-    gate: { on: false, thresholdDb: -40, depthDb: 40, attackMs: 0.5, holdMs: 100, releaseMs: 150 },
+    gate: {
+      on: false,
+      thresholdDb: -40,
+      depthDb: 40,
+      attackMs: 0.5,
+      holdMs: 100,
+      releaseMs: 150,
+      scHpfOn: false,
+      scHpfFreq: GATE_SC_HPF.def,
+      scLpfOn: false,
+      scLpfFreq: GATE_SC_LPF.def,
+    },
     peq: {
       on: true,
       bands: [
@@ -199,6 +225,9 @@ export function defaultChannel(id: number): ChannelState {
       makeupDb: 0,
       knee: 'soft',
       detector: 'peak',
+      scHpfOn: false,
+      scHpfFreq: COMP_SC_HPF.def,
+      mix: 100,
     },
     mute: false,
     pafl: false,

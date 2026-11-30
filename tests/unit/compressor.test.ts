@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CompressorKernel, type CompParams } from '../../src/audio/dsp/compressor';
+import { CompressorKernel, parallelGain, parallelTransferDb, type CompParams } from '../../src/audio/dsp/compressor';
 import { dbToGain } from '../../src/audio/dsp/math';
 import { FS, concat, peakDb, runBlocks, sine } from './dsp-helpers';
 
@@ -12,6 +12,9 @@ const base: CompParams = {
   makeupDb: 0,
   knee: 'hard',
   detector: 'peak',
+  scHpfOn: false,
+  scHpfFreq: 100,
+  mix: 100,
   scHpfHz: 0,
 };
 
@@ -218,5 +221,60 @@ describe('CompressorKernel timing', () => {
     // Within 1 ms of onset the reduction has essentially reached its target
     // (the 10 ms peak detector, not the attack, is the limiting factor).
     expect(at(1) / k.grDb).toBeGreaterThan(0.85);
+  });
+});
+
+describe('CompressorKernel parallel Mix', () => {
+  const sig = sine(1000, MINUS_6, 1.0);
+  const n = sig.length;
+  const run = (mix: number, makeupDb = 0) => {
+    const k = new CompressorKernel(FS, 1);
+    k.setParams({ ...base, mix, makeupDb });
+    k.reset();
+    const out = runBlocks(k, sig, 1);
+    return { k, out: out[0]! };
+  };
+
+  it('Mix 0 % passes the dry input sample for sample while GR is still metered', () => {
+    const { k, out } = run(0, 6);
+    let worst = 0;
+    for (let i = 0; i < n; i++) worst = Math.max(worst, Math.abs(out[i]! - sig[i]!));
+    expect(worst).toBeLessThan(1e-6);
+    expect(Math.abs(k.grDb + 10.5)).toBeLessThan(1);
+  });
+
+  it('Mix 100 % equals the normal compressor; Mix 50 % sits between dry and wet', () => {
+    const wet = peakDb(run(100).out, n - 4800, n);
+    const half = peakDb(run(50).out, n - 4800, n);
+    expect(Math.abs(wet - (-6 - 10.5))).toBeLessThan(1);
+    expect(half).toBeGreaterThan(wet + 1);
+    expect(half).toBeLessThan(-6 - 1);
+    // 0.5 * dry + 0.5 * wet in linear terms.
+    const expected = 20 * Math.log10(0.5 * MINUS_6 + 0.5 * Math.pow(10, wet / 20));
+    expect(Math.abs(half - expected)).toBeLessThan(0.3);
+  });
+
+  it('parallelGain: make-up applies to the wet share only', () => {
+    expect(parallelGain(-10, 6, 0)).toBe(1);
+    expect(parallelGain(-10, 6, 1)).toBeCloseTo(Math.pow(10, -4 / 20), 9);
+    expect(parallelGain(0, 0, 0.5)).toBeCloseTo(1, 12);
+    expect(parallelTransferDb(-10, -10, 0, 0.3)).toBeCloseTo(-10, 9);
+  });
+
+  it('Mix changes glide: no step larger than the tone itself makes', () => {
+    const k = new CompressorKernel(FS, 1);
+    k.setParams({ ...base, ratio: 100, thresholdDb: -30, mix: 0 });
+    const sigLong = sine(1000, MINUS_6, 1.0);
+    const out = new Float32Array(sigLong.length);
+    const half = sigLong.length / 2;
+    const a = runBlocks(k, sigLong.subarray(0, half), 1)[0]!;
+    k.setParams({ ...base, ratio: 100, thresholdDb: -30, mix: 100 });
+    const b = runBlocks(k, sigLong.subarray(half), 1)[0]!;
+    out.set(a, 0);
+    out.set(b, half);
+    const maxSlope = (MINUS_6 * 2 * Math.PI * 1000) / FS;
+    let worst = 0;
+    for (let i = 4800; i < out.length; i++) worst = Math.max(worst, Math.abs(out[i]! - out[i - 1]!));
+    expect(worst / maxSlope).toBeLessThan(1.05);
   });
 });

@@ -25,8 +25,27 @@ export const DEFAULT_COMP_PARAMS: CompParams = {
   makeupDb: 0,
   knee: 'soft',
   detector: 'peak',
+  scHpfOn: false,
+  scHpfFreq: 100,
+  mix: 100,
   scHpfHz: 0,
 };
+
+/**
+ * Linear output gain of the parallel path: (1 - m) * dry + m * wet, where the
+ * wet path carries the gain reduction and the make-up gain. Make-up applies to
+ * the wet path only, so Mix 0 % is exactly the dry input and the make-up still
+ * balances the compressed signal against the dry one as it is blended in.
+ * `mix` is 0..1.
+ */
+export function parallelGain(grDb: number, makeupDb: number, mix: number): number {
+  return 1 - mix + mix * Math.exp((grDb + makeupDb) * LN10_OVER_20);
+}
+
+/** Static output level (dB) of the blended path for input x (dB): for the transfer curve. */
+export function parallelTransferDb(xDb: number, yWetDb: number, makeupDb: number, mix: number): number {
+  return xDb + 20 * Math.log10(Math.max(1e-12, parallelGain(yWetDb - xDb, makeupDb, mix)));
+}
 
 export class CompressorKernel {
   readonly channels: number;
@@ -41,6 +60,7 @@ export class CompressorKernel {
   private attackCoeff: number;
   private releaseCoeff: number;
   private makeupTargetDb = 0;
+  private mixTarget = 1; // wet share 0..1
 
   // Coefficients fixed at construction.
   private readonly peakDecay: number;
@@ -51,6 +71,7 @@ export class CompressorKernel {
   private env = 0; // peak envelope (linear) or mean-square (linear)
   private grSmoothedDb = 0; // <= 0
   private makeupDb = 0; // smoothed
+  private mixSmoothed = 1; // smoothed wet share 0..1
   private detectorDbBlock = MIN_DB; // max detector level seen in the last processed block
 
   constructor(
@@ -79,6 +100,8 @@ export class CompressorKernel {
     this.attackCoeff = onePoleCoeff(p.attackMs, this.sampleRate);
     this.releaseCoeff = onePoleCoeff(p.releaseMs, this.sampleRate);
     this.makeupTargetDb = p.on ? p.makeupDb : 0;
+    const m = Number.isFinite(p.mix) ? p.mix / 100 : 1;
+    this.mixTarget = m < 0 ? 0 : m > 1 ? 1 : m;
     const hpfOn = p.scHpfHz > 20;
     for (const f of this.sc) {
       if (hpfOn) {
@@ -126,6 +149,8 @@ export class CompressorKernel {
     if (!this.on && Math.abs(this.grSmoothedDb) < PASSTHROUGH_EPS_DB && Math.abs(this.makeupDb) < PASSTHROUGH_EPS_DB) {
       this.grSmoothedDb = 0;
       this.makeupDb = 0;
+      // Dry and wet are identical here, so the mix can settle at once.
+      this.mixSmoothed = this.mixTarget;
       // Keep the detector running while bypassed so the meter stays live and re-enabling does not jump.
       let env = this.env;
       let blockMax = 0;
@@ -152,6 +177,8 @@ export class CompressorKernel {
     let env = this.env;
     let g = this.grSmoothedDb;
     let mk = this.makeupDb;
+    let mx = this.mixSmoothed;
+    const mixTarget = this.mixTarget;
     let blockMaxDb = MIN_DB;
     const peakDecay = this.peakDecay;
     const rmsCoeff = this.rmsCoeff;
@@ -180,14 +207,17 @@ export class CompressorKernel {
       const target = on ? gainComputer(levelDb, T, R, W) - levelDb : 0;
       g = target + (target < g ? atk : rel) * (g - target);
       mk = makeupTarget + pc * (mk - makeupTarget);
+      mx = mixTarget + pc * (mx - mixTarget);
 
-      const lin = Math.exp((g + mk) * LN10_OVER_20);
+      // Parallel path, sample-aligned (the detector has no look-ahead): see parallelGain().
+      const lin = 1 - mx + mx * Math.exp((g + mk) * LN10_OVER_20);
       for (let c = 0; c < nch; c++) outputs[c]![i] = inputs[c]![i]! * lin;
     }
 
     this.env = env;
     this.grSmoothedDb = g;
     this.makeupDb = mk;
+    this.mixSmoothed = mx;
     this.detectorDbBlock = blockMaxDb;
   }
 
@@ -195,6 +225,7 @@ export class CompressorKernel {
     this.env = 0;
     this.grSmoothedDb = 0;
     this.makeupDb = this.makeupTargetDb;
+    this.mixSmoothed = this.mixTarget;
     this.detectorDbBlock = MIN_DB;
     for (const f of this.sc) f.reset();
   }

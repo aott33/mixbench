@@ -77,7 +77,7 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 
 ### Gate (worklet)
 - Threshold -72 to +18 dB (console units), depth 0 to 60 dB, attack 50 µs to 300 ms, hold 10 ms to 5 s, release 10 ms to 1 s.
-- Side-chain HPF/LPF in the kernel (no UI yet). Open lamp. GR meter 0 to -30 dB.
+- Side-chain filters on the detector only: SC HPF 20 Hz to 5 kHz and SC LPF 100 Hz to 20 kHz, 12 dB/oct, each with its own In key (off by default). They stop, say, the kick opening a tom gate; the audio path is untouched. Open lamp. GR meter 0 to -30 dB.
 
 ### PEQ
 - 4 bands. Freq 20 Hz to 20 kHz, gain ±15 dB. Width shown and edited in octaves, 1.5 oct (widest) to 1/9 oct (narrowest); the model stores Q with Q = sqrt(2^N) / (2^N - 1), default 1 oct (Q 1.414). LF selectable Shelf / Bell / HPF, HF selectable Shelf / Bell / LPF; the HPF/LPF types are 12 dB/oct Butterworth with no gain or width control.
@@ -88,7 +88,8 @@ All parameter changes use `setTargetAtTime` (time constant ~10 ms) to avoid zipp
 A custom worklet rather than DynamicsCompressorNode: SQ-style controls and an accurate gain reduction readout.
 - Threshold -46 to +18 dB (console units), ratio 1:1 to inf:1, attack 30 µs to 300 ms, release 50 ms to 2 s, make-up gain ("Gain") 0 to +18 dB.
 - Detector: Peak or RMS (RMS window ~10 ms). Soft knee toggle (6 dB knee width).
-- Side-chain HPF on the detector in the kernel (no UI yet). Stereo-linked for stereo channels.
+- Side-chain HPF on the detector, 20 Hz to 2 kHz, 12 dB/oct, with its own In key (off by default), so kick and bass do not pump the comp. Stereo-linked for stereo channels.
+- Mix (parallel compression) 0 to 100 %, default 100 % (normal compression). Inside the worklet: out = (1 - m) * dry + m * wet, sample-aligned (no look-ahead), m smoothed per sample (10 ms). Make-up Gain applies to the wet path only, so Mix 0 % is exactly the dry signal and Gain balances the compressed signal against it. The GR meter shows the wet path's GR. The transfer graph adds a dashed blended curve while Mix is below 100 %; the chain block shows "Mix 50%".
 - Posts gain reduction (dB) to the main thread via `port.postMessage` at ~30 Hz.
 - Screen shows: transfer curve with a live dot, GR meter, GR history strip (last 5 s).
 
@@ -192,7 +193,7 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
 ## Testing
 
 - Unit: gain computer curve, fader taper, dB conversions, library recall excluding gain, lesson checks, serialization, songs.
-- Offline render test: run a channel through `OfflineAudioContext` with a known sine and assert compressor GR, gate depth, preamp sum and HPF attenuation per slope (-3 dB at fc, ~24/36/48 dB at fc/4) within tolerance.
+- Offline render test: run a channel through `OfflineAudioContext` with a known sine and assert compressor GR, gate depth, preamp sum and HPF attenuation per slope (-3 dB at fc, ~24/36/48 dB at fc/4) within tolerance. Side-chain checks (`e2e/sidechain-dsp.spec.ts`): the gate SC HPF keeps a 60 Hz burst from opening the gate while 2 kHz still opens it, the comp SC HPF cuts GR on a bass-heavy signal, Mix 0 % equals the input within 0.1 dB with GR still metered, 50 % sits at the linear blend, 100 % matches the plain compressor, and Mix moves do not click.
 - Playwright: smoke, live engine, and UI specs (surface, screen, layout, libraries, scenes, songs, course, persistence, consistency).
 
 ## Definition of done for each milestone

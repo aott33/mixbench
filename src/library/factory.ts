@@ -18,12 +18,26 @@ function hpf(freq: number, slope: HpfState['slope'] = 12): HpfState {
   return { on: true, freq, slope };
 }
 
-function comp(thresholdDb: number, ratio: number, attackMs: number, releaseMs: number, makeupDb: number, extra: Partial<CompState> = {}): CompState {
-  return { on: true, thresholdDb, ratio, attackMs, releaseMs, makeupDb, knee: 'soft', detector: 'peak', ...extra };
+function comp(
+  thresholdDb: number,
+  ratio: number,
+  attackMs: number,
+  releaseMs: number,
+  makeupDb: number,
+  extra: Partial<Pick<CompState, 'knee' | 'detector' | 'scHpfOn' | 'scHpfFreq' | 'mix'>> = {},
+): CompState {
+  return { ...DEF.comp, on: true, thresholdDb, ratio, attackMs, releaseMs, makeupDb, knee: 'soft', detector: 'peak', ...extra };
 }
 
-function gate(thresholdDb: number, depthDb: number, attackMs: number, holdMs: number, releaseMs: number): GateState {
-  return { on: true, thresholdDb, depthDb, attackMs, holdMs, releaseMs };
+function gate(
+  thresholdDb: number,
+  depthDb: number,
+  attackMs: number,
+  holdMs: number,
+  releaseMs: number,
+  extra: Partial<Pick<GateState, 'scHpfOn' | 'scHpfFreq' | 'scLpfOn' | 'scLpfFreq'>> = {},
+): GateState {
+  return { ...DEF.gate, on: true, thresholdDb, depthDb, attackMs, holdMs, releaseMs, ...extra };
 }
 
 // ---- Block presets, reused by the channel presets ----

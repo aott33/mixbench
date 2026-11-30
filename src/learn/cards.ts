@@ -28,6 +28,8 @@ export interface LearnCard {
   start: string;
   /** A common mistake. */
   mistake: string;
+  /** Optional: one extra control worth knowing (side-chain filter, Mix). */
+  more?: string;
 }
 
 /** Longest allowed line, in characters. */
@@ -58,6 +60,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     why: 'It removes spill and hum between hits, for example on toms, so the mix stays tight.',
     start: 'Set Threshold just above the spill so only real hits open it. Depth 20 to 30 dB, fast attack.',
     mistake: 'Threshold too high. Quiet notes and tails get chopped. Watch the Open lamp.',
+    more: 'SC HPF and LPF filter only what the gate listens to. Raise SC HPF so the kick does not open a tom or snare gate.',
   },
   {
     id: 'peq',
@@ -75,6 +78,7 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     why: 'It evens out loud and quiet parts, such as a dynamic vocal, so you ride the fader less.',
     start: 'Ratio 3:1, Attack 10 to 30 ms, Release 150 to 300 ms. Lower Threshold until GR reads 3 to 6 dB, then add Gain.',
     mistake: 'Too much GR, or a very fast Attack on drums. The punch goes and the sound pumps.',
+    more: 'SC HPF stops kick and bass from pumping the comp. Mix below 100% blends in the dry signal: parallel, keeps transients.',
   },
   {
     id: 'fader',

@@ -1,6 +1,9 @@
 // Export / import a mix as JSON (settings only, stems by file name). Import validates, clamps and fills defaults. Pure.
 import {
+  COMP_SC_HPF,
   defaultChannel,
+  GATE_SC_HPF,
+  GATE_SC_LPF,
   HPF_SLOPES,
   type AppState,
   type BandType,
@@ -162,6 +165,11 @@ export function importGate(v: unknown, def: GateState): GateState {
     attackMs: num(r['attackMs'], def.attackMs, 0.05, 300),
     holdMs: num(r['holdMs'], def.holdMs, 10, 5000),
     releaseMs: num(r['releaseMs'], def.releaseMs, 10, 1000),
+    // Side-chain filters: added after file version 1 shipped; older files get the defaults (off).
+    scHpfOn: bool(r['scHpfOn'], def.scHpfOn),
+    scHpfFreq: num(r['scHpfFreq'], def.scHpfFreq, GATE_SC_HPF.min, GATE_SC_HPF.max),
+    scLpfOn: bool(r['scLpfOn'], def.scLpfOn),
+    scLpfFreq: num(r['scLpfFreq'], def.scLpfFreq, GATE_SC_LPF.min, GATE_SC_LPF.max),
   };
 }
 
@@ -209,6 +217,10 @@ export function importComp(v: unknown, def: CompState): CompState {
     makeupDb: num(r['makeupDb'], def.makeupDb, 0, 18),
     knee: oneOf(r['knee'], ['hard', 'soft'] as const, def.knee),
     detector: oneOf(r['detector'], ['peak', 'rms'] as const, def.detector),
+    // Side-chain HPF and parallel Mix: older files get the defaults (off, 100 %).
+    scHpfOn: bool(r['scHpfOn'], def.scHpfOn),
+    scHpfFreq: num(r['scHpfFreq'], def.scHpfFreq, COMP_SC_HPF.min, COMP_SC_HPF.max),
+    mix: num(r['mix'], def.mix, 0, 100),
   };
 }
 

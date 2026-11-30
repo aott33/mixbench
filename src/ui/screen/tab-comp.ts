@@ -1,7 +1,8 @@
-// Compressor tab: transfer curve, GR meter, GR history and parameters. Levels are console meter units.
+// Compressor tab: transfer curve, GR meter, GR history, parameters, Mix and side-chain HPF. Levels are console meter units.
 import type { AppState } from '../../state/model';
 import type { MeterSnapshot } from '../../audio/types';
 import { gainComputer } from '../../audio/dsp/math';
+import { parallelTransferDb } from '../../audio/dsp/compressor';
 import { Canvas2D, cssVar, drawLinGrid, gridStyle, meterColours, plotArea, valToX, valToY } from './graph';
 import { addLearnKey, addExpandButton, addResetButton, block, channelOf, el, History, metersOf, outNotice, Widgets, type TabContext, type TabView } from './common';
 import { toMeter } from '../meterscale';
@@ -28,6 +29,8 @@ export function createCompTab(tc: TabContext): TabView {
   let ratio = 3;
   let knee = 6;
   let on = false;
+  let mix = 100;
+  let makeup = 0;
   let inDb = -120;
   let grDb = 0;
 
@@ -88,6 +91,23 @@ export function createCompTab(tc: TabContext): TabView {
     g.globalAlpha = on ? 1 : 0.5;
     g.stroke();
     g.globalAlpha = 1;
+    // Parallel path: what leaves the comp once the dry signal is blended back in (make-up on the wet share).
+    if (on && mix < 100) {
+      g.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const x = LO + ((HI - LO) * i) / n;
+        const y = parallelTransferDb(x, gainComputer(x, thr, ratio, knee), makeup, mix / 100);
+        const px = valToX(x, LO, HI, p.x0, p.x1);
+        const py = valToY(y, LO, HI, p.y0, p.y1);
+        if (i === 0) g.moveTo(px, py);
+        else g.lineTo(px, py);
+      }
+      g.lineWidth = 1.5;
+      g.strokeStyle = grCol;
+      g.setLineDash([5, 3]);
+      g.stroke();
+      g.setLineDash([]);
+    }
     const tx = Math.round(valToX(thr, LO, HI, p.x0, p.x1)) + 0.5;
     g.strokeStyle = on ? curveCol : st.text;
     g.globalAlpha = 0.6;
@@ -116,6 +136,10 @@ export function createCompTab(tc: TabContext): TabView {
     g.textAlign = 'left';
     g.textBaseline = 'top';
     g.fillText(on ? 'IN dB → OUT dB' : 'COMP OUT', p.x0 + 4, p.y0 + 4);
+    if (on && mix < 100) {
+      g.fillStyle = grCol;
+      g.fillText(`MIX ${mix.toFixed(0)}%`, p.x0 + 4, p.y0 + 18);
+    }
     g.restore();
   });
 
@@ -180,19 +204,24 @@ export function createCompTab(tc: TabContext): TabView {
   });
 
   const pb = block(root, '', { width: 330 });
+  pb.el.classList.add('comp-params');
   addLibraryKey(pb.head, ctx, 'comp');
   addResetButton(pb, ctx, channel, 'comp');
   w.toggle(P.compOn(channel), pb.head);
-  const grid = el('div', 'params-grid cols-3', pb.el);
+  // Three rows: levels, timing plus Mix (parallel path), then knee, detector and the side-chain HPF.
+  const grid = el('div', 'params-grid comp-grid', pb.el);
   w.box(P.compThreshold(channel), grid);
   w.box(P.compRatio(channel), grid);
   w.box(P.compMakeup(channel), grid);
   w.box(P.compAttack(channel), grid);
   w.box(P.compRelease(channel), grid);
-  const toggles = el('div', 'blk-col', grid);
-  toggles.style.gap = '6px';
-  w.toggle(P.compKnee(channel), toggles);
-  w.toggle(P.compDetector(channel), toggles);
+  w.box(P.compMix(channel), grid);
+  w.toggle(P.compKnee(channel), grid);
+  w.toggle(P.compDetector(channel), grid);
+  const scRow = el('div', 'sc-row', grid);
+  scRow.dataset['testid'] = 'comp-sc';
+  w.box(P.compScHpfFreq(channel), scRow);
+  w.toggle(P.compScHpfOn(channel), scRow, 'sc-in');
 
   let lastCap = '';
   const view: TabView = {
@@ -210,11 +239,22 @@ export function createCompTab(tc: TabContext): TabView {
           summary.textContent =
             `Thr ${P.fmtDbSigned(c.comp.thresholdDb)} dB · ${P.fmtRatio(c.comp.ratio)} · ` +
             `Att ${P.fmtMs(c.comp.attackMs)} ${P.msUnit(c.comp.attackMs)} · Rel ${P.fmtMs(c.comp.releaseMs)} ${P.msUnit(c.comp.releaseMs)} · ` +
-            `Gain ${P.fmtDbSigned(c.comp.makeupDb)} dB · ${c.comp.knee} knee · ${c.comp.detector.toUpperCase()}`;
+            `Gain ${P.fmtDbSigned(c.comp.makeupDb)} dB · ${c.comp.knee} knee · ${c.comp.detector.toUpperCase()}` +
+            (c.comp.mix < 100 ? ` · Mix ${c.comp.mix.toFixed(0)}%` : '') +
+            (c.comp.scHpfOn ? ` · SC HPF ${P.fmtFreq(c.comp.scHpfFreq)} ${P.freqUnit(c.comp.scHpfFreq)}` : '');
         }
       }
       const k = c.comp.knee === 'soft' ? 6 : 0;
-      if (c.comp.thresholdDb !== thr || c.comp.ratio !== ratio || k !== knee || c.comp.on !== on) {
+      if (
+        c.comp.thresholdDb !== thr ||
+        c.comp.ratio !== ratio ||
+        k !== knee ||
+        c.comp.on !== on ||
+        c.comp.mix !== mix ||
+        c.comp.makeupDb !== makeup
+      ) {
+        mix = c.comp.mix;
+        makeup = c.comp.makeupDb;
         thr = c.comp.thresholdDb;
         ratio = c.comp.ratio;
         knee = k;
