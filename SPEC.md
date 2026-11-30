@@ -29,7 +29,7 @@ src/
   presets/worship24.ts Default desk layout
   ui/
     surface/           Strips, layer keys, Main LR, top bar, keyboard
-    screen/            Touchscreen: chain column, Preamp, HPF, Gate, PEQ, Comp pages
+    screen/            Touchscreen: chain column, Preamp, HPF, Gate, PEQ, Comp pages, overview
     chanpanel/         Knob panels beside the screen
     widgets/           Knob, fader, meter, value box, rotary, button
     screenkeys/, softkeys/, meters/, scenes/, setup/, library/, songs/, course/, learn/
@@ -104,6 +104,13 @@ One meter worklet per tap, reporting peak and RMS every ~33 ms. Peak hold 1.5 s.
 
 ### Fader taper
 Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB at top, -inf at bottom. Show the value in dB.
+
+### Processing overview
+- An Overview page of the processing screen (`ui.tab = 'overview'`, key O, Overview key at the top of the chain column; `src/ui/screen/tab-overview.ts`). It shows the 8 strips of the bank that holds the selected channel: strips are grouped in banks of 8 within a layer (`bankOf` in `src/state/layers.ts`). When the selected channel is not on the shown layer, the first layer that holds it is used.
+- Bank keys (1-8, 9-16, 17-24, labelled by channel range) Sel the first strip of their bank. Sel, layer keys and 1 to 8 / , . move the overview with the selection.
+- Each column: number and name on the scribble colour, Gain, HPF (In, freq), Gate (In, open lamp, GR), a small PEQ curve with the HPF fill, Comp (In, GR bar) and the input meter in console units. Columns with no source are dim; empty strips are blank.
+- Touching a block Sels that channel and opens its page; touching the name only Sels it. The column model is pure (`overview-model.ts`). Curves come from `peqResponseDb` / `hpfResponseDb` and are recomputed only when that channel's PEQ or HPF changes; meters, lamps and GR redraw at meter rate only when a value moves.
+- The page is saved with the autosaved ui fields; older saves without it load as before.
 
 ## UI layout (desktop, 1100 px minimum)
 
@@ -187,7 +194,7 @@ Room simulation (`src/audio/room.ts`): three ramped peaking biquads and an optio
 
 ## Accessibility and input
 
-- Full keyboard: 1 to 8 select a strip, Q W E R T switch pages, M mute, S PAFL, arrow keys nudge the focused value (Shift = fine), L the Learn panel, V the view mode. `?` opens the shortcuts sheet.
+- Full keyboard: 1 to 8 select a strip, Q W E R T switch pages, O the overview, M mute, S PAFL, arrow keys nudge the focused value (Shift = fine), L the Learn panel, V the view mode. `?` opens the shortcuts sheet.
 - Every key has an accessible name; the "?" Learn cards carry the explanations (no native tooltips).
 
 ## Testing

@@ -28,9 +28,9 @@ test('title bar, chain blocks and page keys', async ({ page }) => {
 
   // Chain column in signal order; touching a block opens its page.
   const blocks = page.locator('.chain-blk');
-  await expect(blocks).toHaveCount(8);
+  await expect(blocks).toHaveCount(9);
   expect(await blocks.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['block']))).toEqual([
-    'name', 'source', 'hpf', 'gate', 'insert', 'peq', 'comp', 'pan',
+    'overview', 'name', 'source', 'hpf', 'gate', 'insert', 'peq', 'comp', 'pan',
   ]);
   await expect(page.locator('.chain-source')).toHaveClass(/is-active/);
   await page.locator('.chain-peq').click();

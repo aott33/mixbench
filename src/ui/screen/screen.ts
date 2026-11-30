@@ -10,6 +10,7 @@ import { createHpfTab } from './tab-hpf';
 import { createGateTab } from './tab-gate';
 import { createPeqTab } from './tab-peq';
 import { createCompTab } from './tab-comp';
+import { createOverviewTab } from './tab-overview';
 import { createMetersPage } from '../meters/meters';
 import { createScenesPage, sceneTitle, type ScenesController } from '../scenes/scenes';
 import { createSetupPage } from '../setup/setup';
@@ -17,8 +18,9 @@ import { canExpandGraph } from '../viewmode';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
-/** Pages in signal order, keys Q W E R T (keep in step with surface/keyboard.ts TAB_KEYS). */
+/** Pages: the overview (O), then signal order, keys Q W E R T (keep in step with surface/keyboard.ts TAB_KEYS). */
 export const PAGES: ReadonlyArray<{ id: ScreenTab; label: string; key: string }> = [
+  { id: 'overview', label: 'Overview', key: 'o' },
   { id: 'preamp', label: 'Preamp', key: 'q' },
   { id: 'hpf', label: 'HPF', key: 'w' },
   { id: 'gate', label: 'Gate', key: 'e' },
@@ -206,6 +208,9 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       case 'comp':
         view = createCompTab(tc);
         break;
+      case 'overview':
+        view = createOverviewTab(tc);
+        break;
       case 'library': // not a page: the Library key opens a pop-up
         view = createPreampTab(tc);
         break;
@@ -253,7 +258,8 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
     if (state.ui.screen === 'meters') metersPage.update(state);
     if (state.ui.screen === 'scenes') scenesPage?.update(state);
     if (state.ui.screen === 'setup') setupPage.update(state);
-    if (state.ui.tab !== curTab || state.ui.selected !== curSel) build(state);
+    // The overview shows a whole bank, so a new Sel updates it in place instead of rebuilding it.
+    if (state.ui.tab !== curTab || (state.ui.selected !== curSel && curTab !== 'overview')) build(state);
     else view?.update(state);
   }
 

@@ -6,6 +6,7 @@ export type LearnCardId =
   | 'gate'
   | 'peq'
   | 'comp'
+  | 'overview'
   | 'fader'
   | 'pan'
   | 'mute'
@@ -79,6 +80,15 @@ export const LEARN_CARDS: readonly LearnCard[] = [
     start: 'Ratio 3:1, Attack 10 to 30 ms, Release 150 to 300 ms. Lower Threshold until GR reads 3 to 6 dB, then add Gain.',
     mistake: 'Too much GR, or a very fast Attack on drums. The punch goes and the sound pumps.',
     more: 'SC HPF stops kick and bass from pumping the comp. Mix below 100% blends in the dry signal: parallel, keeps transients.',
+  },
+  {
+    id: 'overview',
+    title: 'Overview',
+    how: 'Touch a block in a column to Sel that channel and open its page. The bank keys choose which 8 strips show.',
+    what: 'The overview shows 8 channels side by side: Gain, HPF, Gate, a small PEQ curve, Comp GR and the input meter.',
+    why: 'You can compare a whole bank at a glance and spot a hot input, a missing HPF or a comp left out.',
+    start: 'Check it after gain staging: peaks 0 to +12, HPF in on vocals and guitars, GR only where you expect it.',
+    mistake: 'Judging EQ by the curve alone. Open the page, listen, and use PAFL to hear the channel.',
   },
   {
     id: 'fader',

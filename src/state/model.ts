@@ -100,8 +100,11 @@ export interface MainState {
   mute: boolean;
 }
 
-/** Screen pages in signal order (keys Q W E R T). 'library' is kept for old saved mixes. */
-export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'library';
+/**
+ * Processing screen pages: the selected channel's pages in signal order (keys Q W E R T) and the
+ * 8-channel overview (O). 'library' is kept for old saved mixes.
+ */
+export type ScreenTab = 'preamp' | 'hpf' | 'gate' | 'peq' | 'comp' | 'overview' | 'library';
 
 /**
  * How the page splits between the touchscreen and the fader surface.

@@ -8,12 +8,13 @@ import { SCREEN_KEYS } from '../../src/ui/screenkeys/screenkeys';
 
 describe('chain column', () => {
   it('lists the blocks in signal order with the page keys', () => {
-    expect(CHAIN_BLOCKS.map((b) => b.id)).toEqual(['name', 'source', 'hpf', 'gate', 'insert', 'peq', 'comp', 'pan']);
-    expect(CHAIN_BLOCKS.filter((b) => b.tab).map((b) => b.key)).toEqual([undefined, 'Q', 'W', 'E', 'R', 'T']);
+    expect(CHAIN_BLOCKS.map((b) => b.id)).toEqual(['overview', 'name', 'source', 'hpf', 'gate', 'insert', 'peq', 'comp', 'pan']);
+    expect(CHAIN_BLOCKS.filter((b) => b.tab).map((b) => b.key)).toEqual(['O', undefined, 'Q', 'W', 'E', 'R', 'T']);
   });
   it('maps pages to blocks (Library has none)', () => {
     expect(chainBlockForTab('preamp')).toBe('source');
     expect(chainBlockForTab('peq')).toBe('peq');
+    expect(chainBlockForTab('overview')).toBe('overview');
     expect(chainBlockForTab('library')).toBeNull();
   });
   it('dims a block only when its processing is out', () => {

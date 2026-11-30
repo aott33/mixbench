@@ -161,3 +161,40 @@ export function isValidLayers(v: unknown, numChannels: number): v is Layers {
 export function cloneLayers(layers: Layers): Layers {
   return layers.map((slots) => slots.slice());
 }
+
+// ---- Banks: the strips of a layer in groups of 8 (processing overview) --------
+
+/** Strips per bank: the processing overview shows one bank at a time. */
+export const BANK_SIZE = 8;
+export const BANKS_PER_LAYER = STRIPS_PER_LAYER / BANK_SIZE;
+
+export interface BankRef {
+  layer: LayerIndex;
+  /** 0 = strips 1-8, 1 = 9-16, 2 = 17-24. */
+  bank: number;
+}
+
+/**
+ * The bank that holds `channel`: on the shown layer when the channel is there,
+ * else on the first layer that holds it, else the first bank of the shown layer.
+ */
+export function bankOf(layers: Layers, layer: LayerIndex, channel: number): BankRef {
+  const here = slotOf(layers, layer, channel);
+  if (here >= 0) return { layer, bank: Math.floor(here / BANK_SIZE) };
+  const found = findChannel(layers, channel);
+  if (found) return { layer: found.layer, bank: Math.floor(found.slot / BANK_SIZE) };
+  return { layer: clampLayer(layer), bank: 0 };
+}
+
+/** The BANK_SIZE slots of a bank: channel ids or null for empty strips. */
+export function bankSlots(layers: Layers, ref: BankRef): LayerSlots {
+  const out: LayerSlots = [];
+  for (let i = 0; i < BANK_SIZE; i++) out.push(channelAt(layers, ref.layer, ref.bank * BANK_SIZE + i));
+  return out;
+}
+
+/** First assigned channel of a bank, or null when the bank is empty. */
+export function firstInBank(layers: Layers, ref: BankRef): number | null {
+  for (const id of bankSlots(layers, ref)) if (id !== null) return id;
+  return null;
+}
