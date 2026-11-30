@@ -1,2 +1,17 @@
 /* Same shape as the PAFL chip (.tb-pafl in topbar.css), lit in the Learn accent. */
 .tb-pafl.tb-room { background: var(--lit-sel); color: var(--lit-sel-fg); }
+
+/* Learn run chip: same shape, a key that opens the Learn panel. It is the one chip that gives way when the
+   bar is full: the title truncates, the step or Done stays. */
+/* The bar may not grow the page, so the run chip's title takes the squeeze. */
+.region-topbar { min-width: 0; }
+.tb-pafl.tb-run { flex: 0 1 auto; min-width: 0; border: none; font-family: inherit; cursor: pointer; }
+.tb-pafl.tb-run:hover { background: #55d3cd; }
+.tb-pafl.tb-run[hidden] { display: none; }
+.tb-run-title { flex: 0 1 auto; min-width: 0; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.tb-run-detail { flex: none; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.tb-run-detail[hidden] { display: none; }
+@media (max-width: 1280px) {
+  .tb-run-prefix, .tb-room-on { display: none; }
+  .tb-run-title { max-width: 110px; }
+}

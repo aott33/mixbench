@@ -261,3 +261,52 @@ test('Quick fixes: a missed event is taken back and comes again on the next pass
   await expect.poll(async () => (await result(page))?.step?.phase, { timeout: 20_000 }).toBe('live');
   expect((await result(page))?.step?.n).toBe(1);
 });
+
+test('Quick fixes keeps running with the Learn panel closed: chip with the step, a miss toasts, a fix counts', async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWithSong(page, 12);
+  await page.evaluate(() => (window as unknown as Win).__mixbenchCourse.selectLesson('l4-quick-fixes'));
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('5. Quick fixes');
+  await page.getByTestId('course-close').click();
+  await expect(page.getByTestId('course')).toBeHidden();
+  const chip = page.getByTestId('run-chip');
+  await expect(chip).toHaveText('Lesson: Quick fixesStep 1 of 3');
+  await expect(page.getByTestId('learn-open')).toHaveAttribute('aria-pressed', 'true');
+  await play(page);
+
+  // The event fires with the panel closed; the chip counts the seconds down.
+  await expect.poll(async () => (await result(page))?.step?.phase, { timeout: 20_000 }).toBe('live');
+  await expect(chip.locator('.tb-run-detail')).toHaveText(/^Step 1 of 3, \d+ s$/);
+  const hot = (await state(page)).mix.channels.findIndex((c) => c.source === 'stem' && c.preamp.gainDb > 0);
+  expect(hot).toBeGreaterThanOrEqual(0);
+
+  // Too slow: the miss line comes as a toast, since the panel is not there to show it.
+  await expect(page.getByTestId('toast').filter({ hasText: 'Too slow that time.' })).toBeVisible({ timeout: 25_000 });
+  expect((await state(page)).mix.channels[hot]!.preamp.gainDb).toBe(0);
+
+  // Next pass: fixed with the panel closed, it counts and the run moves on.
+  await expect.poll(async () => (await result(page))?.step?.phase, { timeout: 20_000 }).toBe('live');
+  const hot2 = (await state(page)).mix.channels.findIndex((c) => c.source === 'stem' && c.preamp.gainDb > 0);
+  await page.evaluate((h) => (window as unknown as Win).__foh.store.update((d) => (d.mix.channels[h]!.preamp.gainDb = 0)), hot2);
+  await expect.poll(async () => (await result(page))?.step?.n, { timeout: 15_000 }).toBe(2);
+  await expect(chip.locator('.tb-run-detail')).toHaveText(/^Step 2 of 3/);
+
+  // The chip reopens the panel on the Course tab, the run still going.
+  await chip.click();
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('5. Quick fixes');
+  await expect(page.getByTestId('course-stepinfo')).toContainText('Step 2 of 3');
+  await expect(chip).toBeHidden();
+});
+
+test('a scenario lesson keeps its scenario with the Learn panel closed', async ({ page }) => {
+  test.setTimeout(60_000);
+  await openWithSong(page);
+  await startLesson(page, 'l4-snare-gate', 'snare-spill');
+  await page.getByTestId('course-close').click();
+  await expect(page.getByTestId('run-chip')).toHaveText('Lesson: Snare gate');
+  await page.waitForTimeout(300);
+  expect((await state(page)).scenario).toMatchObject({ id: 'snare-spill', origin: 'course' });
+  // Picking another lesson ends it.
+  await page.evaluate(() => (window as unknown as Win).__mixbenchCourse.selectLesson('l4-quick-fixes'));
+  await expect.poll(async () => (await state(page)).scenario).toBeNull();
+});

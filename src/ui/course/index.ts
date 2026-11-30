@@ -43,6 +43,7 @@ import { createPractice } from '../practice/practice';
 import {
   endLessonSetup,
   endScenario,
+  isProtected,
   endScenarioKeep,
   endStepSetup,
   startLessonSetup,
@@ -73,6 +74,7 @@ import {
 import { emitLessonEvent, onLessonEvent } from '../../course/signals';
 import { libraryStore } from '../../library/store';
 import type { Scene } from '../../state/scenes';
+import { RUN_CHIP_DONE_MS, runChipDetail, runChipTitle, type RunChip } from './runchip';
 
 /** Hint shows after this long with no progress on the lesson. */
 export const HINT_AFTER_MS = 20_000;
@@ -100,6 +102,8 @@ export interface CourseApi {
   lastHint(): string;
   /** The last check result, with `cue` and `step` filled in (tests, and the panel once it shows steps). */
   lastResult(): CheckResult | null;
+  /** A practice scenario or a lesson's setup, scenario or timed steps is running (open or closed). */
+  running(): boolean;
   /** Test hook: run a lesson that is not in LESSONS (e2e drives a tiny timed lesson). Not used by the app. */
   startTestLesson(lesson: Omit<Lesson, 'check'> & Partial<Pick<Lesson, 'check'>>): void;
 }
@@ -110,14 +114,27 @@ export interface CourseScenes {
   readonly currentId: string | null;
 }
 
-type OpenListener = (open: boolean) => void;
+type OpenListener = (lit: boolean) => void;
 const openListeners = new Set<OpenListener>();
+type RunListener = (chip: RunChip | null) => void;
+const runListeners = new Set<RunListener>();
 let api: CourseApi | null = null;
 
-/** Lights the top bar key. Returns an unsubscribe function. */
+/** Lights the top bar key: the panel is open, or something runs with it closed. Returns an unsubscribe function. */
 export function onCourseOpen(fn: OpenListener): () => void {
   openListeners.add(fn);
   return () => openListeners.delete(fn);
+}
+
+/** The top bar run chip: what runs while the panel is closed, or null. Returns an unsubscribe function. */
+export function onCourseRun(fn: RunListener): () => void {
+  runListeners.add(fn);
+  return () => runListeners.delete(fn);
+}
+
+/** Open the Learn panel on the tab that runs (the run chip). */
+export function openCoursePanel(): void {
+  api?.open();
 }
 
 export function toggleCoursePanel(): void {
@@ -171,6 +188,12 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
   let lastHint = '';
   let lastCheckHint = '';
   let renderKey = '';
+  /** The current lesson has begun (beginLesson) and not ended. */
+  let courseActive = false;
+  /** This lesson run has passed (toasts once). */
+  let passedRun = false;
+  /** Show Done on the run chip until this time (ms), after a pass with the panel closed. */
+  let doneUntil = 0;
 
   const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   let testLesson: Lesson | null = null;
@@ -234,8 +257,52 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
     },
   });
 
+  /** The lesson holds something that runs on its own: a setup, a scenario or timed steps. */
+  const holds = (l: Lesson | null): boolean => !!l && !!(l.hotChannel || l.scenario || l.scenarioPool || l.steps);
+  /** The course lesson keeps running (and checking) with the panel closed. */
+  const courseLive = (): boolean => mode === 'course' && courseActive && holds(lesson());
+  /** Something runs now: a practice scenario, or the lesson's setup, scenario or a timed step not yet over. */
+  const runningNow = (): boolean => {
+    if (mode === 'practice') return practice.running();
+    if (!courseLive()) return false;
+    if (isProtected(store) || store.get().scenario !== null) return true;
+    return !!run && (run.phase === 'armed' || run.phase === 'live');
+  };
+  const runChip = (): RunChip | null => {
+    if (open) return null;
+    const flash = now() < doneUntil;
+    if (mode === 'practice') {
+      const id = store.get().scenario?.id;
+      if (!practice.running() || !id) return null;
+      const done = practice.passed();
+      if (done && !flash) return null;
+      return { mode, title: runChipTitle(mode, scenarioText(id).title), detail: runChipDetail(done), done };
+    }
+    const l = lesson();
+    if (!l || (!runningNow() && !flash)) return null;
+    if (run?.phase === 'failed') return null;
+    if (passedRun && !flash) return null;
+    return { mode, title: runChipTitle(mode, l.title), detail: runChipDetail(passedRun, lastResult?.step), done: passedRun };
+  };
+  let shownLit: boolean | null = null;
+  let shownChip = '';
+  /** Light the Learn key and update the run chip when either changed. */
   const emitOpen = (): void => {
-    for (const l of openListeners) l(open);
+    const lit = open || runningNow();
+    if (lit !== shownLit) {
+      shownLit = lit;
+      for (const l of openListeners) l(lit);
+    }
+    const chip = runChip();
+    const k = JSON.stringify(chip);
+    if (k !== shownChip) {
+      shownChip = k;
+      for (const l of runListeners) l(chip);
+    }
+  };
+  /** A cue, a miss or a pass the panel would show, as a toast while it is out of sight. */
+  const tell = (text: string, variant: 'info' | 'success' = 'info'): void => {
+    toast(text, { variant, id: 'learn-run', duration: 6000 });
   };
 
   // ---- lesson setup: one hot channel (Read the meters) ----
@@ -285,6 +352,9 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
   };
 
   const beginLesson = (): void => {
+    courseActive = true;
+    passedRun = false;
+    doneUntil = 0;
     events = [];
     eventBase = 0;
     hintSince = now();
@@ -305,6 +375,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
   };
   let leaving = false;
   const endLesson = (): void => {
+    courseActive = false;
     restoreHot();
     // A scenario the course started ends with its lesson (a practice one started elsewhere stays).
     // `leaving` stops the store listener from starting it again before the lesson changes.
@@ -385,6 +456,8 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
       checkDone: run.phase === 'live' && res.done,
     });
     run = next;
+    const told = { fire: false, miss: false, fail: false };
+    for (const a of actions) if (a.type === 'fire' || a.type === 'miss' || a.type === 'fail') told[a.type] = true;
     if (actions.length > 0) {
       leaving = true;
       try {
@@ -404,6 +477,12 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
       cue = stepCue;
     } else if (run.phase === 'armed' && cur && run.lastMissId === cur.id) {
       cue = MISSED_TEXT;
+    }
+    // Out of sight (closed or folded), the panel's cues come as toasts so the tech is not left blind.
+    if (!open || collapsed) {
+      if (told.fail && cue) tell(cue);
+      else if (told.miss) tell(MISSED_TEXT);
+      else if (told.fire && stepCue) tell(stepCue);
     }
     const out: CheckResult = { ...res, done: run.phase === 'complete' };
     if (cue) out.cue = cue;
@@ -524,17 +603,29 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
 
   // ---- Course / Practice tabs: one runs at a time ----
   let mode: PanelMode = 'course';
-  const practice = createPractice({ store, engine, monitor, progress: () => progress, setTabState: (d) => view.setTabState(d) });
+  const practice = createPractice({
+    store,
+    engine,
+    monitor,
+    progress: () => progress,
+    setTabState: (d) => view.setTabState(d),
+    onPass: (id) => {
+      if (open) return;
+      doneUntil = now() + RUN_CHIP_DONE_MS;
+      tell(`Practice passed: ${scenarioText(id).title}.`, 'success');
+    },
+  });
   view.practiceHost.appendChild(practice.el);
   function setMode(m: PanelMode): void {
     if (m === mode) return;
     mode = m;
     view.setMode(m);
     if (m === 'practice') {
-      if (open) endLesson();
+      endLesson();
       practice.setShown(open);
     } else {
-      practice.setShown(false); // ends a running practice scenario
+      practice.stop(); // one runs at a time: the Course tab ends a running practice scenario
+      practice.setShown(false);
       if (open) {
         beginLesson();
         renderFull();
@@ -562,7 +653,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
 
   // ---- the live check ----
   function evaluate(force = false): void {
-    if (mode !== 'course' || (!open && !force) || evaluating) return;
+    if (mode !== 'course' || (!open && !force && !courseLive()) || evaluating) return;
     evaluating = true; // step actions change the store, whose listener evaluates again
     try {
       evaluateNow();
@@ -588,6 +679,13 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
       lastHint = hint;
       hintSince = t; // a new hint means the tech moved on; give them time again
     }
+    if (res.done && !passedRun) {
+      passedRun = true;
+      if (!open && courseActive) {
+        doneUntil = t + RUN_CHIP_DONE_MS;
+        tell(`Lesson done: ${l.title}.`, 'success');
+      }
+    }
     if (res.done && markDone(progress, l.id)) {
       saveProgress(progress);
       if (levelComplete(progress, l.level)) toast(`Level ${l.level} complete`, { variant: 'success', id: 'course-level' });
@@ -612,16 +710,19 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
       root.classList.add('course-open');
       root.classList.remove('course-collapsed');
       view.setCollapsed(false);
-      if (mode === 'course') beginLesson();
-      else practice.setShown(true);
+      if (mode === 'course') {
+        if (!courseActive) beginLesson(); // a lesson that kept running while closed carries on
+      } else practice.setShown(true);
       renderFull();
       emitOpen();
     },
     close() {
       if (!open) return;
       open = false;
+      // A practice scenario, or a lesson's setup, scenario or timed steps, keeps running while closed.
+      // A lesson with nothing of its own running ends as before.
       practice.setShown(false);
-      endLesson();
+      if (!courseLive()) endLesson();
       root.classList.remove('course-open', 'course-collapsed');
       emitOpen();
     },
@@ -656,6 +757,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
     evaluate: () => evaluate(true),
     lastHint: () => lastCheckHint,
     lastResult: () => lastResult,
+    running: () => runningNow(),
     startTestLesson(l) {
       testLesson = l.steps ? { ...l, check: stepsCheck(l.steps) } : { check: () => ({ done: false }), ...l };
       if (lessonId === l.id) {
@@ -670,7 +772,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
   // Events and re-renders follow the store while a lesson is open.
   store.subscribe((st, prev) => {
     monitor.stamps.observe(st, prev); // "since" for scenario checks: only frames after the last comp/fader/PEQ move
-    if (!open || mode !== 'course') return;
+    if (!(open || courseLive()) || mode !== 'course') return;
     pushEvents(diffEvents(prev, st));
     if (!hot && !restoring && lesson()?.hotChannel) setupHot();
     // A course scenario that ended on its own (new song) starts again on the new desk.
@@ -688,7 +790,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
 
   // Scene, library and export actions (outside the store) are lesson events too.
   onLessonEvent((e) => {
-    if (!open || mode !== 'course') return;
+    if (!(open || courseLive()) || mode !== 'course') return;
     pushEvents([e]);
     evaluate();
   });
@@ -698,6 +800,7 @@ export function mountCourse(root: HTMLElement, ctx: UiContext, deps: { scenes?: 
     monitor.sample(now() / 1000, engine.meters, store.get().transport.playing, engine.position());
     if (mode === 'practice') practice.evaluate();
     else evaluate();
+    emitOpen(); // Learn key and run chip (seconds left, Done fading)
   }, TICK_MS);
 
   // L toggles the panel; Esc collapses it (after the other Esc jobs).

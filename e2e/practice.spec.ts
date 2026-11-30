@@ -134,3 +134,93 @@ test('a song with no bass: Start says it needs one', async ({ page }) => {
   await page.getByTestId('practice-item-hot-inputs').click();
   await expect(page.getByTestId('practice-start')).toBeEnabled();
 });
+
+test('a practice scenario keeps running with the Learn panel closed: chip, guard, fix counts, toast', async ({ page }) => {
+  type W = Win & { __foh: { scenes: { storeNew(): unknown } } };
+  await open(page);
+  await loadZip(page);
+  const before = (await state(page)).mix.channels[VOX1]!.hpf;
+  await openPractice(page);
+  await page.getByTestId('practice-item-thin-vocal').click();
+  await page.getByTestId('practice-start').click();
+  await expect.poll(async () => (await state(page)).scenario?.id).toBe('thin-vocal');
+
+  // Closing the panel no longer stops it: the chip names it and the Learn key stays lit.
+  const chip = page.getByTestId('run-chip');
+  await expect(chip).toBeHidden();
+  await page.getByTestId('course-close').click();
+  await expect(page.getByTestId('course')).toBeHidden();
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveText('Practice: Vocal sounds thin');
+  await expect(page.getByTestId('learn-open')).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  expect((await state(page)).scenario?.id).toBe('thin-vocal');
+  expect((await state(page)).mix.channels[VOX1]!.hpf).toMatchObject({ on: true, freq: 250 });
+
+  // Guards still apply, and the chip opens the panel on the Practice tab, where Stop is.
+  expect(await page.evaluate(() => (window as unknown as W).__foh.scenes.storeNew())).toBeNull();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Stop the practice first.' })).toBeVisible();
+  await chip.click();
+  await expect(page.getByTestId('practice')).toBeVisible();
+  await expect(page.getByTestId('practice-stop')).toBeVisible();
+  await expect(chip).toBeHidden();
+  await page.keyboard.press('l'); // L closes; the run carries on
+  await expect(page.getByTestId('course')).toBeHidden();
+  await expect(chip).toBeVisible();
+
+  // Fixed with the panel closed: it counts, toasts, the chip shows Done and goes; progress is saved.
+  await page.evaluate((vox) => (window as unknown as Win).__foh.store.update((d) => (d.mix.channels[vox]!.hpf.freq = 100)), VOX1);
+  await expect(page.getByTestId('toast').filter({ hasText: 'Practice passed: Vocal sounds thin.' })).toBeVisible();
+  await expect(chip).toContainText('Done');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mixbench.course.v1') ?? '{}').scenarios?.['thin-vocal'] ?? null)).not.toBeNull();
+  await expect(chip).toBeHidden({ timeout: 6_000 });
+
+  // Still running (the fix plays) until Stop: the Learn key reopens the tab, which shows Done.
+  await expect(page.getByTestId('learn-open')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('learn-open').click();
+  await expect(page.getByTestId('practice-state')).toHaveText('Done');
+  await expect(page.getByTestId('practice-item-thin-vocal')).toHaveClass(/is-done/);
+  await page.getByTestId('practice-stop').click();
+  await expect.poll(async () => (await state(page)).scenario).toBeNull();
+  expect((await state(page)).mix.channels[VOX1]!.hpf).toEqual(before);
+  await page.getByTestId('course-close').click();
+  await expect(chip).toBeHidden();
+  await expect(page.getByTestId('learn-open')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('the run chip fits the top bar at 1100 x 640 beside the PAFL and Room sim chips', async ({ page }) => {
+  await open(page, { width: 1100, height: 640 });
+  await loadZip(page);
+  await openPractice(page);
+  await page.getByTestId('practice-item-boomy-room').click();
+  await page.getByTestId('practice-start').click();
+  await expect(page.getByTestId('room-chip')).toBeVisible();
+  await page.keyboard.press('Escape'); // folded: the 30 px tab is the cue, no chip
+  await expect(page.getByTestId('course-tab')).toBeVisible();
+  await expect(page.getByTestId('run-chip')).toBeHidden();
+  await page.getByTestId('course-tab').click();
+  await page.getByTestId('course-close').click();
+  await page.locator('.strip[data-strip="0"] .strip-pafl').click();
+  await expect(page.getByTestId('pafl-chip')).toBeVisible();
+  await expect(page.getByTestId('run-chip')).toHaveText('Practice: Boomy room');
+  const m = await page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.topbar')!;
+    const chip = document.querySelector<HTMLElement>('[data-testid=run-chip]')!.getBoundingClientRect();
+    return {
+      docScroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+      barScroll: bar.scrollWidth,
+      barClient: bar.clientWidth,
+      bar: Math.round(bar.getBoundingClientRect().right),
+      region: Math.round(document.querySelector('.region-topbar')!.getBoundingClientRect().right),
+      chipRight: chip.right,
+      chipTop: chip.top,
+      barBottom: bar.getBoundingClientRect().bottom,
+    };
+  });
+  expect(m.docScroll).toBeLessThanOrEqual(m.inner);
+  expect(m.bar).toBeLessThanOrEqual(m.region);
+  expect(m.barScroll).toBeLessThanOrEqual(m.barClient);
+  expect(m.chipRight).toBeLessThanOrEqual(m.inner);
+  expect(m.chipTop).toBeLessThan(m.barBottom);
+});

@@ -112,3 +112,63 @@ test('a 2-step timed test lesson: event, cue, miss and repeat, keep the fix, nex
   await expect(page.getByTestId('course-state')).toHaveText('Done');
   expect((await result(page))?.step).toEqual({ n: 2, of: 2, label: 'Select', secondsLeft: null, phase: 'complete' });
 });
+
+test('a timed lesson runs on with the Learn panel closed: the cue toasts, a pass toasts and saves', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  await page.locator('.welcome-close').click();
+  await page.getByTestId('load-files').setInputFiles([
+    { name: '01_Kick.wav', mimeType: 'audio/wav', buffer: sineWav(60, 4, 0.5) },
+    { name: '16_LeadVox.wav', mimeType: 'audio/wav', buffer: sineWav(440, 4, 0.3) },
+  ]);
+  await expect.poll(async () => (await state(page)).mix.channels.filter((c) => c.source === 'stem').length).toBe(2);
+  await page.getByTestId('learn-open').click();
+  await page.evaluate((vox) => {
+    type S = { mix: { channels: { mute: boolean }[] } };
+    (window as unknown as Win).__mixbenchCourse.startTestLesson({
+      id: 'test-closed',
+      level: 1,
+      title: 'Closed test',
+      intro: 'Test only.',
+      task: 'Whole lesson.',
+      needsSong: false,
+      learnCards: [],
+      target: () => vox,
+      steps: [
+        {
+          id: 'drop',
+          label: 'Vocal drops',
+          task: 'Unmute {ch}.',
+          at: 0.5,
+          limitS: 30,
+          enter: () => ({ mix: (m: S['mix']) => (m.channels[vox]!.mute = true), cue: 'VOX 1 dropped out.' }),
+          check: (st: S) => (st.mix.channels[vox]!.mute ? { done: false } : { done: true }),
+        },
+      ],
+    });
+  }, VOX1);
+  await expect(page.getByTestId('course-lesson-title')).toContainText('Closed test');
+
+  // Esc folds the panel: no chip (the slim tab is the cue). Closed: the chip, and the run carries on.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('course-tab')).toBeVisible();
+  await expect(page.getByTestId('run-chip')).toBeHidden();
+  await page.getByTestId('course-tab').click();
+  await page.getByTestId('course-close').click();
+  const chip = page.getByTestId('run-chip');
+  await expect(chip).toHaveText('Lesson: Closed test');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await result(page))?.step?.phase, { timeout: 10_000 }).toBe('live');
+  await expect(page.getByTestId('toast').filter({ hasText: 'VOX 1 dropped out.' })).toBeVisible();
+  await expect(chip.locator('.tb-run-detail')).toHaveText(/^\d+ s$/);
+
+  await page.evaluate((v) => (window as unknown as Win).__foh.store.update((d) => (d.mix.channels[v]!.mute = false)), VOX1);
+  await expect(page.getByTestId('toast').filter({ hasText: 'Lesson done: Closed test.' })).toBeVisible();
+  await expect(chip).toContainText('Done');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('mixbench.course.v1') ?? '{}').done?.['test-closed'] ?? null)).not.toBeNull();
+  await expect(chip).toBeHidden({ timeout: 6_000 });
+  await expect(page.getByTestId('learn-open')).toHaveAttribute('aria-pressed', 'false'); // nothing held now
+  await page.getByTestId('learn-open').click();
+  await expect(page.getByTestId('course-state')).toHaveText('Done');
+});

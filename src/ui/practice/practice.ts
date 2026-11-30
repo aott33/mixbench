@@ -1,7 +1,8 @@
 // Practice tab of the Learn panel: the scenario list, the picked scenario's brief and task, Start / Hint /
 // Stop, and the live check. The scenario runs through the controller (src/scenarios/controller.ts); the
 // engine bakes its faults. Only one thing runs at a time: the course controller ends its lesson while this
-// tab is shown and ends a practice scenario when the Course tab comes back.
+// tab is shown and ends a practice scenario when the Course tab comes back. Closing the Learn panel does not
+// stop a run: the check keeps going on the course timer.
 import './practice.css';
 import type { AppState } from '../../state/model';
 import type { Store } from '../../state/store';
@@ -45,19 +46,23 @@ export interface PracticeDeps {
   progress(): CourseProgress;
   /** The collapsed panel tab's Not yet / Done. */
   setTabState(done: boolean): void;
+  /** The running scenario passed (the controller toasts it while the panel is closed). */
+  onPass?(id: ScenarioId): void;
 }
 
 export interface PracticeApi {
   el: HTMLElement;
-  /** Called when the Practice tab shows or hides. Hiding stops a running practice scenario. */
+  /** Called when the Practice tab shows or hides. A running scenario keeps running while hidden. */
   setShown(shown: boolean): void;
-  /** Run the check now (the course timer calls this while the Practice tab shows). */
+  /** Run the check now (the course timer calls this while Practice is the panel's tab, open or closed). */
   evaluate(): void;
   select(id: ScenarioId): void;
   selected(): ScenarioId;
   start(): void;
   stop(): void;
   running(): boolean;
+  /** The running scenario has passed. */
+  passed(): boolean;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
@@ -242,11 +247,9 @@ export function createPractice(deps: PracticeDeps): PracticeApi {
     setShown(v) {
       if (v === shown) return;
       shown = v;
-      if (!v && running()) api.stop();
       if (v) render(true);
     },
     evaluate() {
-      if (!shown) return;
       const st = store.get();
       const id = runningId(st);
       if (id === null || id !== selectedId || runDone || status() !== 'ready') {
@@ -270,6 +273,7 @@ export function createPractice(deps: PracticeDeps): PracticeApi {
         } else {
           passedHere.add(id);
         }
+        deps.onPass?.(id);
       }
       render();
       paintHint();
@@ -301,16 +305,16 @@ export function createPractice(deps: PracticeDeps): PracticeApi {
       render(true);
     },
     running: () => running(),
+    passed: () => running() && runDone,
   };
 
   store.subscribe((st, prev) => {
-    if (!shown) return;
     if (!running(st) && running(prev)) {
       // Ended elsewhere (a new song, the target stem changed): the run is over.
       runDone = false;
       runCtx = null;
     }
-    render();
+    if (shown) render();
   });
   engine.onScenarioStatus?.(() => render());
 
