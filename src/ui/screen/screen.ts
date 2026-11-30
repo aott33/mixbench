@@ -16,6 +16,8 @@ import { createFxPage } from '../fx/fxpage';
 import { createScenesPage, sceneTitle, type ScenesController } from '../scenes/scenes';
 import { createSetupPage } from '../setup/setup';
 import { canExpandGraph } from '../viewmode';
+import { createButton } from '../widgets/button';
+import { libraryKindFor, openLibrary } from '../library/library';
 import { fmtDbSigned, fmtFreq, freqUnit } from './params';
 import './screen.css';
 
@@ -94,6 +96,16 @@ export function mountScreen(host: HTMLElement, ctx: UiContext, opts: ScreenOptio
       scenesBar.replaceChildren(fileName);
     }
   }
+  // Library key for when the knob panel (which holds it on the desk) is hidden by the docked Learn panel.
+  const libKey = createButton('Library', {
+    className: 'scr-lib',
+    onClick: () => {
+      const st = ctx.store.get();
+      openLibrary(ctx, libraryKindFor(st.ui.tab, st.ui.screen));
+    },
+  });
+  libKey.el.dataset['testid'] = 'screen-lib-key';
+  title.appendChild(libKey.el);
   const mixTab = el('div', 'scr-mix', title);
   const mixKind = el('span', 'scr-mix-kind', mixTab);
   mixKind.textContent = 'Main';

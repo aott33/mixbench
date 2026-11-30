@@ -79,8 +79,8 @@ test('no native tooltips on any page, dialog, pop-up or panel', async ({ page })
   await page.getByTestId('learn-open').click();
   await expect(page.getByTestId('course-close')).toBeVisible();
   expect(await tooltipCount(page), 'Learn panel').toBe(0);
-  // The knob panel's ? key: the floating panel covers the PEQ page's own.
-  await page.getByTestId('chan-panel').locator('.learn-key').click();
+  // The screen page's own ? key: from 1366 px the Learn panel docks beside the screen, not over it.
+  await page.locator('.region-screen .learn-key').first().click();
   await expect(page.getByTestId('learn-card')).toBeVisible();
   expect(await tooltipCount(page), 'Learn card').toBe(0);
   await page.keyboard.press('Escape');
@@ -170,7 +170,7 @@ test('every dialog, pop-up and panel header shares one pattern', async ({ page }
 
   await page.getByTestId('learn-open').click();
   await checkHeader(page, '[data-testid="course"]');
-  await page.getByTestId('chan-panel').locator('.learn-key').click();
+  await page.locator('.region-screen .learn-key').first().click();
   await checkHeader(page, '[data-testid="learn-card"]');
   await page.keyboard.press('Escape');
   // The panel stays open: the EQ panel and Main LR column underneath keep their layout.

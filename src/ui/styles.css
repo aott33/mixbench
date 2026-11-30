@@ -221,7 +221,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .region-eq { flex: 1 1 auto; min-height: 0; }
 /* Screen column: the touchscreen over the screen keys, with the rotary at the right end of the key row. */
 .region-screen-col { display: flex; flex-direction: column; gap: var(--gap); min-height: 0; min-width: 0; }
-.region-screen { flex: 1 1 auto; }
+.region-screen { flex: 1 1 auto; container: screen / inline-size; }
 .region-screen-foot { display: flex; align-items: stretch; gap: var(--gap); flex: none; min-height: 38px; }
 .region-screenkeys { flex: 1 1 auto; min-width: 0; }
 .region-rotary { flex: none; }
