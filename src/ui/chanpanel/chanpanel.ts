@@ -328,12 +328,12 @@ const LEFT = {
   w: 190,
   frame: 'M190 4 C 162 4, 150 10, 122 10 L 14 10 Q 2 10 2 22 L 2 232 L 80 328 Q 85 335 94 335 L 190 335',
   bridge: 'M60 38 C 57 64, 57 82, 60 106 C 63 130, 75 148, 82 170 C 89 192, 100 210, 106 232',
-  lines: ['M30 106 H 38', 'M51 170 H 60', 'M75 232 H 84', 'M108 288 L 115 275 Q 117 272 121 272 H 141 Q 145 272 147 275 L 154 288'],
+  lines: ['M30 106 H 38', 'M51 170 H 60', 'M75 232 H 84', 'M108 280 L 115 267 Q 117 264 121 264 H 141 Q 145 264 147 267 L 154 280'],
   // Library box and the Insert box with its notched corner.
   extra:
     '<rect class="kp-frame" x="142" y="16" width="45" height="50" rx="5"/>' +
     '<path class="kp-frame" d="M135 86 H 187 V 122 H 141 L 135 116 Z"/><path class="kp-fill" d="M135 116 L 141 122 H 135 Z"/>',
-  knobs: { gain: [60, 38], hpf: [60, 106], gate: [82, 170], comp: [106, 232], pan: [131, 302] },
+  knobs: { gain: [60, 38], hpf: [60, 106], gate: [82, 170], comp: [106, 232], pan: [131, 294] },
   keys: { hpf: [17, 106], gate: [38, 170], comp: [62, 232] },
 } as const;
 
@@ -421,13 +421,14 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const compPk = d.led(86, 262, 'Peak: compressor input reached -3 dBFS');
 
   // Pan: a small arch of three lights over the knob, L and R beside it.
-  const panL = d.led(123, 279, 'Panned left');
-  const panC = d.led(131, 279, 'Centred');
-  const panR = d.led(139, 279, 'Panned right');
-  d.text('cap', 'L', 104, 293, 'middle');
-  d.text('cap', 'R', 158, 293, 'middle');
-  const pan = d.knob(paramKnob(ctx, panDesc(sel), { size: PAN_KNOB_PX, onTouch: () => aim('pan') }), ...K.pan, PAN_KNOB_PX, [152, 325, 'l']);
-  d.text('name', 'Pan', 131, 334, 'middle');
+  const panL = d.led(123, 271, 'Panned left');
+  const panC = d.led(131, 271, 'Centred');
+  const panR = d.led(139, 271, 'Panned right');
+  d.text('cap', 'L', 104, 285, 'middle');
+  d.text('cap', 'R', 158, 285, 'middle');
+  const pan = d.knob(paramKnob(ctx, panDesc(sel), { size: PAN_KNOB_PX, onTouch: () => aim('pan') }), ...K.pan, PAN_KNOB_PX, [152, 316, 'l']);
+  // Kept clear of the frame's bottom edge (y 335).
+  d.text('name', 'Pan', 131, 325, 'middle');
 
   const knobs = [gain, hpf, gate, comp, pan];
   const keys = [hpfIn, gateIn, compIn];
