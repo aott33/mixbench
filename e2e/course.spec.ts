@@ -114,7 +114,7 @@ test('lesson 7 needs a song, then passes when the HPF is set on VOX 1', async ({
   await open(page);
   await page.keyboard.press('l');
   await page.evaluate(() => (window as unknown as Win).__mixbenchCourse.selectLesson('l2-hpf'));
-  await expect(page.getByTestId('course-lesson-title')).toHaveText('3. HPF on vocals');
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('4. HPF on vocals');
   await expect(page.getByTestId('course-missing')).toContainText('Load a song first.');
   await expect(page.getByTestId('course-test-signals')).toBeHidden();
   await page.getByTestId('course-songs').click();
@@ -214,7 +214,7 @@ test('lesson 4 heats one channel, restores it on leaving, and finishing level 1 
 
   // Leaving the lesson puts the gain back.
   await page.getByTestId('course-next').click();
-  await expect(page.getByTestId('course-lesson-title')).toHaveText('1. Set gain');
+  await expect(page.getByTestId('course-lesson-title')).toHaveText('1. Get a practice song');
   expect(await gains()).toEqual([0, 0, 0]);
 });
 

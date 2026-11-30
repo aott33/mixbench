@@ -3,14 +3,14 @@ import { applyPreset, BLANK_48, currentPresetId, presetMatches, presetMuteGroups
 import { defaultAppState, defaultChannel, NUM_CHANNELS } from '../../src/state/model';
 
 describe('WORSHIP_24 preset data', () => {
-  it('names 24 channels with short scribble-strip names and two mute groups (1-based)', () => {
+  it('names 24 channels with short scribble-strip names and three mute groups (1-based)', () => {
     expect(WORSHIP_24.channels).toHaveLength(24);
     expect(WORSHIP_24.channels.map((c) => c.ch)).toEqual(Array.from({ length: 24 }, (_, i) => i + 1));
     for (const c of WORSHIP_24.channels) {
       expect(c.name.length).toBeLessThanOrEqual(8);
       expect(c.color).toMatch(/^#[0-9a-f]{6}$/i);
     }
-    expect(WORSHIP_24.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND']);
+    expect(WORSHIP_24.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND', 'FX']);
     expect(WORSHIP_24.muteGroups[0]!.channels).toEqual([16, 17, 18, 19, 20, 21]);
   });
 });
@@ -44,6 +44,7 @@ describe('applyPreset', () => {
     expect(st.mix.muteGroups).toEqual([
       { name: 'VOX', channels: [15, 16, 17, 18, 19, 20], on: false },
       { name: 'BAND', channels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], on: false },
+      { name: 'FX', channels: [21], on: false },
     ]);
   });
 

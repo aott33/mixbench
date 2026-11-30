@@ -68,6 +68,7 @@ test('the desk starts as the worship-band preset with VOX and BAND soft keys', a
   expect(st.mix.muteGroups).toEqual([
     { name: 'VOX', channels: [15, 16, 17, 18, 19, 20], on: false },
     { name: 'BAND', channels: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], on: false },
+    { name: 'FX', channels: [21], on: false },
   ]);
   await expect(page.locator('.strip[data-strip="0"] .strip-name')).toHaveText('Kick');
   await expect(page.locator('.strip[data-strip="15"] .strip-name')).toHaveText('VOX 1');
@@ -77,7 +78,7 @@ test('the desk starts as the worship-band preset with VOX and BAND soft keys', a
   expect(await color(0)).not.toBe(await color(15));
   // Soft keys: PFL Clear, one key per group, TAP / REC disabled with a tooltip.
   const soft = page.getByTestId('softkeys');
-  await expect(soft.locator('.softkey-group')).toHaveText(['VOX', 'BAND']);
+  await expect(soft.locator('.softkey-group')).toHaveText(['VOX', 'BAND', 'FX']);
   await expect(soft.getByTestId('softkey-tap')).toBeDisabled();
   await expect(soft.getByTestId('softkey-rec')).toBeDisabled();
   await expect(soft.getByTestId('softkey-rec')).toHaveAttribute('title', /not in Mixbench yet/);
@@ -360,40 +361,40 @@ test('mute-group editor: add, name, tick channels, remove (each an undo step); d
   await page.getByTestId('edit-mute-groups').click();
   const dlg = page.getByTestId('mutegroup-editor');
   await expect(dlg).toBeVisible();
-  await expect(dlg.locator('.mg-group')).toHaveCount(2);
+  await expect(dlg.locator('.mg-group')).toHaveCount(3);
   await expect(dlg.locator('.mg-group[data-group="0"] .mg-name')).toHaveValue('VOX');
   await expect(dlg.locator('.mg-group[data-group="0"] .mg-ch input:checked')).toHaveCount(6);
   await expect(dlg.locator('.mg-group[data-group="0"] .mg-channels')).toContainText('VOX 1');
 
   await page.getByTestId('mg-add').click();
-  await expect(dlg.locator('.mg-group')).toHaveCount(3);
-  const g3 = dlg.locator('.mg-group[data-group="2"]');
-  await g3.locator('.mg-name').fill('FX');
+  await expect(dlg.locator('.mg-group')).toHaveCount(4);
+  const g3 = dlg.locator('.mg-group[data-group="3"]');
+  await g3.locator('.mg-name').fill('KEYS');
   await g3.locator('.mg-name').press('Enter');
-  await expect.poll(async () => (await state(page)).mix.muteGroups[2]!.name).toBe('FX');
+  await expect.poll(async () => (await state(page)).mix.muteGroups[3]!.name).toBe('KEYS');
   await g3.locator('.mg-ch input[data-channel="22"]').check();
   await g3.locator('.mg-ch input[data-channel="23"]').check();
-  await expect.poll(async () => (await state(page)).mix.muteGroups[2]!.channels).toEqual([22, 23]);
-  await expect(page.getByTestId('softkeys').locator('.softkey-group')).toHaveText(['VOX', 'BAND', 'FX']);
-  await dlg.locator('.mg-group[data-group="2"] .mg-ch input[data-channel="22"]').uncheck();
-  await expect.poll(async () => (await state(page)).mix.muteGroups[2]!.channels).toEqual([23]);
+  await expect.poll(async () => (await state(page)).mix.muteGroups[3]!.channels).toEqual([22, 23]);
+  await expect(page.getByTestId('softkeys').locator('.softkey-group')).toHaveText(['VOX', 'BAND', 'FX', 'KEYS']);
+  await dlg.locator('.mg-group[data-group="3"] .mg-ch input[data-channel="22"]').uncheck();
+  await expect.poll(async () => (await state(page)).mix.muteGroups[3]!.channels).toEqual([23]);
   // The group's own key in the dialog mutes it; the soft key follows.
-  await dlg.locator('.mg-group[data-group="2"] .mg-on').click();
-  await expect(page.getByTestId('softkeys').locator('.softkey-group[data-group="2"]')).toHaveAttribute('aria-pressed', 'true');
+  await dlg.locator('.mg-group[data-group="3"] .mg-on').click();
+  await expect(page.getByTestId('softkeys').locator('.softkey-group[data-group="3"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.strip[data-channel="23"] .strip-mute')).toHaveClass(/is-group-muted/);
   await dlg.locator('.mg-group[data-group="1"] .mg-remove').click();
-  await expect(dlg.locator('.mg-group')).toHaveCount(2);
-  await expect(page.getByTestId('softkeys').locator('.softkey-group')).toHaveText(['VOX', 'FX']);
+  await expect(dlg.locator('.mg-group')).toHaveCount(3);
+  await expect(page.getByTestId('softkeys').locator('.softkey-group')).toHaveText(['VOX', 'FX', 'KEYS']);
   // Up to 8 groups.
-  for (let i = 0; i < 6; i++) await page.getByTestId('mg-add').click();
+  for (let i = 0; i < 5; i++) await page.getByTestId('mg-add').click();
   await expect(dlg.locator('.mg-group')).toHaveCount(8);
   await expect(page.getByTestId('mg-add')).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dlg).toHaveCount(0);
-  // Each edit was an undo step: undo the six adds, the remove, the mute...
-  for (let i = 0; i < 8; i++) await page.keyboard.press('Control+z');
-  await expect.poll(async () => (await state(page)).mix.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND', 'FX']);
-  expect((await state(page)).mix.muteGroups[2]!.channels).toEqual([23]);
+  // Each edit was an undo step: undo the five adds, the remove, the mute...
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await state(page)).mix.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND', 'FX', 'KEYS']);
+  expect((await state(page)).mix.muteGroups[3]!.channels).toEqual([23]);
 
   // Switching the desk preset with no stems loaded applies at once and is undoable.
   await page.getByTestId('more-menu').click();
@@ -406,7 +407,7 @@ test('mute-group editor: add, name, tick channels, remove (each an undo step); d
   await expect(page.getByTestId('preset-blank-48')).toHaveClass(/is-current/);
   await page.getByTestId('preset-worship-24').click();
   await expect.poll(async () => (await ch(page, 0)).name).toBe('Kick');
-  expect((await state(page)).mix.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND']);
+  expect((await state(page)).mix.muteGroups.map((g) => g.name)).toEqual(['VOX', 'BAND', 'FX']);
 });
 
 for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {

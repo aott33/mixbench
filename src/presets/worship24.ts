@@ -52,5 +52,7 @@ export const WORSHIP_24: DeskPreset = {
   muteGroups: [
     { name: 'VOX', channels: [16, 17, 18, 19, 20, 21] },
     { name: 'BAND', channels: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] },
+    // Mixbench has no FX returns yet; the vocal reverb send channel stands in.
+    { name: 'FX', channels: [22] },
   ],
 };
