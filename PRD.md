@@ -41,7 +41,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 5. I set a vocal compressor and watch the gain reduction meter and transfer curve respond.
 6. I save my settings for a lead vocalist to the channel library and recall them on a different channel. Preamp recall is optional and off by default, like the console's whole-channel library (Preamp, Name and Colour are optional recall items).
 7. I save and recall scenes for a whole setup.
-8. I load a practice scenario ("Boomy room", "Hot gains", "Lead vocal buried") and fix it, with hints and a check button.
+8. I load a practice scenario ("Boomy room", "Inputs too hot", "Vocal gets lost") and fix it, with hints and a check button.
 9. I can A/B: bypass any processing block, or the whole channel, instantly.
 10. I can solo (PAFL) a channel to hear it alone.
 11. As a new tech, I can open a short explanation of any block (preamp, HPF, gate, PEQ, compressor, fader, PAFL, Main LR) that tells me what it is, why it's there, and what each control does, and I can follow guided tutorials that walk me through it on real audio.

@@ -161,12 +161,16 @@ interface Scenario {
 }
 ```
 
+Scenarios describe the sound and the mix, never the singer or player: people may practise on their own team's recordings.
+
 v1 scenarios:
-1. **Hot gains:** preamp gains raised 12 to 18 dB, faders pulled way down. Pass when inputs peak in range and faders sit within -10 to +5 dB.
-2. **Boomy bass:** room preset adds resonant low-mid build-up and bass channel has a low-mid boost. Pass when bass 100 to 250 Hz energy is reduced and non-bass channels have HPF engaged.
-3. **Buried lead vocal:** dynamic vocal with no compression. Pass when vocal comp shows 3 to 8 dB GR on loud phrases and vocal sits above the band.
-4. **HPF too high:** vocal HPF at 250 Hz, sounds thin. Pass when HPF is 70 to 150 Hz.
-5. **Harsh singer:** 2.5 to 4 kHz peak. Pass when an HM cut is applied in that range.
+1. **Inputs too hot:** preamp gains raised 12 to 18 dB, faders pulled way down. Pass when no channel hits Pk, input peaks sit at 0 to +12 and faders sit within -10 to +5 dB.
+2. **Boomy room:** the room preset adds a low-mid build-up and the bass has a low-mid boost. Pass when the bass is cut at least 3 dB somewhere in 100 to 250 Hz and non-bass channels have the HPF in.
+3. **Vocal gets lost:** a dynamic vocal with no compression, low against the band in loud parts. Pass when the VOX 1 comp shows 3 to 8 dB GR on loud phrases and the vocal sits above the band.
+4. **Vocal sounds thin:** vocal HPF at 250 Hz. Pass when the HPF is 70 to 150 Hz.
+5. **Edgy loud notes:** a 2.5 to 4 kHz peak on loud phrases. Pass when a narrow HM cut of at least 2 dB sits in that range.
+6. **Quiet intro:** the vocal is clear in full sections but hard to hear in soft ones. Pass when the comp evens it out (GR on loud phrases, make-up Gain added) and soft phrases reach a usable level against the band.
+7. **Bright high voice:** upper mids and highs a little bright on a higher voice. Pass when an HM or HF cut of 2 to 4 dB sits in 4 to 8 kHz (bell or shelf) with no cut below 2 kHz.
 
 Room simulation: a chain of peaking biquads (and optional short ConvolverNode with a generated impulse) after Main LR, enabled only in scenarios, with a visible "Room sim ON" badge.
 
