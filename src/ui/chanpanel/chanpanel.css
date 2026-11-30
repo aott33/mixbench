@@ -79,6 +79,17 @@
   cursor: default;
   opacity: 0.7;
 }
+.kp-insert-led {
+  position: absolute;
+  right: calc(5px * var(--s));
+  top: 50%;
+  width: calc(6px * var(--s));
+  height: calc(6px * var(--s));
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: #2a2f37;
+  border: 1px solid #14171b;
+}
 
 /* Lamps */
 .cp-led {

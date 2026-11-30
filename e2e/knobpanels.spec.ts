@@ -65,14 +65,20 @@ for (const size of [
     expect(pan.width).toBeLessThan(diameters[0]!);
     expect(pan.cy).toBeGreaterThan(lk[3]!.bottom);
 
-    // In keys: one size, each to the left of its knob and on its centre line.
+    // In keys: one size, each to the left of its knob and on its centre line; the PEQ In
+    // key sits between Width and Freq, as on the desk.
     const keyW: number[] = [];
     for (const [key, k] of IN_KEYS) {
       const kb = await box(page.locator(`.cp-key[data-param="${key}"]`));
       const knb = await box(knob(page, k));
       keyW.push(kb.width);
       expect(kb.right, `${key} left of its knob`).toBeLessThanOrEqual(knb.x);
-      expect(Math.abs(kb.cy - knb.cy), `${key} on the knob's centre line`).toBeLessThanOrEqual(1.5);
+      if (key === 'peq.on') {
+        expect(kb.cy, 'PEQ In below Width').toBeGreaterThan(rk[0]!.cy);
+        expect(kb.cy, 'PEQ In above Freq').toBeLessThan(rk[1]!.cy);
+      } else {
+        expect(Math.abs(kb.cy - knb.cy), `${key} on the knob's centre line`).toBeLessThanOrEqual(1.5);
+      }
     }
     expect(Math.max(...keyW) - Math.min(...keyW)).toBeLessThanOrEqual(1);
 
@@ -106,19 +112,19 @@ for (const size of [
     expect(bb[3]!.cx).toBeLessThan(bb[2]!.cx);
     expect(Math.abs(bb[0]!.cx - bb[2]!.cx)).toBeLessThanOrEqual(3);
 
-    // Lit colours as on the desk: In keys green, the selected band amber.
+    // Lit colours as on the desk: In keys green, the selected band amber (polled: keys fade in over 60 ms).
     const hpfIn = page.locator('.cp-key[data-param="hpf.on"]');
     await hpfIn.click();
     await expect(hpfIn).toHaveAttribute('aria-pressed', 'true');
-    expect(await bg(hpfIn)).toBe('rgb(70, 167, 88)');
+    await expect.poll(() => bg(hpfIn)).toBe('rgb(70, 167, 88)');
     await expect(page.locator('.cp-key[data-param="peq.on"]')).toHaveAttribute('aria-pressed', 'true');
-    expect(await bg(page.locator('.cp-key[data-param="peq.on"]'))).toBe('rgb(70, 167, 88)');
+    await expect.poll(() => bg(page.locator('.cp-key[data-param="peq.on"]'))).toBe('rgb(70, 167, 88)');
     await expect(bands.nth(2)).toHaveAttribute('aria-pressed', 'true'); // LM: the starting band
-    expect(await bg(bands.nth(2))).toBe('rgb(242, 165, 65)');
-    expect(await bg(bands.nth(0))).not.toBe('rgb(242, 165, 65)');
+    await expect.poll(() => bg(bands.nth(2))).toBe('rgb(242, 165, 65)');
+    await expect.poll(() => bg(bands.nth(0))).not.toBe('rgb(242, 165, 65)');
     await bands.nth(0).click();
-    expect(await bg(bands.nth(0))).toBe('rgb(242, 165, 65)');
-    expect(await bg(bands.nth(2))).not.toBe('rgb(242, 165, 65)');
+    await expect.poll(() => bg(bands.nth(0))).toBe('rgb(242, 165, 65)');
+    await expect.poll(() => bg(bands.nth(2))).not.toBe('rgb(242, 165, 65)');
     await expect(knob(page, 'peq.3.freq')).toHaveCount(1);
 
     // Nothing overlaps: keys, knobs, lamps and every piece of text, in both panels.

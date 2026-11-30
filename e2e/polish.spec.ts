@@ -190,12 +190,14 @@ test('PEQ knob panel: band keys one width in a column at the right, inside the p
   await expect(keys).toHaveCount(4);
   await expect(keys.first()).toHaveAttribute('aria-label', 'HF band');
   const widths: number[] = [];
-  const knob = await box(panel.locator('.knob canvas').first());
+  const knobs = [];
+  for (let i = 0; i < 3; i++) knobs.push(await box(panel.locator('.knob canvas').nth(i)));
   for (let i = 0; i < 4; i++) {
     const b = await box(keys.nth(i));
     widths.push(b.width);
     expect(b.right, `band key ${i} inside the panel`).toBeLessThanOrEqual(p.right);
-    expect(b.x, `band key ${i} clear of the knobs`).toBeGreaterThanOrEqual(knob.right + 6);
+    // Clear of every knob it shares a row with.
+    for (const k of knobs) if (k.y < b.bottom && b.y < k.bottom) expect(b.x, `band key ${i} clear of the knobs`).toBeGreaterThanOrEqual(k.right + 6);
   }
   expect(Math.max(...widths) - Math.min(...widths), 'band key widths').toBeLessThanOrEqual(1);
   // The ? key sits in the bottom-left corner, clear of the border.

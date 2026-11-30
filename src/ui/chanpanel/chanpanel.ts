@@ -376,9 +376,8 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   insert.className = 'kp-insert';
   insert.setAttribute('aria-disabled', 'true');
   insert.setAttribute('aria-label', 'Insert (not in Mixbench yet)');
-  insert.innerHTML = '<span>Insert</span><span>Active</span>';
+  insert.innerHTML = '<span>Insert</span><span>Active</span><i class="kp-insert-led"></i>';
   d.add(insert, 135, 86, 'start', 52, 36);
-  d.led(180, 104, 'Insert active (not in Mixbench yet)');
 
   // One ? key for the panel: it explains the block the knobs are on (the screen's
   // tab, or the row last touched), so Pan is reachable too.
