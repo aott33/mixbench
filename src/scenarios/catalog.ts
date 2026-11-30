@@ -1,6 +1,6 @@
 // Practice scenarios as data: the text the tech sees, and the hidden faults and room each one loads.
 // Text describes the sound, never the person. Checks live in checks.ts.
-import type { FaultSpec, RoomPreset, ScenarioId } from './types';
+import type { FaultSpec, Level4ScenarioId, RoomPreset, ScenarioId } from './types';
 
 export interface ScenarioText {
   id: ScenarioId;
@@ -126,6 +126,16 @@ export const BOOMY_ROOM: RoomPreset = {
   wet: 0.12,
 };
 
+/** Room for Ringing room: hard and live, a little bright, more tail. The ring itself is baked into the vocal. */
+export const LIVE_ROOM: RoomPreset = {
+  bands: [
+    { freq: 250, q: 1, gainDb: 0 },
+    { freq: 1000, q: 1, gainDb: 0 },
+    { freq: 3000, q: 0.7, gainDb: 2 },
+  ],
+  wet: 0.25,
+};
+
 /** Small deterministic generator so a seed always gives the same fault. */
 function rng(seed: number): () => number {
   let s = seed >>> 0 || 1;
@@ -135,12 +145,28 @@ function rng(seed: number): () => number {
   };
 }
 
-/** Hidden faults for a scenario. Values never appear in the UI. */
-export function scenarioFaults(id: ScenarioId, seed: number): FaultSpec[] {
+/** Other stems a scenario's faults read, found on the desk by the caller (null: not on this desk). */
+export interface FaultStems {
+  /** The Kick channel's stem, for the snare spill. */
+  kickStemId?: string | null;
+}
+
+/** Kick spill into the snare mic: low-passed, 2 ms late, level set by the engine from a hit analysis. */
+export function snareSpillFault(kickStemId: string): FaultSpec {
+  return { kind: 'spill', fromStemId: kickStemId, lpfHz: 1500, delayMs: 2 };
+}
+
+/** The boomy low-mid peak on the bass (Boomy room, Problem song, the run-through). */
+function boomyPeak(r: () => number): FaultSpec {
+  return { kind: 'peak', freq: Math.round(125 + r() * 75), q: 1.4, gainDb: 6 };
+}
+
+/** Hidden faults on the scenario's target. Values never appear in the UI. */
+export function scenarioFaults(id: ScenarioId | Level4ScenarioId, seed: number, stems: FaultStems = {}): FaultSpec[] {
   const r = rng(seed);
   switch (id) {
     case 'boomy-room':
-      return [{ kind: 'peak', freq: Math.round(125 + r() * 75), q: 1.4, gainDb: 6 }];
+      return [boomyPeak(r)];
     case 'vocal-lost':
       return [{ kind: 'loud-expand', ratio: 1.6, loudCutDb: 4 }];
     case 'edgy-notes':
@@ -149,12 +175,61 @@ export function scenarioFaults(id: ScenarioId, seed: number): FaultSpec[] {
       return [{ kind: 'soft-dip', dipDb: 10 }];
     case 'bright-vocal':
       return [{ kind: 'shelf', freq: 5000, gainDb: 3.5 }];
+    case 'muddy-vocal':
+      return [
+        { kind: 'peak', freq: Math.round(250 * 2 ** (r() * 0.85)), q: 1.4, gainDb: 6 }, // 250..450 Hz
+        { kind: 'shelf', freq: 2500, gainDb: -4 },
+      ];
+    case 'snare-spill':
+      return stems.kickStemId ? [snareSpillFault(stems.kickStemId)] : [];
+    case 'ringing-room':
+      return [{ kind: 'ring', freq: Math.round(500 * 2 ** (r() * 2)), q: 30, gainDb: 9, decayS: 0.6 }]; // 500 Hz..2 kHz
     case 'hot-inputs':
     case 'thin-vocal':
+    case 'problem-song': // the bass fault is in scenarioExtraFaults
+    case 'quick-fixes':
       return []; // visible setup only (see setups in checks.ts)
   }
 }
 
-export function scenarioRoom(id: ScenarioId): RoomPreset | null {
-  return id === 'boomy-room' ? BOOMY_ROOM : null;
+/** Faults a scenario puts on a channel other than its target; the caller pins the channel and stem. */
+export interface ExtraFaultPreset {
+  needs: 'bass' | 'vocal';
+  faults: FaultSpec[];
+}
+
+/** Faults on channels other than the target (ScenarioState.extraFaults once resolved). */
+export function scenarioExtraFaults(id: ScenarioId | Level4ScenarioId, seed: number): ExtraFaultPreset[] {
+  if (id !== 'problem-song') return [];
+  const r = rng(seed ^ 0x5bd1e995);
+  return [{ needs: 'bass', faults: [boomyPeak(r)] }];
+}
+
+/** A mid-song fault starts at least this far from either end of the song. */
+export const MID_SONG_MARGIN_S = 5;
+
+/** Song position where a mid-song fault starts: 40 % in, at least 5 s from either end. */
+export function midSongFromS(duration: number): number {
+  const hi = Math.max(MID_SONG_MARGIN_S, duration - MID_SONG_MARGIN_S);
+  return Math.min(Math.max(Math.round(0.4 * duration), MID_SONG_MARGIN_S), hi);
+}
+
+/**
+ * The Sunday run-through's Song 1 fault (Level 5): an edgy lead vocal or a boomy bass, picked by seed from
+ * what the desk has, starting at midSongFromS(duration). Null when the desk has neither.
+ */
+export function runThroughFault(seed: number, duration: number, has: { vocal: boolean; bass: boolean }): ExtraFaultPreset | null {
+  const r = rng(seed);
+  r(); // the first draw barely moves between nearby seeds
+  const vocal = has.vocal && (!has.bass || r() < 0.5);
+  if (!vocal && !has.bass) return null;
+  const fromS = midSongFromS(duration);
+  if (vocal) return { needs: 'vocal', faults: [{ kind: 'dyn-peak', freq: Math.round(2600 + r() * 1300), q: 4, maxGainDb: 7, fromS }] };
+  return { needs: 'bass', faults: [{ ...boomyPeak(r), fromS }] };
+}
+
+export function scenarioRoom(id: ScenarioId | Level4ScenarioId): RoomPreset | null {
+  if (id === 'boomy-room') return BOOMY_ROOM;
+  if (id === 'ringing-room') return LIVE_ROOM;
+  return null;
 }

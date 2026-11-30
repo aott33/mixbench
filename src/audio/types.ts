@@ -1,6 +1,7 @@
 // Contract between the audio engine, worklets and UI. The UI never touches AudioNodes.
 import type { CompState, GateState } from '../state/model';
-import type { PhraseMap, ScenarioStatus } from '../scenarios/types';
+import type { GateHitMap, GateSimResult, PhraseMap, ScenarioStatus } from '../scenarios/types';
+import type { GateSimSettings } from './scenario/gatesim';
 
 // ---- Worklet protocol -------------------------------------------------------
 
@@ -136,6 +137,17 @@ export interface EngineApi {
    * at 0 dB, trim and pad off. Null for an unknown stem.
    */
   inputPeakAtUnityDb?(stemId: string): number | null;
+  /**
+   * Snare and kick-only hits of the current scenario's spilled target (from the clean stems), the section
+   * the gate simulation uses and the spill level baked. Null with no spill fault on the target, or not ready.
+   */
+  scenarioGateHits?(): GateHitMap | null;
+  /**
+   * Run the spilled target stem through `settings` (the target channel's Preamp, HPF and Gate, e.g. the
+   * ChannelState itself) with the real gate kernel over the hit map's section. Takes a few tens of ms;
+   * the last result is cached per settings, so calling it every check tick is fine. Null as scenarioGateHits.
+   */
+  scenarioGateSim?(settings: GateSimSettings): GateSimResult | null;
   /** True while a scenario room preset is colouring Main LR (not PAFL). */
   readonly roomActive?: boolean;
 }

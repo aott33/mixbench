@@ -694,3 +694,318 @@ export async function runSidechainChecks(): Promise<Record<string, number>> {
 }
 
 window.runSidechainChecks = runSidechainChecks;
+
+// ---- Level 4 and 5 faults: spill, ring, fromS, extraFaults, live room (e2e/levels-dsp.spec.ts) ----------
+
+import { analyseHits, splitHits } from '../src/audio/scenario/analyse';
+import { gateHitMap, simulateGate, spillPeaksDb } from '../src/audio/scenario/gatesim';
+import { LIVE_ROOM } from '../src/scenarios/catalog';
+import { drumSong, spillMix } from './drums';
+
+declare global {
+  interface Window {
+    runLevelChecks(): Promise<Record<string, number | boolean>>;
+  }
+}
+
+function bufOf(d: Float32Array, sr = SR): AudioBuffer {
+  const b = new AudioBuffer({ length: d.length, numberOfChannels: 1, sampleRate: sr });
+  b.copyToChannel(Float32Array.from(d), 0);
+  return b;
+}
+
+const NO_MAP = { duration: 0, phrases: [], loud: [], soft: [] };
+
+/** Level (dB) of a mono buffer in 10 ms RMS windows. */
+function envDb(d: Float32Array, winS = 0.01): Float64Array {
+  const w = Math.round(winS * SR);
+  const n = Math.floor(d.length / w);
+  const out = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    let ss = 0;
+    for (let i = k * w; i < (k + 1) * w; i++) ss += d[i]! * d[i]!;
+    out[k] = 10 * Math.log10(ss / w + 1e-30);
+  }
+  return out;
+}
+
+const median = (xs: number[]): number => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s.length ? s[Math.floor(s.length / 2)]! : NaN;
+};
+
+const scaledSine = (f: number, seconds: number, amp: number): Float32Array => sine(SR, f, seconds).map((v) => v * amp);
+
+async function spillChecks(r: Record<string, number | boolean>): Promise<void> {
+  const song = drumSong(40);
+  const clean = bufOf(song.snare);
+  const kick = bufOf(song.kick);
+  const gainDb = -9;
+  const sources = { stem: (id: string) => (id === 'kick' ? kick : null) };
+  const baked = await bakeFaults(clean, [{ kind: 'spill', fromStemId: 'kick', gainDb, lpfHz: 1500, delayMs: 2 }], NO_MAP, sources);
+  // The spill alone (baked minus clean), peak at each kick-only hit, against the low-passed kick's own peak.
+  const b = baked.getChannelData(0);
+  const res = new Float32Array(baked.length);
+  for (let i = 0; i < res.length; i++) res[i] = b[i]! - song.snare[i]!;
+  const sp = splitHits(analyseHits(clean), analyseHits(kick));
+  const resPk = spillPeaksDb({ sampleRate: SR, length: res.length, numberOfChannels: 1, getChannelData: () => res }, sp.kickOnly, 20000, 2);
+  const rawPk = spillPeaksDb(kick, sp.kickOnly, 1500, 2);
+  r.spillLevelErrDb = median(resPk.map((p, i) => p - rawPk[i]! - gainDb));
+  // The baked buffer matches the JS reference mix (same filter, gain, delay).
+  const js = spillMix(song, gainDb);
+  let errSs = 0;
+  let refSs = 0;
+  for (let i = 0; i < js.length; i++) {
+    errSs += (b[i]! - js[i]!) ** 2;
+    refSs += res[i]! ** 2;
+  }
+  r.spillVsJsDb = 10 * Math.log10(errSs / refSs + 1e-30);
+  // Without a source stem the spill is skipped.
+  const none = (await bakeFaults(clean, [{ kind: 'spill', fromStemId: 'x', gainDb, lpfHz: 1500, delayMs: 2 }], NO_MAP)).getChannelData(0);
+  let noneDiff = 0;
+  for (let i = 0; i < none.length; i++) noneDiff = Math.max(noneDiff, Math.abs(none[i]! - song.snare[i]!));
+  r.spillNoSourceMaxDiff = noneDiff;
+
+  // Auto level, then the gate on the baked stem: Threshold alone never passes, SC HPF 400 Hz does.
+  const map = gateHitMap(clean, kick, { lpfHz: 1500, delayMs: 2 });
+  r.spillAutoGainDb = map.spillGainDb;
+  const auto = await bakeFaults(clean, [{ kind: 'spill', fromStemId: 'kick', gainDb: map.spillGainDb, lpfHz: 1500, delayMs: 2 }], NO_MAP, sources);
+  const pass = (thr: number, sc: number | null): boolean => {
+    const ch = defaultChannel(1);
+    ch.gate = { ...ch.gate, on: true, thresholdDb: thr, depthDb: 40, holdMs: 100, releaseMs: 150, scHpfOn: sc !== null, scHpfFreq: sc ?? 120 };
+    const s = simulateGate(auto, ch, map);
+    return s.kickOpenShare <= 0.1 && s.snareOpenShare >= 0.9 && s.tailOk;
+  };
+  let noSc = 0;
+  let withSc = 0;
+  for (let thr = -30; thr <= 18; thr += 2) {
+    if (pass(thr, null)) noSc++;
+    if (pass(thr, 400)) withSc++;
+  }
+  r.gateThresholdOnlyPasses = noSc;
+  r.gateScHpfPasses = withSc;
+}
+
+/** Steady-state change (dB) of a sine at f through `faults` (last second of 3 s). */
+async function steadyChange(f: number, faults: FaultSpec[], seconds = 3): Promise<number> {
+  const d = scaledSine(f, seconds, 0.1);
+  const out = await bakeFaults(bufOf(d), faults, NO_MAP);
+  return rmsDbRange(out.getChannelData(0), seconds - 1, seconds) - rmsDbRange(d, seconds - 1, seconds);
+}
+
+async function ringChecks(r: Record<string, number | boolean>): Promise<void> {
+  const f0 = 1000;
+  const ring: FaultSpec = { kind: 'ring', freq: f0, q: 30, gainDb: 9, decayS: 0.6 };
+  r.ringAtF0Db = await steadyChange(f0, [ring]);
+  r.ringThirdOctDb = await steadyChange(f0 * 2 ** (1 / 3), [ring]);
+  r.ringOctUpDb = await steadyChange(f0 * 2, [ring]);
+  r.ringOctDownDb = await steadyChange(f0 / 2, [ring]);
+  r.ring707AtF0Db = await steadyChange(707, [{ ...ring, freq: 707 }]);
+  r.ring1900AtF0Db = await steadyChange(1900, [{ ...ring, freq: 1900 }]);
+  // Decay: a 2 s tone at f0 then silence; RT60 from the -5 to -35 dB slope of the tail.
+  const rt60 = async (f: number): Promise<number> => {
+    const tone = sine(SR, f, 4).map((v, i) => (i < 2 * SR ? v * 0.1 : 0));
+    const out = await bakeFaults(bufOf(tone), [{ ...ring, freq: f }], NO_MAP);
+    const env = envDb(out.getChannelData(0));
+    const k0 = Math.round(2 / 0.01) + 1;
+    const l0 = env[k0]!;
+    let k5 = -1;
+    let k35 = -1;
+    for (let k = k0; k < env.length; k++) {
+      if (k5 < 0 && env[k]! <= l0 - 5) k5 = k;
+      if (k35 < 0 && env[k]! <= l0 - 35) k35 = k;
+    }
+    return k5 > 0 && k35 > 0 ? 2 * (k35 - k5) * 0.01 : -1;
+  };
+  r.ringRt60S = await rt60(f0);
+  r.ringRt60S500 = await rt60(500);
+  r.ringRt60S2000 = await rt60(2000);
+  // From a song position: flat before, +9 after.
+  const d = scaledSine(f0, 8, 0.1);
+  const timed = (await bakeFaults(bufOf(d), [{ ...ring, fromS: 4 }], NO_MAP)).getChannelData(0);
+  r.ringFromBeforeDb = rmsDbRange(timed, 2.5, 3.9) - rmsDbRange(d, 2.5, 3.9);
+  r.ringFromAfterDb = rmsDbRange(timed, 7, 8) - rmsDbRange(d, 7, 8);
+}
+
+async function fromChecks(r: Record<string, number | boolean>): Promise<void> {
+  // A static +6 dB peak at 3 kHz from 4 s on a steady 3 kHz tone.
+  const d = scaledSine(3000, 10, 0.1);
+  const out = (await bakeFaults(bufOf(d), [{ kind: 'peak', freq: 3000, q: 4, gainDb: 6, fromS: 4 }], NO_MAP)).getChannelData(0);
+  r.fromBeforeMaxAbsDb = Math.max(...[0.5, 1.5, 2.5, 3.4].map((t) => Math.abs(rmsDbRange(out, t, t + 0.5) - rmsDbRange(d, t, t + 0.5))));
+  r.fromAfterDb = rmsDbRange(out, 6, 9) - rmsDbRange(d, 6, 9);
+  r.fromMidRampDb = rmsDbRange(out, 4.45, 4.55) - rmsDbRange(d, 4.45, 4.55);
+  // Through the ramp: level rises in small 10 ms steps and never falls back.
+  const e = envDb(out);
+  let maxStep = 0;
+  let falls = 0;
+  for (let k = Math.round(3.9 / 0.01); k < Math.round(5.1 / 0.01); k++) {
+    const step = e[k + 1]! - e[k]!;
+    maxStep = Math.max(maxStep, Math.abs(step));
+    if (step < -0.05) falls++;
+  }
+  r.fromRampMaxStepDb = maxStep;
+  r.fromRampFalls = falls;
+  // Sample to sample: no jump bigger than the tone's own slope at the full level.
+  let maxDiff = 0;
+  for (let i = Math.round(3.9 * SR); i < Math.round(5.1 * SR); i++) maxDiff = Math.max(maxDiff, Math.abs(out[i]! - out[i - 1]!));
+  let maxDiffAfter = 0;
+  for (let i = Math.round(7 * SR); i < Math.round(8 * SR); i++) maxDiffAfter = Math.max(maxDiffAfter, Math.abs(out[i]! - out[i - 1]!));
+  r.fromRampClickRatio = maxDiff / maxDiffAfter;
+
+  // N4: a dyn-peak from 6 s on the bursts: the loud burst before is clean, the one after has the boost.
+  const dyn = await bakeChange(3000, [{ kind: 'dyn-peak', freq: 3000, q: 4, maxGainDb: 7, fromS: 6 }]);
+  r.fromDynLoudBeforeDb = dyn[1]!;
+  r.fromDynLoudAfterDb = dyn[3]!;
+  r.fromDynSoftMaxAbsDb = Math.max(Math.abs(dyn[0]!), Math.abs(dyn[2]!), Math.abs(dyn[4]!));
+  // Soft dip from 5.5 s: the intro is no longer dipped, the picked phrase after is.
+  const dip = await bakeChange(440, [{ kind: 'soft-dip', dipDb: 10, fromS: 5 }]);
+  r.fromDipIntroDb = dip[0]!;
+  r.fromDipLaterDb = dip[2]!;
+}
+
+const sleepMs = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+
+async function engineExtraFaults(r: Record<string, number | boolean>): Promise<void> {
+  const store = new Store();
+  const engine = new Engine(store);
+  await engine.start();
+  const [vox, bs] = await engine.loadFiles([wavOf('Lead Vox.wav', burstBuffer(440).getChannelData(0)), wavOf('Bass.wav', scaledSine(160, 6, 0.3))]);
+  if (!vox || !bs) throw new Error('stems did not load');
+  store.update((d) => {
+    for (const [i, id] of [[3, vox.id], [5, bs.id]] as const) {
+      const ch = d.mix.channels[i]!;
+      ch.source = 'stem';
+      ch.stemId = id;
+      ch.fader = 0.75;
+    }
+    d.transport.playing = true;
+  });
+  const stems = (engine as unknown as { stems: Map<string, { buffer: AudioBuffer; faulted: AudioBuffer | null }> }).stems;
+  const waitReady = async (): Promise<void> => {
+    for (let i = 0; i < 100 && engine.scenarioStatus === 'preparing'; i++) await sleepMs(50);
+  };
+  const bass160 = 'peak' as const;
+  store.update((d) => {
+    d.scenario = {
+      id: 'vocal-lost', origin: 'practice', target: 3, stemId: vox.id,
+      faults: [{ kind: 'shelf', freq: 5000, gainDb: 3.5 }],
+      extraFaults: [{ target: 5, stemId: bs.id, faults: [{ kind: bass160, freq: 160, q: 1.4, gainDb: 6 }] }],
+      room: null, seed: 1,
+    };
+  });
+  await waitReady();
+  r.exReady = engine.scenarioStatus === 'ready';
+  r.exVoxFaulted = !!stems.get(vox.id)?.faulted;
+  const bf = stems.get(bs.id)?.faulted;
+  r.exBassFaulted = !!bf;
+  const cleanB = stems.get(bs.id)!.buffer;
+  r.exBassAt160Db = bf ? rmsDbRange(bf.getChannelData(0), 2, 5, bf.sampleRate) - rmsDbRange(cleanB.getChannelData(0), 2, 5, cleanB.sampleRate) : -999;
+  r.exPhrases = engine.scenarioPhrases()?.phrases.length ?? 0;
+  await sleepMs(200);
+  r.exBassMeterDb = engine.meters.channels[5]!.outRmsDb;
+  // A stale extra (its channel does not play that stem) is left out; the target still bakes.
+  store.update((d) => {
+    d.scenario!.extraFaults = [{ target: 6, stemId: bs.id, faults: [{ kind: bass160, freq: 160, q: 1.4, gainDb: 6 }] }];
+  });
+  await waitReady();
+  r.exStaleSkipped = engine.scenarioStatus === 'ready' && !stems.get(bs.id)?.faulted && !!stems.get(vox.id)?.faulted;
+  // No target: the extras alone.
+  store.update((d) => {
+    d.scenario = {
+      id: 'hot-inputs', origin: 'practice', target: null, stemId: null, faults: [],
+      extraFaults: [{ target: 5, stemId: bs.id, faults: [{ kind: bass160, freq: 160, q: 1.4, gainDb: 6, fromS: 2 }] }],
+      room: null, seed: 1,
+    };
+  });
+  r.exNoTargetPreparing = engine.scenarioStatus === 'preparing';
+  await waitReady();
+  r.exNoTargetReady = engine.scenarioStatus === 'ready' && !!stems.get(bs.id)?.faulted && !stems.get(vox.id)?.faulted;
+  r.exNoTargetPhrasesNull = engine.scenarioPhrases() === null;
+  store.update((d) => {
+    d.scenario = null;
+  });
+  r.exAllDropped = !stems.get(vox.id)?.faulted && !stems.get(bs.id)?.faulted && engine.scenarioStatus === 'idle';
+  await engine.dispose();
+}
+
+async function engineSpill(r: Record<string, number | boolean>): Promise<void> {
+  const store = new Store();
+  const engine = new Engine(store);
+  await engine.start();
+  const song = drumSong(40);
+  const [k, s] = await engine.loadFiles([wavOf('Kick.wav', song.kick), wavOf('Snare.wav', song.snare)]);
+  if (!k || !s) throw new Error('stems did not load');
+  store.update((d) => {
+    for (const [i, id] of [[0, k.id], [1, s.id]] as const) {
+      const ch = d.mix.channels[i]!;
+      ch.source = 'stem';
+      ch.stemId = id;
+      ch.fader = 0.75;
+    }
+  });
+  r.spEngNoSimBefore = engine.scenarioGateSim(defaultChannel(1)) === null;
+  store.update((d) => {
+    d.scenario = {
+      id: 'boomy-room', origin: 'course', target: 1, stemId: s.id,
+      faults: [{ kind: 'spill', fromStemId: k.id, lpfHz: 1500, delayMs: 2 }], room: null, seed: 1,
+    };
+  });
+  for (let i = 0; i < 200 && engine.scenarioStatus === 'preparing'; i++) await sleepMs(50);
+  r.spEngReady = engine.scenarioStatus === 'ready';
+  const hits = engine.scenarioGateHits();
+  r.spEngSnareHits = hits?.snare.length ?? 0;
+  r.spEngKickOnly = hits?.kickOnly.length ?? 0;
+  r.spEngGainDb = hits?.spillGainDb ?? 0;
+  r.spEngGainRefDb = gateHitMap(bufOf(song.snare), bufOf(song.kick), { lpfHz: 1500, delayMs: 2 }).spillGainDb;
+  const pass = (thr: number, sc: number | null): boolean => {
+    const ch = structuredClone(store.get().mix.channels[1]!);
+    // The engine trims stems to peak at -30 dBFS; give back what the generated stem lost so the sweep matches.
+    ch.preamp.gainDb = s.peakDb + 30;
+    ch.gate = { ...ch.gate, on: true, thresholdDb: thr, depthDb: 40, holdMs: 100, releaseMs: 150, scHpfOn: sc !== null, scHpfFreq: sc ?? 120 };
+    const res = engine.scenarioGateSim(ch);
+    return !!res && res.kickOpenShare <= 0.1 && res.snareOpenShare >= 0.9 && res.tailOk;
+  };
+  let noSc = 0;
+  let withSc = 0;
+  for (let thr = -30; thr <= 18; thr += 2) {
+    if (pass(thr, null)) noSc++;
+    if (pass(thr, 400)) withSc++;
+  }
+  r.spEngThresholdOnlyPasses = noSc;
+  r.spEngScHpfPasses = withSc;
+  const probe = { ...defaultChannel(1), gate: { ...defaultChannel(1).gate, on: true, thresholdDb: -3 } };
+  let t = performance.now();
+  engine.scenarioGateSim(probe);
+  r.spEngSimMs = performance.now() - t;
+  t = performance.now();
+  engine.scenarioGateSim(structuredClone(probe));
+  r.spEngCachedMs = performance.now() - t;
+  store.update((d) => {
+    d.scenario = null;
+  });
+  r.spEngHitsCleared = engine.scenarioGateHits() === null && engine.scenarioGateSim(defaultChannel(1)) === null;
+  await engine.dispose();
+}
+
+async function liveRoomChecks(r: Record<string, number | boolean>): Promise<void> {
+  const dry: RoomPreset = { ...LIVE_ROOM, wet: 0 };
+  const predicted = (f: number) => dry.bands.reduce((t, b) => t + biquadResponseDb('peaking', b.freq, b.q, b.gainDb, f, SR), 0);
+  r.live3kDb = await roomChange(dry, 3000);
+  r.live3kErrDb = r.live3kDb - predicted(3000);
+  r.live250Db = await roomChange(dry, 250);
+  r.live1kDb = await roomChange(dry, 1000);
+  r.liveWetDb = await roomChange(LIVE_ROOM, 1000);
+}
+
+export async function runLevelChecks(): Promise<Record<string, number | boolean>> {
+  const r: Record<string, number | boolean> = {};
+  await spillChecks(r);
+  await ringChecks(r);
+  await fromChecks(r);
+  await liveRoomChecks(r);
+  await engineExtraFaults(r);
+  await engineSpill(r);
+  return r;
+}
+
+window.runLevelChecks = runLevelChecks;
