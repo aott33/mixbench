@@ -139,10 +139,11 @@ Map 0..1 fader position to dB with an SQ-like curve: 0 dB at ~75% travel, +10 dB
 
 ## Libraries and scenes
 
-- Channel library entry: name, HPF, gate, PEQ, compressor, (optionally) fader. Excludes preamp gain and source assignment, matching the console.
-- Recall onto the selected channel from the Library tab.
+- Four libraries, as on the console: whole channel (HPF, gate, PEQ, comp, pan, plus Preamp, Name and Colour as optional recall items, off by default), Gate, PEQ (carries the HPF with it) and Comp. Source assignment, fader, mute and PAFL are never part of an entry.
+- The Library key at the top of the knob panel opens the whole-channel library on the Preamp / HPF pages and the block library on the Gate, PEQ and Comp pages; each of those block heads also has a Lib key. The pop-up lists Factory and User entries with Recall, Store new, Overwrite, Rename, Delete (user entries only) and Export / Import. Recall is one undo step.
+- Code: `src/library/` (entry types, pure store / overwrite / rename / delete / recall / validate / file functions, factory presets, user list in localStorage `mixbench.libraries.v1`), `src/ui/library/` (pop-up, Lib keys).
 - Scene: full snapshot of all channels and Main. Store, recall, rename, delete.
-- Export/import libraries and scenes as JSON so team members can share presets.
+- Export/import libraries and scenes as JSON so team members can share presets. Library file: `{ app: 'mixbench', kind: 'library', version: 1, savedAt, entries }`; import validates and clamps every entry like a mix import and merges by entry id.
 
 ## Practice scenarios
 

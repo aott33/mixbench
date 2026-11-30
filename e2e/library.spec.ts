@@ -71,7 +71,7 @@ test('Library key opens the library for the page shown; Lib keys open their bloc
     await page.getByTestId('lib-key').click();
     await expect(title).toHaveText(`Library: ${name}`);
     await expect(page.getByTestId('lib-factory').locator('.lib-item')).toHaveCount(n);
-    await expect(page.getByTestId('lib-opt-preamp')).toHaveCount(0);
+    await expect(page.getByTestId('lib-opt-preamp')).toHaveCount(name === 'Channel' ? 1 : 0);
     await page.keyboard.press('Escape');
   }
 
@@ -108,12 +108,12 @@ test('store a channel entry from ch 1, recall onto ch 2 (preamp unchanged), undo
   const before = await ch(page, 1);
   expect(before.preamp.gainDb).not.toBe(30);
   await page.getByTestId('lib-key').click();
-  await expect(page.getByTestId('lib-target')).toHaveText('Ch 2 Sine');
+  await expect(page.getByTestId('lib-target')).toHaveText('Ch 2 Sine 1k');
   await page.getByTestId('lib-user').locator('.lib-item', { hasText: 'My vocal' }).click();
   await expect(page.getByTestId('lib-recall')).toBeEnabled();
   await page.getByTestId('lib-recall').click();
   await expect(page.getByTestId('library')).toHaveCount(0);
-  await expect(page.getByTestId('toast').filter({ hasText: 'Recalled My vocal to Sine' })).toBeVisible();
+  await expect(page.getByTestId('toast').filter({ hasText: 'Recalled My vocal to Sine 1k' })).toBeVisible();
   const after = await ch(page, 1);
   expect(after.hpf).toEqual({ on: true, freq: 120, slope: 18 });
   expect(after.gate.thresholdDb).toBe(-25);
@@ -121,7 +121,7 @@ test('store a channel entry from ch 1, recall onto ch 2 (preamp unchanged), undo
   expect(after.comp).toMatchObject({ thresholdDb: -12, ratio: 4 });
   expect(after.pan).toBe(-0.3);
   expect(after.preamp.gainDb).toBe(before.preamp.gainDb);
-  expect(after.name).toBe('Sine');
+  expect(after.name).toBe('Sine 1k');
   expect(after.color).toBe(before.color);
 
   // One undo step.
@@ -143,7 +143,8 @@ test('store a channel entry from ch 1, recall onto ch 2 (preamp unchanged), undo
 
   // Entries survive a reload.
   await page.reload();
-  await page.locator('.welcome-close').click();
+  const welcome = page.locator('.welcome-close');
+  if (await welcome.isVisible()) await welcome.click();
   await page.getByTestId('lib-key').click();
   await expect(page.getByTestId('lib-user').locator('.lib-item', { hasText: 'My vocal' })).toHaveCount(1);
 });

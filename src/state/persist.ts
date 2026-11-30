@@ -6,6 +6,7 @@ import { defaultLayers } from './layers';
 import { exportMix, importMix, type ExportOptions, type ImportResult, type LoadedStem, type MixFile } from './serialize';
 import { applyPreset, WORSHIP_24 } from './presets';
 import { KEYS, readJson, writeJson } from './storage';
+import { diffPaths } from './store';
 
 export const SAVED_MIX_VERSION = 1;
 export const AUTOSAVE_MS = 5000;
@@ -98,7 +99,8 @@ export function installAutosave(store: StoreLike, exportOpts: ExportOptions, opt
   let dirty = false;
   const unsub = store.subscribe((st, prev) => {
     if (dirty) return;
-    if (st.mix !== prev.mix) dirty = true;
+    // Every update clones the state, so the mix is compared by value.
+    if (diffPaths(st.mix, prev.mix).length > 0) dirty = true;
     else {
       const a = st.ui;
       const b = prev.ui;

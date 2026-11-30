@@ -3,7 +3,6 @@
 .lib-modal .songs-body { gap: 10px; padding-bottom: 12px; }
 
 .lib-target { font-size: 12px; color: var(--text-dim); }
-.lib-target::before { content: 'Channel '; }
 
 .lib-opts { --ctl-h: var(--ctl-h-scr); display: flex; align-items: center; gap: 6px; }
 .lib-opts-label { font-size: 12px; color: var(--text-dim); margin-right: 4px; }
@@ -15,7 +14,7 @@
 .lib-list {
   display: flex;
   flex-direction: column;
-  height: 236px;
+  height: 320px;
   overflow-y: auto;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -46,7 +45,7 @@
 .lib-item-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-item-date { flex: none; color: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
 .lib-empty {
-  height: 236px;
+  height: 320px;
   display: grid;
   place-items: center;
   padding: 0 16px;
@@ -86,5 +85,5 @@
 .peq-reset .blk-lib { margin-right: 4px; }
 
 @media (max-height: 820px) {
-  .lib-list, .lib-empty { height: 200px; }
+  .lib-list, .lib-empty { height: 290px; }
 }

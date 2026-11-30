@@ -33,11 +33,12 @@ Inspired by the workflow of Allen & Heath SQ consoles. Not affiliated with or en
 - 48 input channels on 6 layers (A-F, 24 strips each) with faders, pan, mute, PAFL, meters and Main LR. Strips scroll sideways with a minimap when they do not fit.
 - Selected-channel screen: Preamp (Gain, Trim, Pad, Pol), HPF with graph, Gate, 4-band PEQ with a draggable curve and RTA, Compressor with transfer curve and GR meter.
 - Touch-and-turn rotary edits the focused value. Copy / Paste / Reset, mute groups on soft keys, desk presets, mix export and import, undo.
+- Libraries: the Library key beside the knobs opens the whole-channel library (Preamp, Name and Colour are optional recall items, off by default); on the Gate, PEQ or Comp page it opens that block's library, as does the Lib key in the block head. Factory presets plus your own entries (Recall, Store new, Overwrite, Rename, Delete), kept in this browser and exportable as JSON.
 - Transport: play, stop, loop, scrubber. Test signals (pink noise, 1 kHz sine, sweep) when you have no stems.
 - Audio stays on your computer. Nothing is uploaded.
 - Learn: "?" keys open a short card on any block; the Learn key (L) opens a course of short lessons the app checks as you work (levels 1 Newcomer and 2 Beginner so far). Progress stays in this browser and can be exported.
 
-Not yet: channel libraries, scenes, persistence, practice scenarios, course levels 3 to 5. Tested in Chrome.
+Not yet: scenes, persistence, practice scenarios, course levels 3 to 5. Tested in Chrome.
 
 ## How to get songs
 

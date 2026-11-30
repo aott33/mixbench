@@ -126,8 +126,14 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
   // ---- Inline prompt (name for Store new / Rename, confirm for Delete) ----
   type PromptMode = 'store' | 'rename' | 'delete' | null;
   let mode: PromptMode = null;
-  const prompt = el('div', 'lib-prompt');
+  // A form, so Enter in the name field submits: the modal stops keydown events
+  // from reaching controls inside it (its shortcut guard), but not the default action.
+  const prompt = el('form', 'lib-prompt');
   prompt.hidden = true;
+  prompt.addEventListener('submit', (e) => {
+    e.preventDefault();
+    confirmPrompt();
+  });
   const promptLabel = el('label', 'lib-prompt-label');
   promptLabel.htmlFor = 'lib-name';
   const input = el('input', 'lib-name');
@@ -136,16 +142,11 @@ export function openLibrary(ctx: UiContext, kind: LibraryKind, lib: LibraryStore
   input.maxLength = 32;
   input.dataset['testid'] = 'lib-name';
   input.setAttribute('aria-label', 'Entry name');
-  const okKey = key('Save', { accent: true, testid: 'lib-ok', onClick: () => confirmPrompt() });
+  const okKey = key('Save', { accent: true, testid: 'lib-ok' });
+  okKey.type = 'submit';
   const cancelKey = key('Cancel', { testid: 'lib-cancel', onClick: () => showPrompt(null) });
   prompt.append(promptLabel, input, okKey, cancelKey);
   body.appendChild(prompt);
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      confirmPrompt();
-    }
-  });
 
   const showPrompt = (next: PromptMode): void => {
     mode = next;

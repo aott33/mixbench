@@ -66,7 +66,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 |---|-------|
 | M1 | Audio engine, stem loading, 48 channels (24 strips per layer, layers A-F), faders, mute, pan, meters, Main LR, transport |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor tabs with graphs and GR meter |
-| M3 | Gate, PAFL, bypass/A-B, channel libraries (Library key opening a pop-up; whole-channel plus per-block Gate/PEQ/Comp libraries; Recall, Store New, Overwrite, Delete), scenes, persistence, Copy/Paste/Reset keys, 8-channel processing overview, assignable layers, gate/comp side-chain filters, comp parallel path |
+| M3 | Gate, PAFL, bypass/A-B, channel libraries (done: Library key opening a pop-up; whole-channel plus per-block Gate/PEQ/Comp libraries; Recall, Store New, Overwrite, Rename, Delete, Export/Import; factory presets), scenes, persistence, Copy/Paste/Reset keys, 8-channel processing overview, assignable layers, gate/comp side-chain filters, comp parallel path |
 | M4 | Practice scenarios, room simulation, hints, Learn panel (per-block explanations) |
 | M5 | Polish: keyboard shortcuts, tablet touch, onboarding, guided tutorials, test-signal generator |
 

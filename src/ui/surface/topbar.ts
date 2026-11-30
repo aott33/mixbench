@@ -26,6 +26,10 @@ export const NO_AUDIO_FILES_MSG = 'No audio files found. Mixbench accepts WAV, F
 export interface MixIo {
   exportFile(): MixFile;
   importText(text: string): ImportResult;
+  /** Every channel back to the desk defaults, stems kept. One undo step. */
+  newMix?(): void;
+  /** Drop the kept copy of the last song's files. */
+  forgetLastSong?(): Promise<void>;
 }
 
 /** "PAFL: Lead Vox" / "PAFL: 3" / '' when none. Pure for unit tests. */
@@ -467,6 +471,23 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
   });
   if (io) {
     heading('Mix');
+    const { newMix, forgetLastSong } = io;
+    if (newMix) {
+      const newItem = menuItem('New mix', '', () => {
+        toast('Reset every channel to the desk defaults? Stems stay.', {
+          duration: null,
+          id: 'new-mix',
+          action: {
+            label: 'Apply',
+            onClick: () => {
+              newMix();
+              toast('New mix', { variant: 'success', duration: 2500, id: 'new-mix' });
+            },
+          },
+        });
+      });
+      newItem.dataset['testid'] = 'new-mix';
+    }
     const exportItem = menuItem('Export mix…', '', () => {
       try {
         const name = mixFileName();
@@ -508,6 +529,12 @@ export function mountTopbar(el: HTMLElement, ctx: UiContext, io?: MixIo): void {
         }
       })();
     });
+    if (forgetLastSong) {
+      const forgetItem = menuItem('Forget last song', '', () => {
+        void forgetLastSong().then(() => toast('Last song forgotten. Stems stay loaded until you reload.', { duration: 4000, id: 'last-song' }));
+      });
+      forgetItem.dataset['testid'] = 'forget-last-song';
+    }
   }
 
   // Desk preset: channel names, colours and mute groups. Over loaded stems it asks first.

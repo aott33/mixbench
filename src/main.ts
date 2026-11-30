@@ -4,8 +4,9 @@ import { assignStemsToDesk } from './state/assign';
 import { applyPreset, WORSHIP_24 } from './state/presets';
 import type { StemInfo } from './audio/types';
 import type { AppState } from './state/model';
-import { exportMix, importMixText } from './state/serialize';
-import { toast } from './ui/toast';
+import { exportMix, importMix, importMixText, type LoadedStem } from './state/serialize';
+import { installAutosave, newMix, readSavedMix, restore } from './state/persist';
+import { toast, type ToastOptions } from './ui/toast';
 import { mountHints } from './ui/hints';
 import { installHistoryKeys } from './ui/history-keys';
 import { Engine } from './audio/engine';
@@ -27,10 +28,30 @@ import { clearStemChannels, placeSongStems, type LoadFilesOptions } from './song
 import { expandZipFiles } from './ui/songs/unzip';
 import { mountSongs } from './ui/songs';
 import { mountCourse } from './ui/course';
+import { openSongsDialog } from './ui/songs';
+import { cachedMatches, forgetLastSong, loadLastSong, rememberLastSong } from './songs/lastsong';
+import { createScenesController, installSceneKeys, type SceneIo } from './ui/scenes/scenes';
 
-// The desk starts labelled like a typical worship band (names, colours, VOX and
-// BAND mute groups) so stems land on named channels. Not an undo step.
-store.update((d) => applyPreset(d, WORSHIP_24), { history: false });
+// Toasts raised before the page is built; shown once the top bar exists.
+const startupToasts: Array<[string, ToastOptions]> = [];
+
+// The last autosaved mix comes back (settings only; its stems follow from the
+// last-song cache below). Without one, the desk starts labelled like a typical
+// worship band (names, colours, VOX and BAND mute groups). Not an undo step.
+let restoredStems: string[] = [];
+let restored = false;
+const saved = readSavedMix();
+if (saved !== null) {
+  try {
+    const res = restore(saved, store.get(), []);
+    store.replace(res.state, { history: false });
+    restoredStems = res.missingStems;
+    restored = true;
+  } catch {
+    startupToasts.push(['Saved mix could not be read. Started fresh.', { variant: 'info', duration: 8000 }]);
+  }
+}
+if (!restored) store.update((d) => applyPreset(d, WORSHIP_24), { history: false });
 
 const engine = new Engine(store);
 
@@ -58,11 +79,13 @@ const ctx: UiContext = {
       if (files.length > 0) toast(NO_AUDIO_FILES_MSG, { variant: 'error' });
       return { loaded: 0, failed: [] };
     }
-    const progress = toast(`Loading ${audio.length} file${audio.length === 1 ? '' : 's'}…`, { duration: null, id: 'load' });
+    const progress = opts.quiet ? null : toast(`Loading ${audio.length} file${audio.length === 1 ? '' : 's'}…`, { duration: null, id: 'load' });
     try {
       await engine.start();
     } catch (err) {
-      progress.update(`Audio failed to start: ${err instanceof Error ? err.message : String(err)}`, { variant: 'error' });
+      const msg = `Audio failed to start: ${err instanceof Error ? err.message : String(err)}`;
+      if (progress) progress.update(msg, { variant: 'error' });
+      else toast(msg, { variant: 'error' });
       return { loaded: 0, failed: audio.map((f) => f.name) };
     }
     // One engine call per file: a file that fails to decode (the engine either
@@ -124,9 +147,11 @@ const ctx: UiContext = {
     }
 
     if (stems.length > 0) {
-      progress.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}`, { variant: 'success', duration: 4000 });
+      progress?.update(`Loaded ${stems.length} stem${stems.length === 1 ? '' : 's'}`, { variant: 'success', duration: 4000 });
+      // Keep the song's files so the restored mix can play after a reload.
+      if (opts.remember !== false) void rememberLastSong(audio.filter((f) => !failed.includes(f.name)));
     } else {
-      progress.close();
+      progress?.close();
     }
     for (const name of failed) toast(`${name}: could not read this file`, { variant: 'error' });
     return { loaded: stems.length, failed };
@@ -148,14 +173,26 @@ const ctx: UiContext = {
   },
 };
 
+/** Stems the engine has decoded, for import matching. */
+const loadedList = (): LoadedStem[] => [...loadedStems.values()].map((s) => ({ id: s.id, fileName: s.fileName, channels: s.channels }));
+const stemName = (id: string): string | undefined => loadedStems.get(id)?.fileName;
+
 /** Mix export/import helpers for the topbar: the engine's stem list is what the file names come from. */
 const mixIo: MixIo = {
-  exportFile: () => exportMix(store.get(), { stemName: (id) => loadedStems.get(id)?.fileName }),
-  importText: (text) => {
-    const loaded = [...loadedStems.values()].map((s) => ({ id: s.id, fileName: s.fileName, channels: s.channels }));
-    return importMixText(text, store.get(), loaded);
-  },
+  exportFile: () => exportMix(store.get(), { stemName }),
+  importText: (text) => importMixText(text, store.get(), loadedList()),
+  newMix: () => store.update((d) => newMix(d), { coalesce: false }),
+  forgetLastSong: () => forgetLastSong(),
 };
+
+const sceneIo: SceneIo = {
+  snapshot: () => exportMix(store.get(), { stemName }),
+  recall: (mix) => importMix(mix, store.get(), loadedList()),
+};
+const scenes = createScenesController(ctx, sceneIo);
+
+// Autosave the mix every few seconds while it changes, and when the page hides.
+const autosave = installAutosave(store, { stemName });
 
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('#app missing');
@@ -186,7 +223,7 @@ store.subscribe((st) => {
 });
 
 mountTopbar(regions.topbar, ctx, mixIo);
-mountScreen(regions.screen, ctx);
+mountScreen(regions.screen, ctx, { scenes });
 mountScreenKeys(regions.screenKeys, ctx);
 mountMainMeter(regions.mainMeter, ctx);
 mountRotary(regions.rotary, ctx);
@@ -195,10 +232,30 @@ mountEqPanel(regions.eqStrip, ctx);
 mountSurface(regions, ctx);
 installKeyboard(ctx);
 installHistoryKeys(ctx);
+installSceneKeys(scenes);
 mountHints(ctx);
 mountWelcome(root, ctx);
 mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
 mountCourse(root, ctx); // Learn panel: course levels and lessons (window.__mixbenchCourse for tests)
 
+for (const [msg, o] of startupToasts) toast(msg, o);
+
+// The restored mix wants stems: the last song's files, when kept, go back on their channels.
+const LOAD_STEMS_MSG = (names: string[]): string => `Load these stems to hear them: ${names.join(', ')}`;
+async function restoreLastSong(wanted: string[]): Promise<void> {
+  const files = await loadLastSong();
+  const have = cachedMatches(wanted, files.map((f) => f.name));
+  if (have.length === 0) {
+    toast(LOAD_STEMS_MSG(wanted), { variant: 'info', duration: null, action: { label: 'Load song', onClick: () => openSongsDialog(ctx) } });
+    return;
+  }
+  const res = await ctx.loadFiles(files, { remember: false, quiet: true });
+  const n = res?.loaded ?? 0;
+  if (n > 0) toast(`Restored ${n} stem${n === 1 ? '' : 's'} from last time.`, { variant: 'success' });
+  const still = wanted.filter((w) => !loadedList().some((s) => s.fileName.toLowerCase() === w.toLowerCase()));
+  if (still.length > 0) toast(LOAD_STEMS_MSG(still), { variant: 'info', duration: null, action: { label: 'Load song', onClick: () => openSongsDialog(ctx) } });
+}
+if (restoredStems.length > 0) void restoreLastSong(restoredStems);
+
 // Handy for debugging and e2e tests.
-(window as unknown as { __foh: unknown }).__foh = { store, engine };
+(window as unknown as { __foh: unknown }).__foh = { store, engine, autosave, scenes };
