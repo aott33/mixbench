@@ -148,7 +148,7 @@ export function createPractice(deps: PracticeDeps): PracticeApi {
   const hintKey = key('Hint', '', 'practice-hint', () => revealHint());
   const stopKey = key('Stop', '', 'practice-stop', () => api.stop());
   actions.append(startKey, hintKey, stopKey);
-  live.append(statusRow, reason, actions);
+  live.append(actions, statusRow, reason); // one row: keys, then Not yet / Done and the status line
   root.append(body, live);
 
   // ---- render ----

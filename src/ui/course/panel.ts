@@ -100,13 +100,9 @@ export function createPanel(h: PanelHandlers): PanelView {
   tab.append(tabText, tabState);
   tab.addEventListener('click', () => h.onCollapse(false));
 
+  // Header: the Learn title, the Course / Practice tabs beside it, then collapse and close.
   const head = el('div', 'course-head phead');
   const title = el('span', 'course-title phead-title', 'Learn');
-  const collapse = key('‹', 'course-iconkey phead-key', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
-  const close = key('×', 'course-iconkey phead-key', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
-  head.append(title, collapse, close);
-
-  // Course / Practice: small keys under the header, the shown one lit like the level keys.
   const modes = el('div', 'course-modes');
   modes.setAttribute('role', 'tablist');
   modes.setAttribute('aria-label', 'Learn mode');
@@ -120,20 +116,25 @@ export function createPanel(h: PanelHandlers): PanelView {
     modeKeys.set(m, b);
     modes.appendChild(b);
   }
+  const collapse = key('‹', 'course-iconkey phead-key', () => h.onCollapse(true), { ariaLabel: 'Collapse', testid: 'course-collapse' });
+  const close = key('×', 'course-iconkey phead-key', () => h.onClose(), { ariaLabel: 'Close', testid: 'course-close' });
+  head.append(title, modes, collapse, close);
+
   const practiceHost = el('div', 'course-practice');
   practiceHost.dataset['testid'] = 'practice';
 
   const body = el('div', 'course-body');
+  // One row: level keys, the level's lesson steps, then the level name and count.
   const levelRow = el('div', 'course-levelrow');
   const levels = el('div', 'course-levels');
   levels.setAttribute('role', 'tablist');
   levels.setAttribute('aria-label', 'Levels');
   const levelName = el('span', 'course-levelname');
   levelName.dataset['testid'] = 'course-level-name';
-  levelRow.append(levels, levelName);
   const steps = el('div', 'course-steps');
   steps.setAttribute('role', 'tablist');
   steps.setAttribute('aria-label', 'Lessons');
+  levelRow.append(levels, steps, levelName);
 
   const lessonBox = el('div', 'course-lesson');
   const skipNote = el('p', 'course-skip');
@@ -174,7 +175,10 @@ export function createPanel(h: PanelHandlers): PanelView {
   const live = el('div', 'course-live');
   live.append(status, actions);
 
-  lessonBox.append(skipNote, lessonTitle, intro, taskP, missingBox);
+  // The skip warning sits beside the title (it wraps under it when the title is long).
+  const titleRow = el('div', 'course-titlerow');
+  titleRow.append(lessonTitle, skipNote);
+  lessonBox.append(titleRow, intro, taskP, missingBox);
 
   const locked = el('div', 'course-locked');
   locked.dataset['testid'] = 'course-locked';
@@ -182,7 +186,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   const lockedList = el('ul', 'course-locked-list');
   locked.append(lockedNote, lockedList);
 
-  body.append(levelRow, steps, lessonBox, locked);
+  body.append(levelRow, lessonBox, locked);
 
   const foot = el('div', 'course-foot');
   const reset = key('Reset lesson', 'course-key course-key-quiet', () => h.onResetLesson(), { testid: 'course-reset-lesson' });
@@ -191,7 +195,7 @@ export function createPanel(h: PanelHandlers): PanelView {
   const resetAll = key('Reset progress', 'course-key course-key-quiet', () => h.onResetProgress(), { testid: 'course-reset-progress' });
   foot.append(reset, spacer, exp, resetAll);
 
-  root.append(tab, head, modes, body, live, practiceHost, foot);
+  root.append(tab, head, body, live, practiceHost, foot);
 
   let shownDone: boolean | null = null;
   let shownHint = '';
@@ -199,7 +203,6 @@ export function createPanel(h: PanelHandlers): PanelView {
   let isCollapsed = false;
   const applyVisibility = (): void => {
     const course = mode === 'course' && !isCollapsed;
-    modes.hidden = isCollapsed;
     body.hidden = !course;
     live.hidden = !course || lessonBox.hidden;
     reset.hidden = mode !== 'course' || lessonBox.hidden;

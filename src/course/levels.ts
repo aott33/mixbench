@@ -111,7 +111,7 @@ export function channelName(state: Readonly<AppState>, ch: number | null): strin
 /** Task text with the target channel's name filled in. */
 export function lessonTask(lesson: Lesson, state: Readonly<AppState>, history?: LessonHistory): string {
   const target = lesson.hotChannel ? (history?.target ?? null) : (lesson.target?.(state) ?? null);
-  return lesson.task.replace('{ch}', channelName(state, target));
+  return lesson.task.split('{ch}').join(channelName(state, target)); // every {ch}, not just the first
 }
 
 const NO_SOURCE_HINT = 'Load a song or add test signals.';
