@@ -1,3 +1,4 @@
+import { mountSmallScreenNotice } from './ui/smallscreen';
 import './ui/styles.css';
 import { store } from './state/store';
 import { assignStemsToDesk } from './state/assign';
@@ -240,6 +241,7 @@ installHistoryKeys(ctx);
 installSceneKeys(scenes);
 mountHints(ctx);
 mountWelcome(root, ctx);
+mountSmallScreenNotice();
 mountSongs(ctx); // window.__mixbenchSongs for tests, #songs opens the dialog
 mountCourse(root, ctx); // Learn panel: course levels and lessons (window.__mixbenchCourse for tests)
 
