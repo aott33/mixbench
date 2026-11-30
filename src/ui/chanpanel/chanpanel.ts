@@ -65,6 +65,8 @@ function followTab(ctx: UiContext, group: 'gain' | 'hpf' | 'gate' | 'comp' | 'pe
   const tab = tabForKnob(group, screenHasHpfTab());
   const st = ctx.store.get();
   if (st.ui.tab === tab || st.ui.viewMode === 'mix') return;
+  // The PEQ page also draws the HPF, so stay there while the HPF is adjusted.
+  if (group === 'hpf' && st.ui.tab === 'peq') return;
   ctx.store.update((d) => {
     d.ui.tab = tab;
   });
