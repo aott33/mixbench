@@ -16,7 +16,7 @@ import {
   type PreampState,
   type SourceKind,
 } from './model';
-import { defaultLayers, isValidLayers, type Layers } from './layers';
+import { defaultLayers, sanitizeLayers, type Layers } from './layers';
 import type { MuteGroup } from './mutegroups';
 
 export const MIX_FILE_APP = 'mixbench';
@@ -308,11 +308,14 @@ export function importMix(json: unknown, current: Readonly<AppState>, loadedStem
     fader: num(mainIn['fader'], current.mix.main.fader, 0, 1),
     mute: bool(mainIn['mute'], false),
   };
-  // Fader layers: a well-formed table is taken as is; anything else falls back
-  // to the factory layout (older files have none).
+  // Fader layers: older files have none (factory layout). A damaged table keeps
+  // what it can: unreadable slots are emptied, missing layers get factory slots.
   let layers: Layers;
-  if (isValidLayers(mixIn['layers'], n)) layers = structuredClone(mixIn['layers']);
-  else {
+  const readLayers = sanitizeLayers(mixIn['layers'], n);
+  if (readLayers) {
+    layers = readLayers.layers;
+    if (readLayers.fixed) warnings.push('Some layer assignments in the file were not valid and were cleared.');
+  } else {
     layers = defaultLayers(n);
     if (mixIn['layers'] !== undefined) warnings.push('Layer assignments in the file were not valid; the factory layout was used.');
   }

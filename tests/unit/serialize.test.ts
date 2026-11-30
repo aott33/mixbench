@@ -172,7 +172,7 @@ describe('importMix round trip', () => {
     expect(res.state.mix.channels[0]).toEqual(defaultChannel(0));
   });
 
-  it('round-trips fader layers, and falls back to the factory layout for bad or missing ones', () => {
+  it('round-trips fader layers, keeps what it can of damaged ones, and uses the factory layout for missing ones', () => {
     const st = defaultAppState();
     st.mix.layers[2]![0] = 7; // layer C, slot 1 shows channel 8
     st.mix.layers[0]![3] = null;
@@ -182,14 +182,29 @@ describe('importMix round trip', () => {
     expect(ok.state.mix.layers).toEqual(st.mix.layers);
     expect(ok.warnings).toEqual([]);
 
+    // A short table: layer A's three slots are kept, its tail is empty, B-F get the factory layout.
     const bad: MixFile = { ...file, mix: { ...file.mix, layers: [[0, 1, 2]] as never } };
     const res = importMix(bad, defaultAppState());
-    expect(res.state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
-    expect(res.warnings.some((w) => /Layer assignments/.test(w))).toBe(true);
+    const want = defaultLayers(NUM_CHANNELS);
+    want[0] = [0, 1, 2, ...Array<null>(21).fill(null)];
+    expect(res.state.mix.layers).toEqual(want);
+    expect(res.warnings.some((w) => /layer assignments/i.test(w))).toBe(true);
 
+    // One unreadable slot (out of range, or a slot type this build does not know) is emptied; the rest stay.
     const outOfRange = structuredClone(file);
     outOfRange.mix.layers![0]![0] = NUM_CHANNELS + 5;
-    expect(importMix(outOfRange, defaultAppState()).state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
+    (outOfRange.mix.layers![2] as unknown[])[1] = { kind: 'fxret', n: 1 };
+    const res3 = importMix(outOfRange, defaultAppState());
+    const want3 = structuredClone(st.mix.layers);
+    want3[0]![0] = null;
+    want3[2]![1] = null;
+    expect(res3.state.mix.layers).toEqual(want3);
+    expect(res3.warnings.some((w) => /layer assignments/i.test(w))).toBe(true);
+
+    // Not a table at all: factory layout with a warning.
+    const junk = importMix({ ...file, mix: { ...file.mix, layers: 'A' as never } }, defaultAppState());
+    expect(junk.state.mix.layers).toEqual(defaultLayers(NUM_CHANNELS));
+    expect(junk.warnings.some((w) => /factory layout/.test(w))).toBe(true);
 
     const old = { app: 'mixbench', kind: 'mix', version: 1, mix: { channels: [], main: { fader: 0.75, mute: false } }, stems: {} };
     const res2 = importMix(old, defaultAppState());

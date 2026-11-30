@@ -1,0 +1,168 @@
+/* Setup screen, Layers view. Tokens from ui/styles.css. */
+.setup-page {
+  --ctl-h: var(--ctl-h-scr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+.setup-page[hidden] { display: none; }
+.setup-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.setup-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.setup-title .learn-key { margin-left: 6px; vertical-align: middle; }
+.setup-hint { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.setup-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+
+/* Layer keys A-F: the surface's layer key caps. */
+.setup-layer-keys {
+  --ctl-h: 30px;
+  flex: 0 0 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.setup-layer-key { width: 100%; height: var(--ctl-h); padding: 0 3px; }
+.setup-layer-key .cbtn-label { font-size: 13px; }
+.setup-layer-key .cbtn-sub { font-size: 10px; font-weight: 500; letter-spacing: 0; }
+
+.setup-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.setup-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 96px));
+  align-content: start;
+  gap: 4px;
+}
+.setup-grid[hidden], .setup-picker[hidden] { display: none; }
+.ls-slot {
+  --ch: transparent;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 6px;
+  padding: 4px 6px 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+/* Colour bar on the left edge: the channel's scribble strip colour. */
+.ls-slot::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--ch);
+}
+.ls-slot:hover { border-color: var(--ctl-border-hover); }
+.ls-slot:focus-visible { outline: none; border-color: var(--accent); }
+.ls-slot.is-picking { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.ls-num { grid-column: 1; grid-row: 1; font-family: var(--mono); font-size: 10px; color: var(--text-dim); }
+.ls-ch { grid-column: 2; grid-row: 1; justify-self: end; font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.ls-name {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  align-self: start;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ls-slot.is-empty { background: var(--screen-bg); border-style: dashed; }
+.ls-slot.is-empty .ls-name { color: var(--text-dim); font-weight: 500; }
+
+/* Channel list for the touched strip. */
+.setup-picker {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lp-head { flex: none; display: flex; align-items: center; gap: 6px; }
+.lp-title { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-none, .lp-cancel { flex: none; min-width: 72px; padding: 0 10px; }
+.lp-none.is-current { border-color: var(--accent); color: var(--accent); }
+.lp-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 3px;
+}
+.lp-ch {
+  --ch: transparent;
+  position: relative;
+  min-width: 0;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 5px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+.lp-ch::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--ch); }
+.lp-ch:hover { border-color: var(--ctl-border-hover); }
+.lp-ch:focus-visible { outline: none; border-color: var(--accent); }
+.lp-ch.is-current { border-color: var(--accent); background: rgba(62, 199, 193, 0.14); }
+.lp-num { flex: none; min-width: 16px; font-family: var(--mono); font-size: 10px; color: var(--text-dim); text-align: right; }
+.lp-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+
+.setup-actions {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+.setup-key { width: 100%; padding: 0 8px; }
+.setup-key:disabled { opacity: var(--ctl-disabled); cursor: default; }
+
+.mode-mix .setup-page { display: none; }

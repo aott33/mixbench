@@ -51,7 +51,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 - Meters use console units: 0 on the meter = -18 dBFS, Pk lights at -3 dBFS. Gain staging advice is "peaks around 0 to +12".
 - Processing order and names follow the console: Preamp (Gain 0 to +60, Trim, Pad, Pol), HPF (own block, 12/18/24 dB/oct), Gate, PEQ (LF/LM/HM/HF, width in octaves), Comp.
 - Strip keys top to bottom: Mute, Sel, PAFL. Pan lives on the selected-channel knobs, not the strips. PAFL is one channel at a time by default, additive as an option.
-- Surface: 48 input channels, 24 fader strips per layer, 6 layer keys A-F (factory layout: A = 1-24, B = 25-48, C-F unassigned). When 24 strips do not fit the window the strip area scrolls sideways; red / yellow edge tabs point to muted or PAFL strips scrolled out of view.
+- Surface: 48 input channels, 24 fader strips per layer, 6 layer keys A-F (factory layout: A = 1-24, B = 25-48, C-F unassigned; any strip can show any channel, set on the Setup screen). When 24 strips do not fit the window the strip area scrolls sideways; red / yellow edge tabs point to muted or PAFL strips scrolled out of view.
 - Deliberate differences: own look and name, bar meters beside the Pk/signal LEDs, typed values, mouse wheel, keyboard shortcuts, edge tabs.
 
 ## Success criteria
@@ -66,7 +66,7 @@ Volunteer sound techs get 30 to 60 minutes of soundcheck on a Sunday and no othe
 |---|-------|--------|
 | M1 | Audio engine, stem loading, 48 channels on layers A-F, faders, mute, pan, meters, Main LR, transport | Done |
 | M2 | Selected-channel screen: Preamp, HPF, PEQ, Compressor pages with graphs and GR meter | Done |
-| M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups | Done. Not built: 8-channel processing overview, assignable layers in the UI, side-chain filters and comp parallel path in the UI |
+| M3 | Gate, PAFL, block in/out, channel and block libraries, scenes, autosave with the last song kept, Copy/Paste/Reset, mute groups | Done. Assignable layers in the UI added (Setup > Layers). Not built: 8-channel processing overview, side-chain filters and comp parallel path in the UI |
 | M4 | Practice scenarios, room simulation, hints, Learn cards | Done |
 | M5 | Polish: keyboard shortcuts, onboarding, guided lessons, test-signal generator, tablet touch | Done except tablet touch; the course covers levels 1 to 3 |
 

@@ -11,6 +11,11 @@ export interface DeskPreset {
   title: string;
   channels: PresetChannel[];
   muteGroups: { name: string; channels: number[] }[]; // 1-based
+  /**
+   * Optional fader layers, A first: 1-based channel numbers per strip, null for
+   * an empty strip. Layers or slots left out get the factory layout.
+   */
+  layers?: ReadonlyArray<ReadonlyArray<number | null>>;
 }
 
 const DRUMS = '#3fd0e8'; // cyan

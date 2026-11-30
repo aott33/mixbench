@@ -1,4 +1,4 @@
-// Screen keys under the touchscreen. Processing, Meters and Scenes work; the rest are disabled.
+// Screen keys under the touchscreen. Processing, Meters, Scenes and Setup work; the rest are disabled.
 import './screenkeys.css';
 import type { UiContext } from '../context';
 import type { ScreenPage } from '../../state/model';
@@ -18,7 +18,7 @@ export const SCREEN_KEYS: readonly ScreenKeyDef[] = [
   { id: 'meters', label: 'Meters', page: 'meters' },
   { id: 'fx', label: 'FX', page: null },
   { id: 'scenes', label: 'Scenes', page: 'scenes' },
-  { id: 'setup', label: 'Setup', page: null },
+  { id: 'setup', label: 'Setup', page: 'setup' },
   { id: 'utility', label: 'Utility', page: null },
   { id: 'io', label: 'I/O', page: null },
 ];

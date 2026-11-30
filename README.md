@@ -40,6 +40,7 @@ Audio stays on your computer. Nothing is uploaded.
 ## What it does
 
 - 48 input channels on 6 layers (A-F) with faders, mute, PAFL, meters and Main LR.
+- Assignable layers: Setup > Layers puts any channel (or none) on any strip of layers A to F.
 - Selected-channel screen: Preamp, HPF, Gate, 4-band PEQ with RTA, Compressor with GR meter.
 - Copy / Paste / Reset, mute groups, desk presets, undo.
 - Libraries (whole channel, Gate, PEQ, Comp) and scenes, exported and imported as JSON.
