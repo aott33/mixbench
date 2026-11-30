@@ -94,7 +94,7 @@ interface ParamKnob {
   refresh(state: Readonly<AppState>): void;
 }
 
-function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { size: number; onTouch?: () => void }): ParamKnob {
+function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { size: number; format?: (v: number) => string; onTouch?: () => void }): ParamKnob {
   let desc = initial;
   const rangeOf = (d: ParamDesc) => ({
     min: d.min,
@@ -102,7 +102,7 @@ function paramKnob(ctx: UiContext, initial: ParamDesc, opts: { size: number; onT
     resetValue: d.default,
     scale: d.scale,
     step: d.step,
-    format: d.format,
+    format: opts.format ?? d.format,
     ...(d.unit !== undefined ? { unit: d.unit } : {}),
     ariaLabel: d.label,
   });
@@ -399,8 +399,10 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
   const K = LEFT.knobs;
   // Readout offsets from the knob's box: value line under the sub-label.
   const ro = (): [number, number, 'l'] => [44, 33, 'l'];
+  // Whole dB, as the desk prints them: the value line is short and the GR lamp sits on it.
+  const wholeDb = (v: number): string => P.fmtDbSigned(v, 0);
 
-  const gain = d.knob(paramKnob(ctx, P.preampGain(sel), { size: PANEL_KNOB_PX, onTouch: touch('gain', 'preamp') }), ...K.gain, PANEL_KNOB_PX, ro());
+  const gain = d.knob(paramKnob(ctx, P.preampGain(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gain', 'preamp') }), ...K.gain, PANEL_KNOB_PX, ro());
   labelRight(d, K.gain, 'Preamp', 'Gain');
   d.text('cap', 'Pk', 22, 58, 'middle');
   const gainPk = d.led(22, 65, 'Peak: input reached -3 dBFS');
@@ -412,14 +414,14 @@ export function mountChanPanel(host: HTMLElement, ctx: UiContext): void {
 
   const gateIn = paramKey(ctx, P.gateOn(sel), { ariaLabel: 'Gate in', onTouch: touch('gate', 'gate') });
   captionedKey(d, gateIn.button, 'In', ...LEFT.keys.gate);
-  const gate = d.knob(paramKnob(ctx, P.gateThreshold(sel), { size: PANEL_KNOB_PX, onTouch: touch('gate', 'gate') }), ...K.gate, PANEL_KNOB_PX, ro());
+  const gate = d.knob(paramKnob(ctx, P.gateThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('gate', 'gate') }), ...K.gate, PANEL_KNOB_PX, ro());
   labelRight(d, K.gate, 'Gate', 'Thres');
   const gateLed = d.led(154, 189.5, 'Gate open (green) or closed (red)');
   d.text('gr', 'GR', 159, 193);
 
   const compIn = paramKey(ctx, P.compOn(sel), { ariaLabel: 'Compressor in', onTouch: touch('comp', 'comp') });
   captionedKey(d, compIn.button, 'In', ...LEFT.keys.comp);
-  const comp = d.knob(paramKnob(ctx, P.compThreshold(sel), { size: PANEL_KNOB_PX, onTouch: touch('comp', 'comp') }), ...K.comp, PANEL_KNOB_PX, ro());
+  const comp = d.knob(paramKnob(ctx, P.compThreshold(sel), { size: PANEL_KNOB_PX, format: wholeDb, onTouch: touch('comp', 'comp') }), ...K.comp, PANEL_KNOB_PX, ro());
   labelRight(d, K.comp, 'Comp', 'Thres');
   const compLed = d.led(166, 251.5, 'Compressor gain reduction');
   d.text('gr', 'GR', 171, 255);
